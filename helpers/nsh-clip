@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Clipboard history actions for the launcher's `;` provider and `nsh clipboard`.
+#
+#   nsh-clip list                 cliphist list (id<TAB>preview, newest first)
+#   nsh-clip copy ID              decode ID onto the clipboard
+#   nsh-clip paste ID             copy, wait for the launcher to close, then Ctrl+V
+#   nsh-clip delete ID            delete ID, then print the new list
+#   nsh-clip wipe                 delete everything (and cached thumbnails), print the empty list
+#   nsh-clip thumb ID FILE        decode ID (an image) into FILE (atomic)
+#
+# Env: NSH_CLIPHIST (cliphist binary, default `cliphist`), NSH_CLIP_DB (db path,
+# empty = cliphist's default), NSH_CLIP_THUMBS (thumbnail dir, removed on wipe),
+# NSH_CLIP_PASTE_DELAY (seconds before the paste keystroke, default 0.15).
+set -euo pipefail
+
+ch=("${NSH_CLIPHIST:-cliphist}")
+if [ -n "${NSH_CLIP_DB:-}" ]; then
+    ch+=(-db-path "$NSH_CLIP_DB")
+fi
+
+need_id() {
+    [[ ${1:-} =~ ^[0-9]+$ ]] || {
+        echo "nsh-clip: bad id '${1:-}'" >&2
+        exit 2
+    }
+}
+
+cmd=${1:-}
+shift || true
+case $cmd in
+list)
+    "${ch[@]}" list
+    ;;
+copy | paste)
+    need_id "${1:-}"
+    "${ch[@]}" decode "$1" | wl-copy
+    if [ "$cmd" = paste ]; then
+        sleep "${NSH_CLIP_PASTE_DELAY:-0.15}"
+        wtype -M ctrl v -m ctrl
+    fi
+    ;;
+delete)
+    need_id "${1:-}"
+    printf '%s\t\n' "$1" | "${ch[@]}" delete
+    "${ch[@]}" list
+    ;;
+wipe)
+    "${ch[@]}" wipe
+    if [ -n "${NSH_CLIP_THUMBS:-}" ]; then
+        rm -rf -- "$NSH_CLIP_THUMBS"
+    fi
+    "${ch[@]}" list
+    ;;
+thumb)
+    need_id "${1:-}"
+    file=${2:?nsh-clip thumb ID FILE}
+    mkdir -p -- "$(dirname -- "$file")"
+    "${ch[@]}" decode "$1" >"$file.tmp"
+    mv -f -- "$file.tmp" "$file"
+    ;;
+*)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac
