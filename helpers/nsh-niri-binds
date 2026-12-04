@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""List niri binds that carry a hotkey-overlay-title, as one JSON line.
+
+  nsh-niri-binds [config.kdl]     (default: $NIRI_CONFIG, else ~/.config/niri/config.kdl)
+  {"ok": true, "binds": [{"key", "title", "action", "args", "argv", "file"}], "warnings": [...]}
+
+argv is what the launcher runs to trigger the bind: spawn's own argv, spawn-sh
+through `sh -c`, any other action through `niri msg action`. Follows `include`
+(relative to the including file; `optional=true` may be missing). A later bind
+for the same key replaces an earlier one, as in niri.
+
+Reads the KDL subset niri configs use: nodes, args, key=value props, child
+blocks, ; and newline terminators, `\\` line continuation, // /* */ /- comments,
+"strings" with escapes, raw r#"…"# / #"…"# strings, (type) annotations.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "/": "/", "b": "\b", "f": "\f", "s": " "}
+BARE_END = set(" \t\r\n;{}()=\"/\\")
+KEYWORDS = {"true": True, "false": False, "null": None, "#true": True, "#false": False, "#null": None}
+
+
+class KdlError(Exception):
+    pass
+
+
+class Node:
+    __slots__ = ("args", "children", "name", "props")
+
+    def __init__(self, name):
+        self.name = name
+        self.args = []
+        self.props = {}
+        self.children = []
+
+
+class Parser:
+    def __init__(self, text):
+        self.s = text
+        self.i = 0
+
+    def error(self, msg):
+        line = self.s.count("\n", 0, self.i) + 1
+        return KdlError(f"line {line}: {msg}")
+
+    def peek(self, n=0):
+        j = self.i + n
+        return self.s[j] if j < len(self.s) else ""
+
+    def skip_block_comment(self):
+        depth = 0
+        while self.i < len(self.s):
+            if self.s.startswith("/*", self.i):
+                depth += 1
+                self.i += 2
+            elif self.s.startswith("*/", self.i):
+                depth -= 1
+                self.i += 2
+                if depth == 0:
+                    return
+            else:
+                self.i += 1
+        raise self.error("unterminated /* comment")
+
+    def skip_space(self, newlines):
+        """Skip blanks and comments; newlines too when `newlines`. Returns True
+        if a newline (a node terminator) was crossed while not skipping them."""
+        while self.i < len(self.s):
+            c = self.peek()
+            if c in " \t﻿":
+                self.i += 1
+            elif c == "\\":  # line continuation
+                self.i += 1
+                while self.peek() in " \t":
+                    self.i += 1
+                if self.s.startswith("//", self.i):
+                    while self.peek() not in ("\n", ""):
+                        self.i += 1
+                if self.peek() == "\r":
+                    self.i += 1
+                if self.peek() != "\n":
+                    raise self.error("'\\' must end the line")
+                self.i += 1
+            elif c in "\r\n":
+                if not newlines:
+                    return True
+                self.i += 1
+            elif self.s.startswith("//", self.i):
+                while self.peek() not in ("\n", ""):
+                    self.i += 1
+            elif self.s.startswith("/*", self.i):
+                self.skip_block_comment()
+            else:
+                return False
+        return False
+
+    def string(self):
+        self.i += 1  # opening quote
+        out = []
+        while True:
+            c = self.peek()
+            if c == "":
+                raise self.error("unterminated string")
+            self.i += 1
+            if c == '"':
+                return "".join(out)
+            if c != "\\":
+                out.append(c)
+                continue
+            e = self.peek()
+            self.i += 1
+            if e in ESCAPES:
+                out.append(ESCAPES[e])
+            elif e == "u" and self.peek() == "{":
+                end = self.s.index("}", self.i)
+                out.append(chr(int(self.s[self.i + 1:end], 16)))
+                self.i = end + 1
+            elif e in " \t\r\n":  # KDL v2 whitespace escape
+                while self.peek() in " \t\r\n":
+                    self.i += 1
+            else:
+                raise self.error(f"bad escape \\{e}")
+
+    def raw_string(self):
+        if self.peek() == "r":
+            self.i += 1
+        hashes = 0
+        while self.peek() == "#":
+            hashes += 1
+            self.i += 1
+        if self.peek() != '"':
+            raise self.error("bad raw string")
+        self.i += 1
+        close = '"' + "#" * hashes
+        end = self.s.find(close, self.i)
+        if end < 0:
+            raise self.error("unterminated raw string")
+        val = self.s[self.i:end]
+        self.i = end + len(close)
+        return val
+
+    def is_raw_start(self):
+        j = self.i + (1 if self.peek() == "r" else 0)
+        if self.peek() == "r" and self.peek(1) == '"':
+            return True
+        if j >= len(self.s) or self.s[j] != "#":
+            return False
+        while j < len(self.s) and self.s[j] == "#":
+            j += 1
+        return j < len(self.s) and self.s[j] == '"'
+
+    def bare(self):
+        start = self.i
+        while self.i < len(self.s) and self.s[self.i] not in BARE_END:
+            self.i += 1
+        if self.i == start:
+            raise self.error(f"unexpected {self.peek()!r}")
+        return self.s[start:self.i]
+
+    def value(self):
+        """One string/identifier/number/keyword. Returns (value, was_quoted)."""
+        if self.peek() == "(":  # type annotation: ignore
+            end = self.s.index(")", self.i)
+            self.i = end + 1
+        if self.peek() == '"':
+            return self.string(), True
+        if self.is_raw_start():
+            return self.raw_string(), True
+        word = self.bare()
+        if word in KEYWORDS:
+            return KEYWORDS[word], False
+        if not (word[0].isdigit() or (word[0] in "+-" and word[1:2].isdigit())):
+            return word, False
+        for conv in (int, float):
+            try:
+                return conv(word.replace("_", "")), False
+            except ValueError:
+                pass
+        return word, False
+
+    def nodes(self, closing):
+        out = []
+        while True:
+            self.skip_space(newlines=True)
+            while self.peek() == ";":
+                self.i += 1
+                self.skip_space(newlines=True)
+            c = self.peek()
+            if c == "":
+                if closing:
+                    raise self.error("missing '}'")
+                return out
+            if c == "}":
+                if not closing:
+                    raise self.error("unexpected '}'")
+                self.i += 1
+                return out
+            drop = False
+            if self.s.startswith("/-", self.i):
+                drop = True
+                self.i += 2
+                self.skip_space(newlines=True)
+            node = self.node()
+            if not drop:
+                out.append(node)
+
+    def node(self):
+        name, _ = self.value()
+        node = Node(str(name))
+        while True:
+            crossed = self.skip_space(newlines=False)
+            c = self.peek()
+            if crossed or c in ("", ";", "}"):
+                if c == ";":
+                    self.i += 1
+                return node
+            drop = False
+            if self.s.startswith("/-", self.i):
+                drop = True
+                self.i += 2
+                self.skip_space(newlines=False)
+                c = self.peek()
+            if c == "{":
+                self.i += 1
+                children = self.nodes(closing=True)
+                if not drop:
+                    node.children.extend(children)
+                continue
+            val, quoted = self.value()
+            if not quoted and self.peek() == "=":
+                self.i += 1
+                pval, _ = self.value()
+                if not drop:
+                    node.props[str(val)] = pval
+            elif not drop:
+                node.args.append(val)
+
+
+def parse(text):
+    return Parser(text).nodes(closing=False)
+
+
+def action_argv(name, args, props):
+    if name == "spawn":
+        return [str(a) for a in args]
+    if name == "spawn-sh":
+        return ["sh", "-c", str(args[0])] if args else []
+    argv = ["niri", "msg", "action", name]
+    for k, v in props.items():
+        argv += [f"--{k}", str(v).lower() if isinstance(v, bool) else str(v)]
+    return argv + [str(a) for a in args]
+
+
+def collect(path, binds, warnings, seen, optional=False):
+    path = Path(os.path.expanduser(str(path)))
+    real = path.resolve()
+    if real in seen:
+        warnings.append(f"{path}: include cycle, skipped")
+        return
+    seen.add(real)
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if not optional:
+            warnings.append(f"{path}: not found")
+        return
+    except OSError as e:
+        warnings.append(f"{path}: {e.strerror}")
+        return
+    try:
+        nodes = parse(text)
+    except (KdlError, ValueError) as e:
+        warnings.append(f"{path}: {e}")
+        return
+    for node in nodes:
+        if node.name == "include" and node.args:
+            inc = Path(os.path.expanduser(str(node.args[0])))
+            if not inc.is_absolute():
+                inc = path.parent / inc
+            collect(inc, binds, warnings, seen, optional=node.props.get("optional") is True)
+        elif node.name == "binds":
+            for bind in node.children:
+                title = bind.props.get("hotkey-overlay-title")
+                key = bind.name.lower()
+                if not isinstance(title, str) or not bind.children:
+                    binds.pop(key, None)
+                    continue
+                act = bind.children[0]
+                binds.pop(key, None)  # re-insert so file order reflects the winner
+                binds[key] = {
+                    "key": bind.name,
+                    "title": title,
+                    "action": act.name,
+                    "args": [str(a) for a in act.args],
+                    "argv": action_argv(act.name, act.args, act.props),
+                    "file": str(path),
+                }
+
+
+def main(argv):
+    if len(argv) > 2:
+        print("usage: nsh-niri-binds [config.kdl]", file=sys.stderr)
+        return 2
+    default = os.environ.get("NIRI_CONFIG") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "niri", "config.kdl")
+    binds, warnings = {}, []
+    collect(argv[1] if len(argv) > 1 else default, binds, warnings, set())
+    print(json.dumps({"ok": True, "binds": list(binds.values()), "warnings": warnings}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
