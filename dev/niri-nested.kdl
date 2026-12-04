@@ -1,6 +1,7 @@
 // Nested niri for testing neoshell safely (`mise run nested`). Uses the sample
 // config in dev/config, not ~/.config/neoshell. Do not run while the dev shell
 // (`mise run run`) is up: both instances share the same shell path for `nsh`.
+// NIRI_CONFIG points the launcher's `?` keybinds at this file, not your real config.
 input {
     keyboard {
         xkb {
@@ -9,10 +10,11 @@ input {
     }
 }
 
-spawn-sh-at-startup "NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/config NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state qs -p $NEOSHELL_ROOT/shell/shell.qml"
+spawn-sh-at-startup "NIRI_CONFIG=$NEOSHELL_ROOT/dev/niri-nested.kdl NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/config NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state qs -p $NEOSHELL_ROOT/shell/shell.qml"
 
 binds {
-    Mod+D { spawn-sh "$NEOSHELL_ROOT/bin/nsh demo toggle"; }
-    Mod+Return { spawn-sh "${TERMINAL:-ghostty}"; }
-    Mod+Shift+E { quit skip-confirmation=true; }
+    Mod+D hotkey-overlay-title="Demo surface" { spawn-sh "$NEOSHELL_ROOT/bin/nsh demo toggle"; }
+    Mod+Space hotkey-overlay-title="Launcher" { spawn-sh "$NEOSHELL_ROOT/bin/nsh launcher toggle"; }
+    Mod+Return hotkey-overlay-title="Terminal" { spawn-sh "${TERMINAL:-ghostty}"; }
+    Mod+Shift+E hotkey-overlay-title="Quit nested niri" { quit skip-confirmation=true; }
 }
