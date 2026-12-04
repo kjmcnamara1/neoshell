@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Merge neoshell defaults.toml with the user's config.toml, resolve the theme.
+
+Prints exactly one JSON line and exits 0, so the QML Config singleton can parse it:
+  {"ok": true, "config": {...}, "theme": {...}, "warnings": [...]}
+  {"ok": false, "error": "<file>:<line>:<col>: <message>"}
+Exit 2 only for bad command-line usage.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+FALLBACK_THEME = "onenord"
+THEME_TOKENS = (
+    "bg", "surface", "overlay", "fg", "muted", "accent", "accent2",
+    "ok", "warn", "urgent", "border",
+)
+HEX = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
+# Theme files may override these config tables.
+THEME_TABLES = ("glass", "font")
+
+
+class ConfigError(Exception):
+    pass
+
+
+def config_dir() -> Path:
+    env = os.environ.get("NEOSHELL_CONFIG_DIR")
+    if env:
+        return Path(env)
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "neoshell"
+
+
+def load_toml(path: Path, required: bool) -> dict:
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        if required:
+            raise ConfigError(f"{path}: file not found")
+        return {}
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        line = getattr(e, "lineno", None)
+        col = getattr(e, "colno", None)
+        msg = getattr(e, "msg", str(e))
+        if line is None:
+            m = re.search(r"line (\d+), column (\d+)", str(e))
+            line, col = (m.group(1), m.group(2)) if m else ("?", "?")
+        raise ConfigError(f"{path}:{line}:{col}: {msg}")
+
+
+def type_name(v) -> str:
+    return {bool: "bool", int: "int", float: "float", str: "string",
+            list: "array", dict: "table"}.get(type(v), type(v).__name__)
+
+
+def compatible(default, value) -> bool:
+    if isinstance(default, bool) or isinstance(value, bool):
+        return isinstance(default, bool) and isinstance(value, bool)
+    if isinstance(default, float):
+        return isinstance(value, (int, float))
+    return type(default) is type(value)
+
+
+def merge(default: dict, user: dict, path: str, warnings: list) -> dict:
+    out = dict(default)
+    for key, value in user.items():
+        kp = f"{path}.{key}" if path else key
+        if key not in default:
+            warnings.append(f"unknown option {kp}")
+            out[key] = value
+            continue
+        d = default[key]
+        if isinstance(d, dict):
+            if not isinstance(value, dict):
+                raise ConfigError(f"{kp}: expected table, got {type_name(value)}")
+            # Free-form tables (empty in defaults) accept anything.
+            out[key] = merge(d, value, kp, warnings) if d else value
+        elif not compatible(d, value):
+            raise ConfigError(f"{kp}: expected {type_name(d)}, got {type_name(value)}")
+        else:
+            out[key] = value
+    return out
+
+
+def find_theme(name: str, dirs: list[Path]) -> Path | None:
+    for d in dirs:
+        f = d / name / "theme.toml"
+        if f.is_file():
+            return f
+    return None
+
+
+def resolve_theme(name: str, dirs: list[Path], warnings: list) -> dict:
+    f = find_theme(name, dirs)
+    if f is None:
+        warnings.append(f"theme '{name}' not found, using {FALLBACK_THEME}")
+        f = find_theme(FALLBACK_THEME, dirs)
+        if f is None:
+            raise ConfigError(f"theme '{name}' not found and no {FALLBACK_THEME} fallback")
+    theme = load_toml(f, required=True)
+    missing = [t for t in THEME_TOKENS if t not in theme]
+    if missing:
+        raise ConfigError(f"{f}: missing colour tokens {', '.join(missing)}")
+    for tok in THEME_TOKENS:
+        if not isinstance(theme[tok], str) or not HEX.match(theme[tok]):
+            raise ConfigError(f"{f}: token {tok} must be #rrggbb or #rrggbbaa")
+    theme["name"] = f.parent.name
+    theme["dir"] = str(f.parent)
+    theme.setdefault("mode", "dark")
+    return theme
+
+
+def build(args) -> dict:
+    warnings: list[str] = []
+    defaults = load_toml(Path(args.defaults), required=True)
+    user_path = Path(args.user) if args.user else config_dir() / "config.toml"
+    user = load_toml(user_path, required=False)
+    config = merge(defaults, user, "", warnings)
+
+    dirs = [Path(d) for d in args.themes_dir] if args.themes_dir else [
+        config_dir() / "themes", REPO / "themes"]
+    name = args.theme or config.get("theme", {}).get("name") or FALLBACK_THEME
+    theme = resolve_theme(name, dirs, warnings)
+    for table in THEME_TABLES:
+        base = dict(config.get(table, {}))
+        base.update(theme.get(table, {}))
+        theme[table] = base
+    return {"ok": True, "config": config, "theme": theme, "warnings": warnings}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--defaults", default=str(REPO / "shell" / "config" / "defaults.toml"))
+    ap.add_argument("--user", default=None, help="user config.toml (default: $NEOSHELL_CONFIG_DIR or ~/.config/neoshell)")
+    ap.add_argument("--themes-dir", action="append", default=[], help="theme search dir; repeat, first wins")
+    ap.add_argument("--theme", default="", help="override theme.name (empty = use config)")
+    args = ap.parse_args()
+    try:
+        out = build(args)
+    except ConfigError as e:
+        out = {"ok": False, "error": str(e)}
+    sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

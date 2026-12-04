@@ -50,30 +50,43 @@ description = "Tail the running shell's log"
 run = "qs log -t 200"
 
 [tasks.lint]
-description = "qmllint + shellcheck + ruff"
+description = "qmllint + shellcheck + ruff (scripts picked by shebang)"
 run = '''
 set -eu
-find shell -name '*.qml' -print0 | xargs -0 -r "$QT_BIN/qmllint" -I shell
-find bin helpers -type f \( -name '*.sh' -o -path 'bin/*' \) -print0 | xargs -0 -r shellcheck -x
-ruff check helpers
+find shell tests/qml -name '*.qml' -print0 2>/dev/null | xargs -0 -r "$QT_BIN/qmllint" -I shell --max-warnings 0
+sh=$(grep -rlE '^#!/usr/bin/env (bash|sh)' bin helpers tests dev 2>/dev/null || true)
+[ -z "$sh" ] || shellcheck -x $sh
+py=$(grep -rlE '^#!/usr/bin/env python3' bin helpers 2>/dev/null || true)
+ruff check $py tests
 '''
 
 [tasks.fmt]
 description = "Format QML, shell and python in place"
 run = '''
 set -eu
-find shell -name '*.qml' -print0 | xargs -0 -r "$QT_BIN/qmlformat" -i
-shfmt -w -i 4 bin helpers
-ruff format helpers
+find shell tests/qml -name '*.qml' -print0 2>/dev/null | xargs -0 -r "$QT_BIN/qmlformat" -i
+sh=$(grep -rlE '^#!/usr/bin/env (bash|sh)' bin helpers tests dev 2>/dev/null || true)
+[ -z "$sh" ] || shfmt -w -i 4 $sh
+py=$(grep -rlE '^#!/usr/bin/env python3' bin helpers 2>/dev/null || true)
+ruff format $py tests
 '''
 
 [tasks."check:niri"]
 description = "Render every niri template to a temp dir and `niri validate` it"
 run = "helpers/nsh-check-niri"
 
+[tasks.test]
+description = "python unit tests, CLI tests, QML (vim key engine) tests"
+run = '''
+set -eu
+python3 -m unittest discover -s tests
+for t in tests/test_*.sh; do [ -e "$t" ] && bash "$t"; done
+if [ -d tests/qml ]; then QT_QPA_PLATFORM=offscreen "$QT_BIN/qmltestrunner" -input tests/qml -import shell; fi
+'''
+
 [tasks.check]
-description = "Everything CI-like: lint + niri template validation"
-depends = ["lint", "check:niri"]
+description = "Everything CI-like: lint + test + niri template validation"
+depends = ["lint", "test", "check:niri"]
 
 [tasks.doctor]
 description = "Check system deps, DMS ownership conflicts, config validity"

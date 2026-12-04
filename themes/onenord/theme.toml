@@ -1,0 +1,14 @@
+# onenord — from the owner's nvim palette (~/.config/neo/themes/onenord.toml).
+mode = "dark"
+
+bg = "#2E3440"
+surface = "#3B4252"
+overlay = "#4C566A"
+fg = "#C8D0E0"
+muted = "#6C7A96"
+accent = "#88C0D0"
+accent2 = "#B48EAD"
+ok = "#A3BE8C"
+warn = "#EBCB8B"
+urgent = "#D57780"
+border = "#4C566A"
