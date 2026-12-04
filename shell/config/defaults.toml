@@ -28,6 +28,14 @@ size = 13
 [modules.demo]
 enabled = false
 
+# Volume / mic / brightness on-screen display (`nsh audio …`, `nsh brightness …`,
+# and changes made by any other program).
+[modules.osd]
+enabled = true
+
+[osd]
+timeout = 1200 # ms the OSD stays up after the last change
+
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).
 # Printable keys match the typed character, so `G` means Shift+g.

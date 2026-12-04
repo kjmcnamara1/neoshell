@@ -1,0 +1,231 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import Quickshell.Wayland
+import qs.config
+import qs.theme
+import qs.components
+import qs.services
+
+// Volume / mic / brightness on-screen display, bottom centre of the focused
+// output. It reacts to service change signals, so changes made by any program
+// (wpctl, pavucontrol, ...) show it too.
+// nsh osd show <volume|mic|brightness> <0..1>
+Scope {
+    id: root
+
+    property string kind: "volume" // "volume" | "mic" | "brightness"
+    property real value: 0 // 0..1 (volume may exceed 1)
+    property bool muted: false
+    property bool shown: false // fades out when false
+    property bool mapped: false // window exists; stays true through the fade
+
+    // Last seen {volume, muted} per node; null means "not read yet", so the
+    // first value after startup or a default-device switch never shows the OSD.
+    property var sinkLast: null
+    property var sourceLast: null
+
+    function show(kind: string, value: real, muted: bool): void {
+        root.kind = kind;
+        root.value = value;
+        root.muted = muted;
+        shown = true;
+        mapped = true;
+        hideTimer.restart();
+    }
+
+    function snapshot(node: PwNode): var {
+        return node?.ready && node.audio ? {
+            volume: node.audio.volume,
+            muted: node.audio.muted
+        } : null;
+    }
+
+    function differs(a: var, b: var): bool {
+        return a !== null && b !== null && (a.volume !== b.volume || a.muted !== b.muted);
+    }
+
+    function sinkUpdated(): void {
+        const now = snapshot(Audio.sink);
+        if (differs(sinkLast, now))
+            show("volume", now.volume, now.muted);
+        sinkLast = now;
+    }
+
+    function sourceUpdated(): void {
+        const now = snapshot(Audio.source);
+        if (sourceLast !== null && now !== null && sourceLast.muted !== now.muted)
+            show("mic", now.volume, now.muted);
+        sourceLast = now;
+    }
+
+    function glyph(): string {
+        if (kind === "brightness")
+            return String.fromCodePoint(0xF00E0); // nf-md-brightness_7
+        if (kind === "mic")
+            return String.fromCodePoint(muted ? 0xF036D : 0xF036C); // microphone(_off)
+        if (muted || value <= 0)
+            return String.fromCodePoint(0xF0581); // volume_off
+        return String.fromCodePoint(value < 0.34 ? 0xF057F : value < 0.67 ? 0xF0580 : 0xF057E);
+    }
+
+    Connections {
+        target: Audio
+
+        function onSinkChanged() {
+            root.sinkLast = root.snapshot(Audio.sink);
+        }
+        function onSourceChanged() {
+            root.sourceLast = root.snapshot(Audio.source);
+        }
+    }
+
+    Connections {
+        target: Audio.sink
+
+        function onReadyChanged() {
+            root.sinkLast = root.snapshot(Audio.sink);
+        }
+    }
+
+    Connections {
+        target: Audio.sink?.audio ?? null
+
+        function onVolumesChanged() {
+            root.sinkUpdated();
+        }
+        function onMutedChanged() {
+            root.sinkUpdated();
+        }
+    }
+
+    Connections {
+        target: Audio.source
+
+        function onReadyChanged() {
+            root.sourceLast = root.snapshot(Audio.source);
+        }
+    }
+
+    Connections {
+        target: Audio.source?.audio ?? null
+
+        function onMutedChanged() {
+            root.sourceUpdated();
+        }
+    }
+
+    Connections {
+        target: Brightness
+
+        function onChanged(output: string, percent: real) {
+            root.show("brightness", percent, false);
+        }
+    }
+
+    Timer {
+        id: hideTimer
+
+        interval: Config.get("osd.timeout", 1200)
+        onTriggered: {
+            root.shown = false;
+            unmapTimer.restart();
+        }
+    }
+
+    Timer {
+        id: unmapTimer
+
+        interval: Theme.dur(200)
+        onTriggered: if (!root.shown)
+            root.mapped = false
+    }
+
+    IpcHandler {
+        target: "osd"
+
+        function show(kind: string, value: real): void {
+            if (["volume", "mic", "brightness"].indexOf(kind) < 0) {
+                console.warn("osd: unknown kind", kind);
+                return;
+            }
+            root.show(kind, value, false);
+        }
+    }
+
+    GlassWindow {
+        id: win
+
+        module: "osd"
+        glass: pill
+        visible: root.mapped
+        screen: Niri.focusedScreen()
+        anchors.bottom: true
+        // The linter cannot resolve Quickshell's Margins value type across modules.
+        margins.bottom: 96 // qmllint disable missing-property
+        implicitWidth: pill.width
+        implicitHeight: pill.height
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {} // click-through
+
+        GlassPanel {
+            id: pill
+
+            width: row.implicitWidth + 2 * 18
+            height: 44
+            radius: height / 2
+            opacity: root.shown ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: Theme.dur(200)
+                }
+            }
+
+            Row {
+                id: row
+
+                anchors.centerIn: parent
+                spacing: 12
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 22
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.glyph()
+                    color: root.muted ? Theme.muted : Theme.fg
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 20
+                }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 180
+                    height: 6
+                    radius: 3
+                    color: Qt.alpha(Theme.fg, 0.15)
+
+                    Rectangle {
+                        width: parent.width * Math.max(0, Math.min(1, root.value))
+                        height: parent.height
+                        radius: parent.radius
+                        color: root.muted ? Theme.muted : Theme.accent
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 40
+                    horizontalAlignment: Text.AlignRight
+                    text: Math.round(root.value * 100) + "%"
+                    color: root.muted ? Theme.muted : Theme.fg
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                }
+            }
+        }
+    }
+}

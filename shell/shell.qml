@@ -5,6 +5,7 @@ import qs.config
 import qs.services
 import qs.modules.shell
 import qs.modules.demo
+import qs.modules.osd
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
@@ -12,6 +13,12 @@ ShellRoot {
     readonly property var services: [Audio, Brightness]
 
     ShellIpc {}
+
+    LazyLoader {
+        active: Config.get("modules.osd.enabled", true)
+
+        Osd {}
+    }
 
     LazyLoader {
         active: Config.get("modules.demo.enabled", false)
