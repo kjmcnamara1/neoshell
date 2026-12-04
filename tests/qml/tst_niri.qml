@@ -1,0 +1,208 @@
+import QtQuick
+import QtTest
+import "../../shell/services/niri.js" as N
+
+TestCase {
+    name: "NiriReducer"
+
+    // Event lines shaped like `niri msg --json event-stream` output (niri 26.04),
+    // trimmed to two outputs.
+    readonly property var workspacesChanged: JSON.parse('{"WorkspacesChanged":{"workspaces":[' + '{"id":12,"idx":2,"name":null,"output":"DP-2","is_urgent":false,"is_active":false,"is_focused":false,"active_window_id":null},' + '{"id":11,"idx":1,"name":"web","output":"DP-2","is_urgent":false,"is_active":true,"is_focused":true,"active_window_id":101},' + '{"id":21,"idx":1,"name":null,"output":"HDMI-A-1","is_urgent":false,"is_active":true,"is_focused":false,"active_window_id":201},' + '{"id":22,"idx":2,"name":null,"output":"HDMI-A-1","is_urgent":false,"is_active":false,"is_focused":false,"active_window_id":null}]}}')
+    readonly property var windowsChanged: JSON.parse('{"WindowsChanged":{"windows":[' + '{"id":101,"title":"Brave","app_id":"brave","pid":1,"workspace_id":11,"is_focused":true,"is_floating":false,"is_urgent":false,"layout":{}},' + '{"id":201,"title":"term","app_id":"ghostty","pid":2,"workspace_id":21,"is_focused":false,"is_floating":false,"is_urgent":false,"layout":{}}]}}')
+
+    function seeded() {
+        return N.reduce(N.reduce(N.empty(), workspacesChanged), windowsChanged);
+    }
+
+    function ws(state, id) {
+        return state.workspaces.find(w => w.id === id);
+    }
+
+    function test_workspacesChanged() {
+        const s = N.reduce(N.empty(), workspacesChanged);
+        compare(s.focusedOutput, "DP-2");
+        compare(s.workspaces.map(w => w.id), [11, 12, 21, 22]);
+        compare(ws(s, 11), {
+            id: 11,
+            idx: 1,
+            name: "web",
+            output: "DP-2",
+            is_active: true,
+            is_focused: true,
+            is_urgent: false,
+            active_window_id: 101
+        });
+    }
+
+    function test_windowsChanged() {
+        const s = seeded();
+        compare(s.windows.length, 2);
+        compare(s.windows[0], {
+            id: 101,
+            title: "Brave",
+            app_id: "brave",
+            workspace_id: 11,
+            is_focused: true,
+            is_urgent: false
+        });
+        compare(N.focusedWindow(s).id, 101);
+    }
+
+    function test_activateOtherOutputFocuses() {
+        const s = N.reduce(seeded(), {
+            WorkspaceActivated: {
+                id: 22,
+                focused: true
+            }
+        });
+        compare(s.focusedOutput, "HDMI-A-1");
+        compare(ws(s, 22).is_active, true);
+        compare(ws(s, 21).is_active, false);
+        // the other output keeps its active workspace, loses focus
+        compare(ws(s, 11).is_active, true);
+        compare(ws(s, 11).is_focused, false);
+        compare(ws(s, 22).is_focused, true);
+    }
+
+    function test_activateUnfocused() {
+        const s = N.reduce(seeded(), {
+            WorkspaceActivated: {
+                id: 22,
+                focused: false
+            }
+        });
+        compare(s.focusedOutput, "DP-2");
+        compare(ws(s, 22).is_active, true);
+        compare(ws(s, 21).is_active, false);
+        compare(ws(s, 11).is_focused, true);
+    }
+
+    function test_activateUnknownIgnored() {
+        const before = seeded();
+        compare(N.reduce(before, {
+            WorkspaceActivated: {
+                id: 999,
+                focused: true
+            }
+        }), before);
+    }
+
+    function test_activeWindowChanged() {
+        const s = N.reduce(seeded(), {
+            WorkspaceActiveWindowChanged: {
+                workspace_id: 21,
+                active_window_id: null
+            }
+        });
+        compare(ws(s, 21).active_window_id, null);
+        compare(ws(s, 11).active_window_id, 101);
+    }
+
+    function test_windowOpenedTakesFocus() {
+        const s = N.reduce(seeded(), {
+            WindowOpenedOrChanged: {
+                window: {
+                    id: 300,
+                    title: "new",
+                    app_id: "foot",
+                    workspace_id: 12,
+                    is_focused: true,
+                    is_urgent: false
+                }
+            }
+        });
+        compare(s.windows.map(w => w.id), [101, 201, 300]);
+        compare(N.focusedWindow(s).id, 300);
+        compare(s.windows.filter(w => w.is_focused).length, 1);
+    }
+
+    function test_windowChangedKeepsOrder() {
+        const s = N.reduce(seeded(), {
+            WindowOpenedOrChanged: {
+                window: {
+                    id: 101,
+                    title: "Brave — new tab",
+                    app_id: "brave",
+                    workspace_id: 11,
+                    is_focused: true,
+                    is_urgent: false
+                }
+            }
+        });
+        compare(s.windows.map(w => w.id), [101, 201]);
+        compare(N.focusedWindow(s).title, "Brave — new tab");
+    }
+
+    function test_windowClosed() {
+        const s = N.reduce(seeded(), {
+            WindowClosed: {
+                id: 101
+            }
+        });
+        compare(s.windows.map(w => w.id), [201]);
+        compare(N.focusedWindow(s), null);
+    }
+
+    function test_focusChanged() {
+        let s = N.reduce(seeded(), {
+            WindowFocusChanged: {
+                id: 201
+            }
+        });
+        compare(N.focusedWindow(s).id, 201);
+        s = N.reduce(s, {
+            WindowFocusChanged: {
+                id: null
+            }
+        });
+        compare(N.focusedWindow(s), null);
+    }
+
+    function test_urgency() {
+        let s = N.reduce(seeded(), {
+            WindowUrgencyChanged: {
+                id: 201,
+                urgent: true
+            }
+        });
+        compare(N.outputWorkspaces(s, "HDMI-A-1").map(w => w.urgent), [true, false]);
+        s = N.reduce(s, {
+            WorkspaceUrgencyChanged: {
+                id: 12,
+                urgent: true
+            }
+        });
+        compare(N.outputWorkspaces(s, "DP-2").map(w => w.urgent), [false, true]);
+    }
+
+    function test_outputWorkspaces() {
+        const list = N.outputWorkspaces(seeded(), "DP-2");
+        compare(list.map(w => [w.idx, w.occupied]), [[1, true], [2, false]]);
+        compare(N.outputWorkspaces(seeded(), "nope"), []);
+    }
+
+    function test_unknownEventIsNoop() {
+        const before = seeded();
+        compare(N.reduce(before, {
+            KeyboardLayoutsChanged: {}
+        }), before);
+        compare(N.reduce(before, null), before);
+    }
+
+    function test_inputNotMutated() {
+        const before = seeded();
+        const snapshot = JSON.stringify(before);
+        N.reduce(before, {
+            WindowFocusChanged: {
+                id: 201
+            }
+        });
+        N.reduce(before, {
+            WorkspaceActivated: {
+                id: 22,
+                focused: true
+            }
+        });
+        compare(JSON.stringify(before), snapshot);
+    }
+}

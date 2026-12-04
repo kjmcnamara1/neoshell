@@ -3,15 +3,20 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "niri.js" as N
 
-// niri state from `niri msg --json event-stream`. Tracks only what the shell
-// uses so far: the focused output.
+// niri state from `niri msg --json event-stream`, reduced by niri.js.
 Singleton {
     id: root
 
+    property var state: N.empty()
     // niri output name (e.g. "DP-2"); "" until the first event arrives.
-    property string focusedOutput: ""
-    property var workspaceOutputs: ({}) // workspace id -> output name
+    readonly property string focusedOutput: state.focusedOutput
+    // [{id, idx, name, output, is_active, is_focused, is_urgent, active_window_id}]
+    readonly property var workspaces: state.workspaces
+    // [{id, title, app_id, workspace_id, is_focused, is_urgent}]
+    readonly property var windows: state.windows
+    readonly property var focusedWindow: N.focusedWindow(state)
     property int failures: 0
 
     // The ShellScreen of the focused output, else the first screen.
@@ -23,6 +28,25 @@ Singleton {
         return screens.length > 0 ? screens[0] : null;
     }
 
+    // Workspaces of one output in idx order, plus `occupied` and `urgent`.
+    function outputWorkspaces(output: string): var {
+        return N.outputWorkspaces(state, output);
+    }
+
+    // `niri msg action <args>` on `output`: index-based actions act on the
+    // focused monitor, so focus that output first.
+    function actOn(output: string, args: var): void {
+        Quickshell.execDetached(["sh", "-c", 'niri msg action focus-monitor "$1" && shift && niri msg action "$@"', "sh", output].concat(args));
+    }
+
+    function focusWorkspace(output: string, idx: int): void {
+        actOn(output, ["focus-workspace", String(idx)]);
+    }
+
+    function focusWindow(id: int): void {
+        Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(id)]);
+    }
+
     function handle(line: string): void {
         let ev;
         try {
@@ -31,19 +55,9 @@ Singleton {
             return;
         }
         failures = 0;
-        if (ev.WorkspacesChanged) {
-            const map = {};
-            for (const ws of ev.WorkspacesChanged.workspaces) {
-                map[ws.id] = ws.output;
-                if (ws.is_focused && ws.output)
-                    focusedOutput = ws.output;
-            }
-            workspaceOutputs = map;
-        } else if (ev.WorkspaceActivated && ev.WorkspaceActivated.focused) {
-            const out = workspaceOutputs[ev.WorkspaceActivated.id];
-            if (out)
-                focusedOutput = out;
-        }
+        const next = N.reduce(state, ev);
+        if (next !== state)
+            state = next;
     }
 
     Process {
