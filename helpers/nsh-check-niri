@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Validate every niri include template (niri/*.kdl) and dev/*.kdl with `niri validate`.
+# Templates are includes, so each is wrapped in a minimal config that includes it.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+status=0
+shopt -s nullglob
+
+for f in "$repo"/niri/*.kdl; do
+    printf 'include "%s"\n' "$f" >"$tmp/wrap.kdl"
+    if niri validate -c "$tmp/wrap.kdl" >"$tmp/out" 2>&1; then
+        echo "ok   ${f#"$repo"/}"
+    else
+        echo "FAIL ${f#"$repo"/}"
+        sed 's/^/    /' "$tmp/out"
+        status=1
+    fi
+done
+for f in "$repo"/dev/*.kdl; do
+    if niri validate -c "$f" >"$tmp/out" 2>&1; then
+        echo "ok   ${f#"$repo"/}"
+    else
+        echo "FAIL ${f#"$repo"/}"
+        sed 's/^/    /' "$tmp/out"
+        status=1
+    fi
+done
+exit "$status"

@@ -1,3 +1,4 @@
 # quickshell writes tooling paths here when the shell runs
 shell/.qmlls.ini
 __pycache__/
+dev/state/

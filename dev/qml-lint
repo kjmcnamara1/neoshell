@@ -30,12 +30,14 @@ while IFS= read -r -d '' dir; do
         done
     } >"$out/qmldir"
     for f in "$dir"/*.qml "$dir"/*.js; do
-        [ -e "$f" ] && ln -s "$f" "$out/"
+        # copy, not symlink: qmllint resolves symlinks and then sees duplicate types
+        [ -e "$f" ] && cp "$f" "$out/"
     done
 done < <(find "$repo/shell" -type d -not -path '*/.*' -not -path '*/data*' -print0)
 
 mapfile -d '' files < <(find "$vfs/qs" -name '*.qml' -print0)
 [ "${#files[@]}" -gt 0 ] || exit 0
-"$qt_bin/qmllint" -I "$vfs" --max-warnings 0 "${files[@]}" 2>&1 |
+# uncreatable-type: quickshell's window types (PanelWindow, ...) are created by its runtime.
+"$qt_bin/qmllint" -I "$vfs" --max-warnings 0 --uncreatable-type disable "${files[@]}" 2>&1 |
     sed "s#$vfs/qs/#shell/#g"
 exit "${PIPESTATUS[0]}"

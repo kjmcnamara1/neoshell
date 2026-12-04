@@ -1,0 +1,18 @@
+// Nested niri for testing neoshell safely (`mise run nested`). Uses the sample
+// config in dev/config, not ~/.config/neoshell. Do not run while the dev shell
+// (`mise run run`) is up: both instances share the same shell path for `nsh`.
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+    }
+}
+
+spawn-sh-at-startup "NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/config NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state qs -p $NEOSHELL_ROOT/shell/shell.qml"
+
+binds {
+    Mod+D { spawn-sh "$NEOSHELL_ROOT/bin/nsh demo toggle"; }
+    Mod+Return { spawn-sh "${TERMINAL:-ghostty}"; }
+    Mod+Shift+E { quit skip-confirmation=true; }
+}

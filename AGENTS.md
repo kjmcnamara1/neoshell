@@ -1,40 +1,38 @@
 # neoshell
 
-Quickshell (QML) desktop shell for **niri**, intended to replace Dux Modular Shell (DMS, `dux-shell`) module by module. The CLI is `nsh`.
-The source of truth for scope and decisions is `docs/superpowers/specs/2026-12-03-neoshell-design.md`. Read it before adding features, and don't re-open the decisions listed in §1.
+Quickshell (QML) desktop shell for **niri**, replacing Dux Modular Shell (DMS, `dux-shell`) module by module. CLI: `nsh <target> <fn> [args]`.
+Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled. Milestone plans: `docs/superpowers/plans/`.
+Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) is done.
 
-Status: design drafted and awaiting owner approval; no implementation yet. Targets niri 26.04 and quickshell 0.3.2 (Arch).
+## Workflow (mise is the only task runner)
+- `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
+- `mise run check` (lint + test + niri validation) must be green before calling anything done.
+- Tests: python `tests/test_*.py` (unittest), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.
+- QML lint is `dev/qml-lint`: it rebuilds quickshell's `qs.*` module tree under `~/.cache/neoshell/lint-vfs`, because plain qmllint can't resolve `import qs.…`.
+- `mise run run` / `stop` / `logs` manage the dev instance in the live session. The shell always runs by real path (`qs -p <repo>/shell/shell.qml`; mise sets `QS_CONFIG_PATH`), never through a `~/.config/quickshell` symlink, because quickshell keeps symlinked paths and `Paths.helpersDir` then breaks.
 
-## mise (the only task runner / tool manager)
-- `mise.toml` owns dev tools (shellcheck, shfmt, ruff), user-space runtime binaries (cliphist, satty), env vars and all tasks. Don't add a Makefile/justfile, or install these tools with pacman or pip. New tools and tasks go in `mise.toml`.
-- First time: `mise trust && mise install`. `mise tasks` lists tasks.
-- Inside the repo, `[env]` sets `QS_CONFIG_NAME=neoshell`, so plain `qs ipc show` / `qs log` / `qs kill` target neoshell, and it puts `bin/` (with `nsh`) on PATH.
-- mise tools are NOT on PATH outside the repo. The systemd unit runs `mise exec -C <repo> -- qs …`; niri binds call `<repo>/bin/nsh` by absolute path.
-- The greeter runs as user `greeter` from `/usr/share/neoshell`, so greeter/lock/AuthCard code may only use pacman binaries, never mise ones.
-- Can't come from mise (pacman): quickshell, niri, wlsunset (not installed yet), grim, slurp, wl-clipboard, wtype, qalc, fd, tesseract, zbar, sqlite3, curl.
-
-## Run / check
-- `mise run run`: symlinks `shell/` to `~/.config/quickshell/neoshell` and runs `qs -c neoshell -n`. Fails if `~/.config/quickshell/shell.qml` exists, because that makes quickshell ignore named configs.
-- `mise run check` (= `lint` + `check:niri`) before declaring anything done. `mise run fmt` formats. qmllint and qmlformat come from `$QT_BIN` (`/usr/lib/qt6/bin`, not on PATH).
-- `mise run nested`: shell inside a nested niri. Required for lock/idle/polkit testing, because a quickshell crash while locked leaves the real session locked.
-- `mise run greeter:mock`: greeter in nested niri, with password `test`.
-- `mise run logs` shows the log; `qs ipc show` lists registered IPC targets.
-- Check generated niri KDL with `niri validate -c <file>` before moving it into place. niri hot-reloads includes, so a bad file breaks the live session config.
+## Testing in the owner's live session
+- The owner is working in this session. A surface with `WlrKeyboardFocus.Exclusive` steals their keyboard, so never open one there. Test key handling with qmltestrunner `keyClick`, and anything visual or interactive in `mise run nested`.
+- Lock/idle/polkit only in `mise run nested`: a quickshell crash while locked leaves the real session locked.
+- Non-interactive checks go through IPC: `nsh shell configGet glass.alpha`, `nsh shell themeGet name`, `nsh shell configError`.
+- `qs list --all` shows DMS's quickshell too. Only ever kill neoshell with `mise run stop` or `qs -p <path> kill`.
+- quickshell logs a Qt 6.12.0-vs-6.12.1 build mismatch warning. It's harmless unless crashes appear (then rebuild quickshell).
 
 ## Gotchas
-- `IpcHandler` functions need explicit argument **and** return types (`string int bool real color void`), or they silently don't register. Every module has `target: "<module>"`, reached through `nsh <target> <fn>`.
-- DMS (`dms.service`) is running. Notifications, the polkit agent, session lock, the tray watcher and the clipboard watcher can each have only one owner. Don't enable neoshell's copy while DMS still owns it.
-- Never edit `~/.config/niri/config.kdl` or `~/.config/niri/dms/*` (DMS rewrites them). neoshell writes only `~/.config/niri/neoshell/*.kdl`; the owner switches the includes by hand.
-- niri applies no background effects to session-lock surfaces, and the greeter has no desktop behind it. Lock and greeter fake the blur in QML (`GlassPanel { fakeBlur: true }`); everything else uses `BackgroundEffect.blurRegion`.
-- Layer namespaces are `neoshell:<module>`, and niri rules match on them (`neoshell:backdrop` uses `place-within-backdrop`). Don't rename them.
-- niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only. Screenshot and colour picker share `components/FreezeOverlay` instead.
-- AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally (byte offsets cached).
-- `helpers/aiquotas/` is vendored MIT code. Keep `LICENSE` and `VENDORED.md`, and patch only the cache path.
+- `IpcHandler` functions need typed args **and** return type (`string int bool real color void`), or they silently don't register. Check with `nsh ipc show`.
+- Singleton names must not collide with QtQuick types (`State` resolved to `QQuickState`, hence `ShellState`).
+- `FileView { watchChanges }` only watches a file that exists at load; `Config.qml` polls while `config.toml` is missing. Reuse that pattern for any watched user file.
+- Config is TOML-only: `~/.config/neoshell/config.toml` over `shell/config/defaults.toml` (every option is documented there; add new ones there, commented). `helpers/nsh-config` (python `tomllib`) merges, validates and emits JSON. The shell never writes `config.toml`; runtime choices go through `ShellState` to `~/.local/state/neoshell/state.json`. `NEOSHELL_{CONFIG,STATE,CACHE}_DIR` override paths.
+- DMS (`dms.service`) is running. Notifications, polkit agent, session lock, tray watcher and clipboard watcher each allow one owner, so neoshell's copy stays disabled while DMS owns it.
+- neoshell writes only `~/.config/niri/neoshell/*.kdl`, and validates with `niri validate` before moving into place (niri hot-reloads includes). `config.kdl` and `~/.config/niri/dms/*` belong to the owner/DMS.
+- Layer namespaces are `neoshell:<module>`; niri rules match on them.
+- niri applies no background effects to session-lock surfaces, and the greeter has no desktop behind it. Lock, greeter and overview backdrop draw `components/BlurredWallpaper`; every other surface is a `GlassWindow` (compositor blur via `BackgroundEffect.blurRegion`).
+- niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
+- Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries (cliphist/satty come from mise).
+- AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.
 - Root-touching steps (`mise run install:greeter`, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 
 ## Conventions
-- All surface backgrounds go through `components/GlassPanel`; all keyboard handling goes through `components/VimNav` (vim modal: text surfaces open in INSERT, `Esc` → NORMAL, `Esc` again closes). Key-hint text is generated from the same binding table.
-- No compiled code. Helpers in `helpers/` are bash or stdlib-only python3, prefixed `nsh-`, and run through `Process`.
-- Every user option goes in `~/.config/neoshell/config.toml`, with defaults and docs in `shell/config/defaults.toml`. A new option means adding it there, commented. QML can't parse TOML, so `helpers/nsh-config` (python `tomllib`) merges, validates and emits JSON for the `Config` singleton.
-- The shell never writes `config.toml`. Runtime choices (theme, wallpaper, DND, …) go to `~/.local/state/neoshell/state.json`. Cache: `~/.cache/neoshell/`.
-- Themes: `themes/<name>/theme.toml` + `backgrounds/`; user themes in `~/.config/neoshell/themes/` override built-ins.
+- Surfaces: `GlassWindow` + `GlassPanel` for looks; `VimNav` for keys (text surfaces open in INSERT, `Esc` → NORMAL, `Esc`/`q` closes), with `ModeBadge` + `KeyHints` (hints come from the live key tables). `shell/modules/demo/Demo.qml` is the reference wiring.
+- Animation durations go through `Theme.dur(ms)` (honours `theme.animations`).
+- No compiled code. Helpers are bash or stdlib python3 named `nsh-*` and must pass shellcheck/ruff (scripts are found by shebang).

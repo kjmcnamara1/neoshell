@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# nsh — neoshell CLI.
+#   nsh <target> <function> [args...]   call the running shell (qs ipc call)
+#   nsh ipc show                        list IPC targets/functions
+#   nsh config check|edit|path          validate / edit / locate config.toml
+#   nsh doctor                          check dependencies and conflicts
+#   nsh install user [--dry-run]        write the systemd user unit
+set -euo pipefail
+
+repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
+shell_qml=${NEOSHELL_SHELL:-$repo/shell/shell.qml}
+config_dir=${NEOSHELL_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/neoshell}
+config_file=$config_dir/config.toml
+
+die() {
+    echo "nsh: $*" >&2
+    exit 1
+}
+
+usage() {
+    cat <<EOF
+nsh — neoshell CLI
+
+  nsh <target> <function> [args...]   call the running shell, e.g. nsh demo toggle
+  nsh ipc show                        list every IPC target and function
+  nsh config check                    validate $config_file
+  nsh config edit                     open it in \$EDITOR (created if missing)
+  nsh config path                     print its path
+  nsh doctor                          check dependencies and DMS conflicts
+  nsh install user [--dry-run]        write ~/.config/systemd/user/neoshell.service
+  nsh help                            this text
+EOF
+}
+
+running() {
+    qs -p "$shell_qml" list 2>/dev/null | grep -q '^Instance'
+}
+
+require_running() {
+    running || die "neoshell is not running (start it: systemctl --user start neoshell, or mise run run)"
+}
+
+config_check() {
+    local out
+    out=$("$repo/helpers/nsh-config")
+    python3 -c '
+import json, sys
+out = json.loads(sys.argv[1])
+for w in out.get("warnings", []):
+    print("warning:", w)
+if not out["ok"]:
+    print("error:", out["error"])
+    sys.exit(1)
+print("ok: theme", out["theme"]["name"])
+' "$out"
+}
+
+config_edit() {
+    if [ ! -e "$config_file" ]; then
+        mkdir -p "$config_dir"
+        cat >"$config_file" <<EOF
+# neoshell config. Every option and its default is documented in
+# $repo/shell/config/defaults.toml — copy only what you change.
+# Changes apply live; check with: nsh config check
+EOF
+    fi
+    exec "${EDITOR:-vi}" "$config_file"
+}
+
+unit_text() {
+    cat <<EOF
+[Unit]
+Description=neoshell (quickshell desktop shell for niri)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/mise exec -C $repo -- qs -p $repo/shell/shell.qml -n
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=graphical-session.target
+EOF
+}
+
+install_user() {
+    local dry=${1:-}
+    if [ "$dry" = "--dry-run" ]; then
+        unit_text
+        return
+    fi
+    local unit_dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+    mkdir -p "$unit_dir"
+    unit_text >"$unit_dir/neoshell.service"
+    systemctl --user daemon-reload
+    echo "wrote $unit_dir/neoshell.service (not enabled)."
+    echo "start now: systemctl --user start neoshell   at login: systemctl --user enable neoshell"
+}
+
+doctor() {
+    local bad=0 c
+    echo "system (pacman):"
+    for c in qs niri grim slurp wl-copy wl-paste wtype qalc fd tesseract zbarimg jq curl sqlite3 python3 gdbus systemd-inhibit ddcutil matugen wlsunset; do
+        if command -v "$c" >/dev/null; then
+            printf '  ok       %s\n' "$c"
+        else
+            printf '  MISSING  %s\n' "$c"
+            bad=1
+        fi
+    done
+    echo "repo tools (mise):"
+    for c in cliphist satty; do
+        if mise exec -C "$repo" -- sh -c "command -v $c" >/dev/null 2>&1; then
+            printf '  ok       %s\n' "$c"
+        else
+            printf '  MISSING  %s (run: mise install)\n' "$c"
+            bad=1
+        fi
+    done
+    echo "config:"
+    config_check | sed 's/^/  /' || bad=1
+    echo "session:"
+    if qs list --all 2>/dev/null | grep -q 'dms-shell'; then
+        echo "  DMS is running: keep single-owner modules (notifications, polkit, lock, tray, clipboard) disabled in neoshell"
+    fi
+    if running; then echo "  neoshell running"; else echo "  neoshell not running"; fi
+    return "$bad"
+}
+
+[ $# -gt 0 ] || {
+    usage
+    exit 1
+}
+
+case "$1" in
+help | -h | --help) usage ;;
+ipc)
+    [ "${2:-}" = "show" ] || die "usage: nsh ipc show"
+    require_running
+    exec qs -p "$shell_qml" ipc show
+    ;;
+config)
+    case "${2:-}" in
+    check) config_check ;;
+    edit) config_edit ;;
+    path) echo "$config_file" ;;
+    *) die "usage: nsh config check|edit|path" ;;
+    esac
+    ;;
+doctor) doctor ;;
+install)
+    [ "${2:-}" = "user" ] || die "usage: nsh install user [--dry-run]"
+    install_user "${3:-}"
+    ;;
+*)
+    [ $# -ge 2 ] || die "usage: nsh <target> <function> [args...] (nsh help)"
+    require_running
+    exec qs -p "$shell_qml" ipc call "$@"
+    ;;
+esac

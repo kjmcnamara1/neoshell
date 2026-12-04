@@ -82,11 +82,34 @@ Singleton {
         }
     }
 
+    // FileView only watches a file that exists, so while config.toml is missing
+    // poll for it; once it loads, the watch takes over (edits + atomic renames).
     FileView {
+        id: configWatch
+
+        property bool missing: false
+
         path: Paths.configFile
         watchChanges: true
         printErrors: false
-        onFileChanged: root.reload()
+        onFileChanged: {
+            root.reload();
+            reload();
+        }
+        onLoaded: {
+            if (missing) {
+                missing = false;
+                root.reload();
+            }
+        }
+        onLoadFailed: missing = true
+    }
+
+    Timer {
+        interval: 2000
+        repeat: true
+        running: configWatch.missing
+        onTriggered: configWatch.reload()
     }
 
     FileView {

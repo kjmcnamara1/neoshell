@@ -92,8 +92,8 @@ piece by piece.
 
 ```
 neoshell/
-  shell/                 quickshell config root (symlinked to ~/.config/quickshell/neoshell)
-    shell.qml            user-session entrypoint  (qs -c neoshell)
+  shell/                 quickshell config root, always run by real path (no symlink, §3.1)
+    shell.qml            user-session entrypoint  (qs -p <repo>/shell/shell.qml)
     greeter.qml          greeter entrypoint       (qs -p /usr/share/neoshell/greeter.qml)
     config/              Config singleton (runs helpers/nsh-config on config.toml), defaults.toml
     theme/               Theme singleton (tokens), ThemeLoader
@@ -123,8 +123,10 @@ neoshell/
 ### 3.1 Process model
 - **User session:** one quickshell instance, started by a systemd user unit
   `neoshell.service` (`PartOf=graphical-session.target`), the same way
-  `dms.service` is set up today. `ExecStart=/usr/bin/mise exec -C <repo> -- qs -c
-  neoshell -n`, so mise tools (cliphist, satty) and `[env]` are present. `mise
+  `dms.service` is set up today. `ExecStart=/usr/bin/mise exec -C <repo> -- qs -p
+  <repo>/shell/shell.qml -n`, so mise tools (cliphist, satty) and `[env]` are
+  present. Always run by real path: quickshell keeps a symlinked config path as
+  is, which breaks locating `helpers/` relative to `shell/`. `mise
   run install:user` writes it with the absolute repo path. Modules with a
   single-owner service stay disabled while DMS owns it (see §6).
 - **Greeter:** cannot use mise (it runs as user `greeter`, and the shell tree is copied
@@ -161,7 +163,7 @@ neoshell/
 
 ### 3.3 IPC + CLI
 - Each module owns `IpcHandler { target: "<module>" }`.
-- `bin/nsh` maps `nsh <target> <fn> [args…]` to `qs -c neoshell ipc call <target>
+- `bin/nsh` maps `nsh <target> <fn> [args…]` to `qs -p <repo>/shell/shell.qml ipc call <target>
   <fn> [args…]`. It also has a few subcommands that need no running shell (`nsh
   theme render`, `nsh greeter sync`, `nsh doctor`, `nsh binds install`, `nsh
   install user`).
@@ -219,9 +221,11 @@ neoshell/
 - Popups: build them as layer surfaces or `PopupWindow`s with their own
   `GlassPanel`. Never draw a "popup" inside the bar's surface, because it would get
   no blur of its own.
-- **`GlassPanel { fakeBlur: true }`** is for lock and greeter. It renders a
-  `MultiEffect` blur of the wallpaper `Image` clipped to the panel. Lock and greeter
-  share this path, which keeps them visually identical.
+- **Lock, greeter and overview backdrop** draw a full-screen `BlurredWallpaper`
+  (`MultiEffect` over the wallpaper `Image`) with plain `GlassPanel`s on top. Lock
+  and greeter share this path, which keeps them visually identical. (M0 replaced the
+  earlier per-panel `fakeBlur` idea: blurring the whole background is simpler and
+  is how hyprlock-style lockscreens look.)
 - Global niri `blur {}` settings stay user-owned. neoshell only documents
   recommended values.
 - Animations are short (120–180 ms), and every surface honours `Theme.animations: false`.
@@ -453,7 +457,7 @@ Each one is independently enabled.
     (`auth include login`, installed by the setup script).
   - Clear the password on failure, shake, and show the PAM message. Show caps-lock
     and keyboard-layout state.
-  - Layout: a large clock + date over the blurred wallpaper (fakeBlur, see §4), with
+  - Layout: a large clock + date over the blurred wallpaper (`BlurredWallpaper`, see §4), with
     a glass `AuthCard` (avatar, user name, password field) centred below. A small
     bottom row holds layout, battery, and power actions (suspend, reboot, power off,
     each confirmed).
@@ -462,7 +466,7 @@ Each one is independently enabled.
   the shell re-locks on start (state flag `locked=true` in the state dir).
 
 ### 8.11 Greeter (greetd)
-- Same `AuthCard`, clock and fakeBlur background as the lockscreen.
+- Same `AuthCard`, clock and `BlurredWallpaper` background as the lockscreen.
   **Differences:** a user picker (`h/l` when there are several users) and a session
   selector (`h/l` cycles; list from `/usr/share/wayland-sessions/*.desktop`, using
   `Name` + `Exec`; currently niri, hyprland, hyprland-uwsm, plasma, plasma-bigscreen).

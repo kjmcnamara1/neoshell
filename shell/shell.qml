@@ -2,9 +2,15 @@
 import QtQuick
 import Quickshell
 import qs.config
-import qs.services
-import qs.theme
+import qs.modules.shell
+import qs.modules.demo
 
 ShellRoot {
-    Component.onCompleted: console.info("neoshell starting; config", Paths.configFile, "theme", Theme.name, "state loaded", ShellState.loaded)
+    ShellIpc {}
+
+    LazyLoader {
+        active: Config.get("modules.demo.enabled", false)
+
+        Demo {}
+    }
 }

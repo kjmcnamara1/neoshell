@@ -1,0 +1,2 @@
+# SC2001: we use sed to indent multi-line output, which ${var//} cannot do
+disable=SC2001
