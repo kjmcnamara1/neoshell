@@ -2,7 +2,7 @@
 
 Quickshell (QML) desktop shell for **niri**, replacing Dux Modular Shell (DMS, `dux-shell`) module by module. CLI: `nsh <target> <fn> [args]`.
 Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled. Milestone plans: `docs/superpowers/plans/`.
-Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) is done.
+Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) and M1 (OSD + audio/brightness) are done.
 
 ## Workflow (mise is the only task runner)
 - `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
@@ -21,6 +21,9 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) is done.
 
 ## Gotchas
 - `IpcHandler` functions need typed args **and** return type (`string int bool real color void`), or they silently don't register. Check with `nsh ipc show`.
+- Calling qs directly, put `--` before the target (`qs -p … ipc call -- osd show …`), or a function named `show` is parsed as `ipc show`. `bin/nsh` already does this.
+- Singletons are created on first use, so one that owns an `IpcHandler` must be listed in `shell.qml`'s `services`, or its target never exists.
+- qmllint can't resolve Quickshell's `margins.*`: add `// qmllint disable missing-property` on that line. Any `//` comment starting with `qmllint` is parsed as a directive.
 - Singleton names must not collide with QtQuick types (`State` resolved to `QQuickState`, hence `ShellState`).
 - `FileView { watchChanges }` only watches a file that exists at load; `Config.qml` polls while `config.toml` is missing. Reuse that pattern for any watched user file.
 - Config is TOML-only: `~/.config/neoshell/config.toml` over `shell/config/defaults.toml` (every option is documented there; add new ones there, commented). `helpers/nsh-config` (python `tomllib`) merges, validates and emits JSON. The shell never writes `config.toml`; runtime choices go through `ShellState` to `~/.local/state/neoshell/state.json`. `NEOSHELL_{CONFIG,STATE,CACHE}_DIR` override paths.
