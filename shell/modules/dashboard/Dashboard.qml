@@ -20,8 +20,6 @@ Scope {
     property bool shown: false
     property ShellScreen screen: null
     property var nav: DashNav.idle()
-    // shortcut: the notifications tab (M11, built in parallel) is one entry
-    // added here at merge, after calendar (spec §3.3 tab order).
     readonly property var tabs: [
         {
             id: "overview",
@@ -36,6 +34,13 @@ Scope {
             glyph: 0xF00ED,
             enterable: true,
             component: calendarTab
+        },
+        {
+            id: "notifications",
+            title: "Notifications",
+            glyph: 0xF009A,
+            enterable: true,
+            component: notificationsTab
         },
         {
             id: "weather",
@@ -153,6 +158,14 @@ Scope {
     }
 
     Component {
+        id: notificationsTab
+
+        NotificationsTab {
+            dash: root
+        }
+    }
+
+    Component {
         id: mediaTab
 
         MediaTab {
@@ -192,7 +205,7 @@ Scope {
 
                 counts: false
                 tables: ({
-                        normal: Object.assign({}, Config.get("keys.normal", {}), Config.get("keys.dashboard", {}))
+                        normal: Object.assign({}, Config.get("keys.normal", {}), Config.get("keys.notifications", {}), Config.get("keys.dashboard", {}))
                     })
                 Component.onCompleted: reset()
                 onCloseRequested: root.step("close")

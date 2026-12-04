@@ -5,8 +5,7 @@ import qs.services
 import "../../services/notifs.js" as N
 
 // Reusable notification list: the history panel and the popup stack use it,
-// and the dashboard can embed it (shortcut: the M7 dashboard merge embeds
-// `NotificationList { mode: "history"; entries: Notifs.history }`).
+// and the dashboard's Notifications tab (NotificationsTab.qml) embeds it.
 // Keys: feed VimNav action names to act(); call closePicker() on Esc first.
 ListView {
     id: root

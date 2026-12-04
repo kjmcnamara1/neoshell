@@ -238,6 +238,7 @@ tab_2 = ["2"]
 tab_3 = ["3"]
 tab_4 = ["4"]
 tab_5 = ["5"]
+tab_6 = ["6"]
 prev_page = ["H", "["] # calendar: month; media: seek -10 s
 next_page = ["L", "]"]
 today = ["t"]
