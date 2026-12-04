@@ -49,6 +49,9 @@ QtObject {
     property Component audio: AudioWidget {
         bar: registry.bar
     }
+    property Component nightlight: NightlightWidget {
+        bar: registry.bar
+    }
 
     function get(id: string): Component {
         const c = registry[id];
