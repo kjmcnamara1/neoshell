@@ -12,7 +12,7 @@ const provider = {
         id: "key:" + b.key,
         title: b.title,
         subtitle: b.key,
-        icon: "input-keyboard",
+        glyph: "\uf11c", // nerd font keyboard
         argv: b.argv
     })), text, it => [it.title, it.subtitle], null, 0, 200),
     activate: (it, mods, ctx) => {

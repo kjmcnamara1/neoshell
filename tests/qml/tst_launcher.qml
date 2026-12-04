@@ -185,6 +185,8 @@ TestCase {
         s = L.deliver(s, g2, ["fresh"]);
         compare(s.items, ["fresh"]);
         verify(!s.pending);
+        compare(L.begin(s, true).items, ["fresh"], "same provider keeps items until new ones arrive");
+        compare(L.begin(s, false).items, [], "provider change clears at once");
         compare(L.clamp(5, 3), 2);
         compare(L.clamp(-1, 3), 0);
         compare(L.clamp(2, 0), 0);
@@ -294,7 +296,7 @@ TestCase {
         const dir = items.find(i => i.path === "/home/u/Projects/neoshell");
         compare(dir.title, "neoshell");
         compare(dir.subtitle, "~/Projects");
-        compare(dir.icon, "folder");
+        compare(dir.glyph, "\uf07b");
         compare(p.copyText(dir), "/home/u/Projects/neoshell");
         p.activate(dir, {}, ctx);
         compare(ctx.log, [["exec", ["xdg-open", "/home/u/Projects/neoshell"]]]);

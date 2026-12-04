@@ -153,13 +153,14 @@ function byName(providers, name) {
 // --- results --------------------------------------------------------------
 
 // The result store: every query bumps `gen`; an async delivery for an older
-// generation is dropped.
+// generation is dropped. `keep` holds the old items on screen until the new
+// ones arrive (same provider); otherwise the list empties at once.
 function results() {
     return {gen: 0, items: [], pending: false};
 }
 
-function begin(store) {
-    return {gen: store.gen + 1, items: store.items, pending: true};
+function begin(store, keep) {
+    return {gen: store.gen + 1, items: keep ? store.items : [], pending: true};
 }
 
 function deliver(store, gen, items) {

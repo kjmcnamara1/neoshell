@@ -106,8 +106,9 @@ Scope {
     function search(text: string): void {
         query = text;
         subItems = null;
+        const prev = route.provider;
         route = L.route(text, Registry.list);
-        store = L.begin(store);
+        store = L.begin(store, route.provider === prev);
         if (route.provider.name === "unicode" && !unicodeWanted)
             unicodeWanted = true;
         if (route.provider.debounce) {
@@ -154,6 +155,16 @@ Scope {
 
         function close(): void {
             root.hide();
+        }
+    }
+
+    // Desktop entries load asynchronously and change on install: refresh apps.
+    Connections {
+        target: DesktopEntries.applications
+
+        function onValuesChanged(): void {
+            if (root.shown && root.route.provider.name === "apps" && !root.subItems)
+                root.runQuery();
         }
     }
 
@@ -413,7 +424,7 @@ Scope {
                                 IconImage {
                                     anchors.fill: parent
                                     visible: !row.modelData.glyph && !!row.modelData.icon
-                                    source: visible ? Quickshell.iconPath(row.modelData.icon, "application-x-executable") : ""
+                                    source: visible ? (Quickshell.iconPath(row.modelData.icon, true) || Quickshell.iconPath("application-x-executable", true)) : ""
                                     asynchronous: true
                                 }
 
@@ -422,6 +433,7 @@ Scope {
                                     visible: !!row.modelData.glyph
                                     text: row.modelData.glyph ?? ""
                                     color: Theme.fg
+                                    font.family: Theme.fontFamily
                                     font.pixelSize: 22
                                 }
                             }
@@ -487,8 +499,8 @@ Scope {
                                 label: "in terminal"
                             },
                             {
-                                action: "right",
-                                label: "actions"
+                                action: root.subItems ? "left" : "right",
+                                label: root.subItems ? "back" : "actions"
                             },
                             {
                                 action: "yank",

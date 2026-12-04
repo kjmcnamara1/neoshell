@@ -15,7 +15,7 @@ function parse(out, query, home) {
             id: path,
             title: path.slice(slash + 1),
             subtitle: "~" + path.slice(home.length, slash),
-            icon: dir ? "folder" : "text-x-generic",
+            glyph: dir ? "\uf07b" : "\uf15b", // nerd font folder / file
             path: path
         };
     });

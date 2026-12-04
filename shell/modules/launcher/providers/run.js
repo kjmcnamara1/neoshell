@@ -5,7 +5,7 @@ const provider = {
     name: "run",
     prefix: [">"],
     hint: "Run a command (Ctrl+Enter: in terminal)",
-    query: (text, ctx) => text ? [{id: "run", title: text, subtitle: ctx.shell + " -lc", icon: "utilities-terminal", cmd: text}] : [],
+    query: (text, ctx) => text ? [{id: "run", title: text, subtitle: ctx.shell + " -lc", glyph: "\uf120", cmd: text}] : [],
     activate: (it, mods, ctx) => {
         const argv = [ctx.shell, "-lc", it.cmd];
         ctx.exec(mods.ctrl ? ctx.terminal.concat(argv) : argv);

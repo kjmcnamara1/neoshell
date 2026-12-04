@@ -3,7 +3,7 @@
 // `=expr` (or a bare query that looks like math): qalc -t. Enter copies.
 function parse(text, expr) {
     const out = String(text).trim().split("\n").pop() || "";
-    return out ? [{id: "calc", title: out, subtitle: "= " + expr + "  ·  Enter copies", icon: "accessories-calculator", value: out}] : [];
+    return out ? [{id: "calc", title: out, subtitle: "= " + expr + "  ·  Enter copies", glyph: "\uf1ec", value: out}] : [];
 }
 
 const provider = {
