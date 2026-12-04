@@ -2,7 +2,7 @@
 
 Quickshell (QML) desktop shell for **niri**, replacing Dux Modular Shell (DMS, `dux-shell`) module by module. CLI: `nsh <target> <fn> [args]`.
 Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled. Milestone plans: `docs/superpowers/plans/`.
-Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) and M1 (OSD + audio/brightness) are done.
+Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Done: M0–M9, M11, most of M10 (switcher edit-mode UI is on branch `wip/outputs-edit-ui`, unverified). Next: finish M10, then M12 polkit, M13 idle+lock, M14 greeter, M15 cutover.
 
 ## Workflow (mise is the only task runner)
 - `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
