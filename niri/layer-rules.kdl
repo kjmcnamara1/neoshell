@@ -1,0 +1,11 @@
+// neoshell layer rules (template for ~/.config/niri/neoshell/; not installed yet).
+//
+// Launcher: `focus-on-type-in-overview true` makes typing in the overview go to
+// the launcher. niri 26.04 rejects it (the docs mark it "since: next release"),
+// so it stays commented until niri ships it. It also needs the surface mapped
+// with keyboard focus None and then switched to OnDemand (niri layer-rule docs);
+// the launcher does not do that dance yet: it takes Exclusive focus while open.
+layer-rule {
+    match namespace="^neoshell:launcher$"
+    // focus-on-type-in-overview true
+}
