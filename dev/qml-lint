@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# qmllint for the shell without a running quickshell: mirror quickshell's `qs.*`
+# module VFS (one dir per shell/ subdir, qmldir with singletons) in the cache,
+# lint through it, and report paths relative to shell/.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
+qt_bin=${QT_BIN:-/usr/lib/qt6/bin}
+vfs="${XDG_CACHE_HOME:-$HOME/.cache}/neoshell/lint-vfs"
+rm -rf "$vfs"
+mkdir -p "$vfs/qs"
+
+while IFS= read -r -d '' dir; do
+    rel=${dir#"$repo/shell"}
+    rel=${rel#/}
+    out="$vfs/qs${rel:+/$rel}"
+    mkdir -p "$out"
+    module="qs${rel:+.${rel//\//.}}"
+    {
+        echo "module $module"
+        for f in "$dir"/*.qml; do
+            [ -e "$f" ] || continue
+            name=$(basename "$f" .qml)
+            [[ $name =~ ^[A-Z] ]] || continue
+            if grep -q '^pragma Singleton' "$f"; then
+                echo "singleton $name 1.0 $name.qml"
+            else
+                echo "$name 1.0 $name.qml"
+            fi
+        done
+    } >"$out/qmldir"
+    for f in "$dir"/*.qml "$dir"/*.js; do
+        [ -e "$f" ] && ln -s "$f" "$out/"
+    done
+done < <(find "$repo/shell" -type d -not -path '*/.*' -not -path '*/data*' -print0)
+
+mapfile -d '' files < <(find "$vfs/qs" -name '*.qml' -print0)
+[ "${#files[@]}" -gt 0 ] || exit 0
+"$qt_bin/qmllint" -I "$vfs" --max-warnings 0 "${files[@]}" 2>&1 |
+    sed "s#$vfs/qs/#shell/#g"
+exit "${PIPESTATUS[0]}"

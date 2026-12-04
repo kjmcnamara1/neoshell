@@ -1,0 +1,42 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import qs.config
+
+// Resolved design tokens. Literals are the onenord fallback used until the
+// config helper has answered (or if it never does).
+Singleton {
+    id: root
+
+    readonly property var t: Config.theme
+    readonly property var glass: t.glass || {}
+    readonly property var font: t.font || {}
+
+    readonly property string name: t.name || "onenord"
+    readonly property bool dark: (t.mode || "dark") === "dark"
+    readonly property color bg: t.bg || "#2E3440"
+    readonly property color surface: t.surface || "#3B4252"
+    readonly property color overlay: t.overlay || "#4C566A"
+    readonly property color fg: t.fg || "#C8D0E0"
+    readonly property color muted: t.muted || "#6C7A96"
+    readonly property color accent: t.accent || "#88C0D0"
+    readonly property color accent2: t.accent2 || "#B48EAD"
+    readonly property color ok: t.ok || "#A3BE8C"
+    readonly property color warn: t.warn || "#EBCB8B"
+    readonly property color urgent: t.urgent || "#D57780"
+    readonly property color border: t.border || "#4C566A"
+
+    readonly property real glassAlpha: glass.alpha ?? 0.55
+    readonly property real glassBorder: glass.border ?? 0.12
+    readonly property real glassHighlight: glass.highlight ?? 0.06
+    readonly property real radius: glass.radius ?? 14
+    readonly property string fontFamily: font.family || "JetBrainsMono NF"
+    readonly property int fontSize: font.size || 13
+    readonly property bool animations: Config.get("theme.animations", true)
+
+    // Use for every animation duration so `theme.animations = false` disables all.
+    function dur(ms: int): int {
+        return animations ? ms : 0;
+    }
+}

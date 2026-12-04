@@ -1,0 +1,98 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+import qs.services
+
+// All user options, from ~/.config/neoshell/config.toml merged over
+// shell/config/defaults.toml by helpers/nsh-config (QML has no TOML parser).
+// On a bad file the previous good values stay and `error` is set.
+Singleton {
+    id: root
+
+    property bool ready: false
+    property string error: ""
+    property var warnings: []
+    property var data: ({})
+    property var theme: ({})
+    // Runtime theme choice (nsh theme set) beats theme.name from config.
+    readonly property string themeOverride: ShellState.get("theme", "")
+    property bool reloadQueued: false
+
+    // Dot-path lookup: get("glass.alpha", 0.5).
+    function get(path: string, fallback: var): var {
+        let v = data;
+        for (const part of path.split(".")) {
+            if (v === undefined || v === null || typeof v !== "object" || !(part in v))
+                return fallback;
+            v = v[part];
+        }
+        return v;
+    }
+
+    function reload(): void {
+        if (proc.running) {
+            reloadQueued = true;
+            return;
+        }
+        proc.running = true;
+    }
+
+    function apply(text: string): void {
+        let out;
+        try {
+            out = JSON.parse(text);
+        } catch (e) {
+            error = "nsh-config produced invalid output: " + text.slice(0, 200);
+            return;
+        }
+        if (out.ok) {
+            data = out.config;
+            theme = out.theme;
+            warnings = out.warnings;
+            error = "";
+            for (const w of out.warnings)
+                console.warn("neoshell config:", w);
+        } else {
+            error = out.error;
+            console.warn("neoshell config error:", out.error);
+        }
+        ready = true;
+    }
+
+    onThemeOverrideChanged: reload()
+    Component.onCompleted: reload()
+
+    Process {
+        id: proc
+
+        command: [Paths.helper("nsh-config"), "--theme", root.themeOverride]
+        stdout: StdioCollector {
+            onStreamFinished: root.apply(this.text)
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (this.text.trim() !== "")
+                console.warn("nsh-config stderr:", this.text)
+        }
+        onExited: if (root.reloadQueued) {
+            root.reloadQueued = false;
+            running = true;
+        }
+    }
+
+    FileView {
+        path: Paths.configFile
+        watchChanges: true
+        printErrors: false
+        onFileChanged: root.reload()
+    }
+
+    FileView {
+        path: root.theme.dir ? root.theme.dir + "/theme.toml" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: root.reload()
+    }
+}
