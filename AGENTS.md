@@ -31,6 +31,9 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) and M1 (OSD 
 - neoshell writes only `~/.config/niri/neoshell/*.kdl`, and validates with `niri validate` before moving into place (niri hot-reloads includes). `config.kdl` and `~/.config/niri/dms/*` belong to the owner/DMS.
 - Layer namespaces are `neoshell:<module>`; niri rules match on them.
 - niri applies no background effects to session-lock surfaces, and the greeter has no desktop behind it. Lock, greeter and overview backdrop draw `components/BlurredWallpaper`; every other surface is a `GlassWindow` (compositor blur via `BackgroundEffect.blurRegion`).
+- niri won't focus an already-mapped layer surface that switches to `OnDemand`; keyboard modes on a persistent surface (bar focus) use `Exclusive` while active.
+- Quickshell's `ObjectModel.values` (`Pipewire.nodes`, `SystemTray.items`, …) works at runtime but qmllint can't see it: `// qmllint disable missing-property` on that line.
+- Starting qs by hand for the nested session: set both `WAYLAND_DISPLAY` and `NIRI_SOCKET` to the nested ones, or the `Niri` service reads (and acts on) the live session. `qs kill` stops one instance; check `qs -p … list`. To drive the bar there without keys, add a throwaway `step(a: string): string` to the `bar` IpcHandler. wtype into nested niri is unreliable (Qt reads its first key with the old keymap, e.g. `l` arrives as Escape). Nested screenshots are stale until the nested window repaints: grab twice.
 - niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
 - Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries (cliphist/satty come from mise).
 - AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.

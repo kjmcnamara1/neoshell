@@ -77,7 +77,9 @@ GlassWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: barHeight
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: navHere ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // Exclusive while in focus mode: niri does not give keyboard focus to an
+    // already-mapped surface that switches to OnDemand. Esc/q releases it.
+    WlrLayershell.keyboardFocus: navHere ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     BarWidgets {
         id: registry

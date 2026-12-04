@@ -203,7 +203,9 @@ neoshell/
   must stay stable.
 - Keyboard focus: modal surfaces (launcher, carousel, powermenu, polkit,
   outputs, screenshot) use `WlrKeyboardFocus.Exclusive`. Bar/notification
-  "focus mode" uses `OnDemand` and drops back to `None` on `Esc`.
+  "focus mode" was planned as `OnDemand`, but niri 26.04 does not give keyboard
+  focus to an already-mapped surface that switches to `OnDemand` (tested in
+  nested niri, M2b), so focus mode uses `Exclusive` and drops back to `None` on `Esc`.
 - Shipped include `~/.config/niri/neoshell/layer-rules.kdl` contains:
   `place-within-backdrop` for `neoshell:backdrop`, `focus-on-type-in-overview`
   for `neoshell:launcher`, fallback `background-effect { blur true }` rules, and

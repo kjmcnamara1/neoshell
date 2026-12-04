@@ -142,10 +142,11 @@ BarPopup {
             required property QsMenuEntry modelData
             required property int index
 
-            glyph: modelData.checkState === Qt.Checked ? String.fromCodePoint(0xF012C) : ""
-            label: modelData.text.replace(/_(?!_)/g, "")
-            detail: modelData.hasChildren ? "›" : ""
-            dim: !modelData.enabled
+            // Entries are destroyed with their menu before the Repeater drops them.
+            glyph: modelData?.checkState === Qt.Checked ? String.fromCodePoint(0xF012C) : ""
+            label: String(modelData?.text ?? "").replace(/_(?!_)/g, "")
+            detail: modelData?.hasChildren ? "›" : ""
+            dim: !modelData?.enabled
             selected: root.current === index
             onClicked: root.activate(index)
         }
