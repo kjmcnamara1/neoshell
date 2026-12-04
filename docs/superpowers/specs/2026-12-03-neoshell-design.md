@@ -215,8 +215,10 @@ neoshell/
 ## 4. Visual system — frosted glass
 
 - **`GlassPanel`** is the only way a surface gets a background. It has:
-  - a tint fill `Theme.glass.tint` (theme bg at `Theme.glass.alpha`, default 0.87, so
-    fg/muted stay legible over bright wallpapers; `tests/test_theme_contrast.py`)
+  - a tint fill `Theme.glass.tint` (theme bg at `Theme.glass.alpha`, default 0.55:
+    the owner chose the frosted look over legibility on very bright wallpapers;
+    `tests/test_theme_contrast.py` holds text over the theme bg to AA and reports
+    the white/black worst cases)
   - a 1 px border at `Theme.glass.border` (fg at about 12%), plus an optional 1 px top
     highlight
   - a radius `Theme.radius`

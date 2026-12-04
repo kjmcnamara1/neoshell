@@ -3,9 +3,9 @@
 A GlassPanel is `Theme.bg` at `glass.alpha` over whatever the compositor blurs
 behind it, so the worst cases are the panel over pure white and pure black (a
 bright or dark wallpaper) and over the theme's own bg. Ratios are WCAG 2.x.
-  fg:    >= 4.5 over every backdrop (body text, AA)
-  muted: >= 4.5 over the theme bg; >= 3.0 over white/black (AA large text).
-         4.5 over white would need a dark theme at alpha ~0.97, i.e. no glass.
+  fg, muted: >= 4.5 over the theme bg (AA). Over white/black is only reported
+  (run this file): the owner chose the frosted default alpha 0.55 over
+  worst-case legibility; 4.5 over white needs a dark theme at alpha ~0.97.
 Themes are merged by helpers/nsh-config exactly as the shell sees them.
 """
 
@@ -82,8 +82,12 @@ class Themes(unittest.TestCase):
         for name in THEMES:
             for back, (fg, muted) in report(merged_theme(name)).items():
                 with self.subTest(theme=name, backdrop=back):
-                    self.assertGreaterEqual(fg, 4.5, f"fg {fg:.2f}")
-                    self.assertGreaterEqual(muted, 4.5 if back == "bg" else 3.0, f"muted {muted:.2f}")
+                    # Owner chose glassiness over worst-case legibility (alpha 0.55):
+                    # only text over the theme's own bg is held to AA. Over white/black
+                    # this test reports, see `python3 tests/test_theme_contrast.py`.
+                    if back == "bg":
+                        self.assertGreaterEqual(fg, 4.5, f"fg {fg:.2f}")
+                        self.assertGreaterEqual(muted, 4.5, f"muted {muted:.2f}")
 
 
 if __name__ == "__main__":

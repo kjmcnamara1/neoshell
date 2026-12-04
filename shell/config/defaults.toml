@@ -27,8 +27,9 @@ apply = []
 
 [glass]
 # Frosted-glass look shared by every surface. Themes may override this table.
-alpha = 0.87      # tint opacity of the theme bg over the blur (0–1); lower is
-                  # glassier but text gets hard to read over bright wallpapers
+alpha = 0.55      # tint opacity of the theme bg over the blur (0–1). Owner's
+                  # choice: frosted look first. Raise it (≈0.85) if grey text is
+                  # hard to read over a bright wallpaper.
 border = 0.12     # border opacity (fg colour)
 highlight = 0.06  # opacity of the 1 px top highlight
 radius = 14.0     # corner radius in logical px

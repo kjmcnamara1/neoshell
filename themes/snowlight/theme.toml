@@ -15,5 +15,5 @@ border = "#C2CAD8"
 
 [glass]
 # Light glass needs more tint to keep text legible over a busy wallpaper.
-alpha = 0.81
+alpha = 0.7
 border = 0.18
