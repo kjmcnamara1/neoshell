@@ -16,6 +16,7 @@ import qs.modules.outputs
 import qs.modules.notifications
 import qs.modules.lock
 import qs.modules.idle
+import qs.modules.polkit
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
@@ -93,6 +94,13 @@ ShellRoot {
         active: Config.get("modules.idle.enabled", false)
 
         DimOverlay {}
+    }
+
+    // Off by default: DMS is the session's polkit agent (one per session).
+    LazyLoader {
+        active: Config.get("modules.polkit.enabled", false)
+
+        Polkit {}
     }
 
     LazyLoader {
