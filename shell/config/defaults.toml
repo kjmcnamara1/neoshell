@@ -46,7 +46,7 @@ height = 30
 # Qt date format (https://doc.qt.io/qt-6/qdatetime.html#toString).
 clock = "ddd MMM d  HH:mm"
 # Widget ids per section, in order. Available: workspaces, title, clock, media,
-# idle, tray, cpu, mem, network, bluetooth, audio, weather.
+# idle, tray, ai, cpu, mem, network, bluetooth, audio, weather.
 left = ["workspaces", "title"]
 center = ["clock", "weather", "media", "idle"]
 right = ["tray", "ai", "cpu", "mem", "network", "bluetooth", "audio"]
