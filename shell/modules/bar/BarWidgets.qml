@@ -31,6 +31,9 @@ QtObject {
     property Component tray: TrayWidget {
         bar: registry.bar
     }
+    property Component ai: AiWidget {
+        bar: registry.bar
+    }
     property Component cpu: CpuWidget {
         bar: registry.bar
     }

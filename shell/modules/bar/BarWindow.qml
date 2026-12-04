@@ -16,7 +16,7 @@ GlassWindow {
     required property var owner
 
     readonly property int barHeight: owner.barHeight
-    readonly property bool navHere: owner.navOutput === modelData.name && owner.nav.mode !== "idle"
+    readonly property bool navHere: modelData !== null && owner.navOutput === modelData.name && owner.nav.mode !== "idle"
     readonly property bool keysHere: navHere && owner.keyboard
     // Visible widgets in bar order (left, center, right): barnav indexes these.
     readonly property var widgets: {

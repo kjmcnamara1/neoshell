@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Claude Code token usage and cost from its local transcripts, read incrementally.
+
+Scans <claude config>/projects/**/*.jsonl (subagent transcripts included) and keeps
+running per-day totals in <cache>/ai-stats.json, so each run reads only the bytes
+appended since the last one. Prints exactly one JSON line and exits 0:
+  {"ok": true, "today": T, "d7": T, "d30": T, "byModel30": [...], "daily30": [...],
+   "unpriced": [models], "files": n, "readBytes": n}
+  T = {"tokens": {input, output, cache_read, cache_write, total}, "cost": usd, "messages": n}
+  {"ok": false, "error": "<reason>"}
+Exit 2 only for bad command-line usage.
+
+Rules:
+- A usage line is a JSON object with message.usage; model "<synthetic>" is skipped.
+- Streamed replies repeat one message over several lines with the same usage, and a
+  resumed session copies earlier lines into a new file: lines are deduplicated by
+  message.id + requestId against a bounded set of recently seen keys.
+- Days are local dates of the line's `timestamp`.
+- An unterminated last line is left for the next run (the file offset stops before it).
+- A file whose inode changed, or that shrank below the stored offset, was replaced or
+  truncated: it is read again from byte 0. Its old totals are not subtracted (they
+  can't be told apart from other files'); the seen set drops repeats of recent lines,
+  so only a rewrite of old history counts twice. Claude Code only ever appends.
+- Cost uses helpers/ai-prices.json at read time and is stored per day and model. A
+  changed price file (hash) or cache version rebuilds the cache from scratch. Unknown
+  models count tokens with cost null and are listed in `unpriced`.
+
+Env: CLAUDE_CONFIG_DIR (default ~/.claude), NEOSHELL_CACHE_DIR (default
+$XDG_CACHE_HOME/neoshell), NSH_AI_PRICES (price file), NSH_AI_TODAY (YYYY-MM-DD, tests).
+"""
+
+import datetime as dt
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+VERSION = 1
+SEEN_MAX = 20000  # keys kept for dedupe; a reply's repeats are adjacent lines
+KEEP_DAYS = 400  # day totals outlive Claude Code's own transcript cleanup
+TOKEN_KEYS = ("input", "output", "cache_read", "cache_write")
+PRICES = Path(__file__).resolve().parent / "ai-prices.json"
+
+
+def env_path(name, default):
+    v = os.environ.get(name)
+    return Path(v) if v else default
+
+
+def cache_file():
+    xdg = env_path("XDG_CACHE_HOME", Path.home() / ".cache")
+    return env_path("NEOSHELL_CACHE_DIR", xdg / "neoshell") / "ai-stats.json"
+
+
+def projects_dir():
+    return env_path("CLAUDE_CONFIG_DIR", Path.home() / ".claude") / "projects"
+
+
+def load_prices(path):
+    raw = path.read_bytes()
+    models = json.loads(raw).get("models", {})
+    return models, hashlib.sha256(raw).hexdigest()[:16]
+
+
+def num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else 0
+
+
+def line_cost(price, u, tokens):
+    """USD for one reply, or None for an unpriced model."""
+    if price is None:
+        return None
+    cw = u.get("cache_creation")
+    if isinstance(cw, dict):
+        w1h = num(cw.get("ephemeral_1h_input_tokens"))
+        w5m = num(cw.get("ephemeral_5m_input_tokens"))
+        w5m += max(0, tokens["cache_write"] - w1h - w5m)
+    else:
+        w1h, w5m = 0, tokens["cache_write"]
+    p = price
+    long = price.get("long")
+    prompt = tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
+    if isinstance(long, dict) and prompt > long.get("above", float("inf")):
+        p = long
+    usd = (
+        tokens["input"] * p.get("input", 0)
+        + tokens["output"] * p.get("output", 0)
+        + tokens["cache_read"] * p.get("cache_read", 0)
+        + w5m * p.get("cache_write_5m", 0)
+        + w1h * p.get("cache_write_1h", 0)
+    ) / 1e6
+    if u.get("speed") == "fast":
+        usd *= price.get("fast", 1)
+    return usd
+
+
+def local_day(ts):
+    try:
+        t = dt.datetime.fromisoformat(ts)
+    except TypeError, ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=dt.UTC)
+    return t.astimezone().date().isoformat()
+
+
+class Stats:
+    def __init__(self, cache, prices, price_hash):
+        self.prices = prices
+        fresh = {"version": VERSION, "prices": price_hash, "files": {}, "seen": [], "days": {}}
+        if cache.get("version") != VERSION or cache.get("prices") != price_hash:
+            cache = fresh
+        self.cache = cache
+        self.seen_list = list(cache.get("seen", []))[-SEEN_MAX:]
+        self.seen = set(self.seen_list)
+        self.read_bytes = 0
+
+    def add_line(self, line):
+        if b'"usage"' not in line:
+            return
+        try:
+            d = json.loads(line)
+        except ValueError:
+            return
+        if not isinstance(d, dict):
+            return
+        m = d.get("message")
+        if not isinstance(m, dict) or not isinstance(m.get("usage"), dict):
+            return
+        model = m.get("model")
+        if not isinstance(model, str) or not model or model == "<synthetic>":
+            return
+        if m.get("id"):
+            key = hashlib.blake2b(
+                f"{m['id']}\0{d.get('requestId') or ''}".encode(), digest_size=8
+            ).hexdigest()
+            if key in self.seen:
+                return
+            self.seen.add(key)
+            self.seen_list.append(key)
+        day = local_day(d.get("timestamp"))
+        if day is None:
+            return
+        u = m["usage"]
+        tokens = {
+            "input": num(u.get("input_tokens")),
+            "output": num(u.get("output_tokens")),
+            "cache_read": num(u.get("cache_read_input_tokens")),
+            "cache_write": num(u.get("cache_creation_input_tokens")),
+        }
+        cost = line_cost(self.prices.get(model), u, tokens)
+        rec = (
+            self.cache["days"]
+            .setdefault(day, {})
+            .setdefault(model, {**dict.fromkeys(TOKEN_KEYS, 0), "messages": 0, "cost": None})
+        )
+        for k in TOKEN_KEYS:
+            rec[k] += tokens[k]
+        rec["messages"] += 1
+        if cost is not None:
+            rec["cost"] = (rec["cost"] or 0) + cost
+
+    def scan_file(self, path):
+        files = self.cache["files"]
+        try:
+            st = path.stat()
+        except OSError:
+            return
+        prev = files.get(str(path))
+        offset = 0
+        if prev and prev.get("inode") == st.st_ino and st.st_size >= prev.get("offset", 0):
+            offset = prev["offset"]
+        if st.st_size == offset:
+            files[str(path)] = {"inode": st.st_ino, "offset": offset}
+            return
+        try:
+            with open(path, "rb") as fh:
+                fh.seek(offset)
+                data = fh.read(st.st_size - offset)
+        except OSError:
+            return
+        end = data.rfind(b"\n") + 1  # 0: no complete line yet
+        for line in data[:end].split(b"\n"):
+            if line:
+                self.add_line(line)
+        self.read_bytes += end
+        files[str(path)] = {"inode": st.st_ino, "offset": offset + end}
+
+    def scan(self, root):
+        present = set()
+        if root.is_dir():
+            for path in sorted(root.rglob("*.jsonl")):
+                present.add(str(path))
+                self.scan_file(path)
+        files = self.cache["files"]
+        for gone in set(files) - present:
+            del files[gone]
+
+    def finish(self, today):
+        cutoff = (today - dt.timedelta(days=KEEP_DAYS)).isoformat()
+        days = self.cache["days"]
+        for day in [d for d in days if d < cutoff]:
+            del days[day]
+        self.cache["seen"] = self.seen_list[-SEEN_MAX:]
+
+
+def empty_total():
+    return {"tokens": {**dict.fromkeys(TOKEN_KEYS, 0), "total": 0}, "cost": 0.0, "messages": 0}
+
+
+def add_into(total, rec):
+    for k in TOKEN_KEYS:
+        total["tokens"][k] += rec[k]
+        total["tokens"]["total"] += rec[k]
+    total["messages"] += rec["messages"]
+    if rec.get("cost") is not None:
+        total["cost"] += rec["cost"]
+
+
+def rounded(total):
+    total["cost"] = round(total["cost"], 4)
+    return total
+
+
+def summarize(days, today):
+    def window(n):
+        first = (today - dt.timedelta(days=n - 1)).isoformat()
+        return [d for d in days if first <= d <= today.isoformat()]
+
+    out = {"ok": True, "date": today.isoformat()}
+    for name, n in (("today", 1), ("d7", 7), ("d30", 30)):
+        t = empty_total()
+        for d in window(n):
+            for rec in days[d].values():
+                add_into(t, rec)
+        out[name] = rounded(t)
+    by_model, unpriced = {}, set()
+    for d in window(30):
+        for model, rec in days[d].items():
+            t = by_model.setdefault(model, {"model": model, **empty_total()})
+            add_into(t, rec)
+            if rec.get("cost") is None:
+                unpriced.add(model)
+    models = []
+    for model, t in by_model.items():
+        rounded(t)
+        if model in unpriced:
+            t["cost"] = None
+        models.append(t)
+    models.sort(key=lambda t: (-(t["cost"] or 0), -t["tokens"]["total"]))
+    out["byModel30"] = models
+    out["unpriced"] = sorted(unpriced)
+    daily = []
+    for i in range(29, -1, -1):
+        day = (today - dt.timedelta(days=i)).isoformat()
+        t = empty_total()
+        for rec in days.get(day, {}).values():
+            add_into(t, rec)
+        daily.append({"date": day, **rounded(t)})
+    out["daily30"] = daily
+    return out
+
+
+def write_atomic(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}")
+    tmp.write_text(json.dumps(obj, separators=(",", ":")))
+    os.replace(tmp, path)
+
+
+def run():
+    try:
+        prices, price_hash = load_prices(env_path("NSH_AI_PRICES", PRICES))
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": f"price table: {e}"}
+    cpath = cache_file()
+    try:
+        cache = json.loads(cpath.read_text())
+        if not isinstance(cache, dict):
+            cache = {}
+    except OSError, ValueError:
+        cache = {}
+    stats = Stats(cache, prices, price_hash)
+    stats.scan(projects_dir())
+    today_env = os.environ.get("NSH_AI_TODAY")
+    today = dt.date.fromisoformat(today_env) if today_env else dt.datetime.now().astimezone().date()
+    stats.finish(today)
+    try:
+        write_atomic(cpath, stats.cache)
+    except OSError as e:
+        return {"ok": False, "error": f"cache: {e}"}
+    out = summarize(stats.cache["days"], today)
+    out["files"] = len(stats.cache["files"])
+    out["readBytes"] = stats.read_bytes
+    return out
+
+
+def main(argv):
+    if len(argv) > 1:
+        print("usage: nsh-ai-stats", file=sys.stderr)
+        return 2
+    print(json.dumps(run(), separators=(",", ":")))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

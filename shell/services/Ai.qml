@@ -1,0 +1,198 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+import "ai.js" as A
+
+// AI plan quotas (vendored helpers/aiquotas/fetch-usage.sh) every [ai] quotaInterval
+// minutes, and local Claude Code token/cost totals (helpers/nsh-ai-stats, which
+// keeps its own incremental cache) every [ai] statsInterval minutes. Both on
+// `nsh ai refresh`. Failures back off up to 30 min and keep the last data.
+Singleton {
+    id: root
+
+    readonly property var providers: Config.get("ai.providers", ["claude"])
+    readonly property int warnAt: Config.get("ai.warn", 70)
+    readonly property int urgentAt: Config.get("ai.urgent", 90)
+    readonly property int quotaIntervalMs: Math.max(1, Config.get("ai.quotaInterval", 5)) * 60000
+    readonly property int statsIntervalMs: Math.max(1, Config.get("ai.statsInterval", 10)) * 60000
+
+    property var quotas: [] // per provider, see ai.js parseQuotas
+    property real quotaAt: 0 // epoch s the quota data was captured
+    property var stats: null // nsh-ai-stats output
+    property real statsAt: 0 // epoch ms
+    property string quotaError: ""
+    property string statsError: ""
+    readonly property string error: [quotaError, statsError].filter(e => e !== "").join("; ")
+    readonly property var topQuota: A.topQuota(quotas, warnAt, urgentAt) // null until data
+    readonly property bool ready: topQuota !== null
+
+    property var levels: ({}) // "<provider>/<window>" → ok|warn|urgent, for crossings
+    property int quotaFailures: 0
+    property int statsFailures: 0
+
+    function refresh(): void {
+        refreshQuotas(true);
+        refreshStats();
+    }
+
+    // force: skip the helper's own 55 s cache (manual refresh).
+    function refreshQuotas(force: bool): void {
+        if (quotaProc.running)
+            return;
+        const cache = Paths.cacheDir + "/ai-quotas";
+        quotaProc.environment = {
+            CACHE_FILE: cache + "/usage.json",
+            CLAUDE_FALLBACK_STATE_FILE: cache + "/claude-fallback.json",
+            AIQ_FORCE_REFRESH: force ? "1" : "0"
+        };
+        quotaProc.running = true;
+    }
+
+    function refreshStats(): void {
+        if (!statsProc.running)
+            statsProc.running = true;
+    }
+
+    function level(percent: real): string {
+        return A.level(percent, warnAt, urgentAt);
+    }
+
+    function compact(n: real): string {
+        return A.compact(n);
+    }
+
+    function finishQuotas(text: string): void {
+        const r = A.parseQuotas(text, providers);
+        if (r.error || r.providers.length === 0) {
+            quotaFailures++;
+            quotaError = "quota: " + (r.error || "no provider data");
+            quotaTimer.interval = A.backoff(quotaFailures, 30000, 1800000);
+            console.warn("ai:", quotaError + ", retrying in", quotaTimer.interval / 1000, "s");
+        } else {
+            quotaFailures = 0;
+            const bad = r.providers.filter(p => !p.ok).map(p => p.label + " " + (p.reason || p.status));
+            quotaError = bad.length ? "quota: " + bad.join(", ") : "";
+            quotas = r.providers;
+            quotaAt = r.capturedAt;
+            const c = A.crossings(levels, r.providers, warnAt, urgentAt);
+            levels = c.levels;
+            for (const e of c.events)
+                notify(e);
+            quotaTimer.interval = quotaIntervalMs;
+        }
+        quotaTimer.restart();
+    }
+
+    function finishStats(text: string): void {
+        const r = A.parseStats(text);
+        if (r.error) {
+            statsFailures++;
+            statsError = "stats: " + r.error;
+            statsTimer.interval = A.backoff(statsFailures, 30000, 1800000);
+            console.warn("ai:", statsError + ", retrying in", statsTimer.interval / 1000, "s");
+        } else {
+            statsFailures = 0;
+            statsError = "";
+            stats = r;
+            statsAt = Date.now();
+            statsTimer.interval = statsIntervalMs;
+        }
+        statsTimer.restart();
+    }
+
+    // shortcut: log only; route through the notifications module once it exists (M11).
+    function notify(e: var): void {
+        const reset = e.resetAt > 0 ? ", resets " + new Date(e.resetAt * 1000).toLocaleTimeString(Qt.locale(), "HH:mm") : "";
+        console.info("ai:", e.label, e.window, "quota at", Math.round(e.percent) + "%", "(" + e.level + reset + ")");
+    }
+
+    function summary(): string {
+        const s = stats;
+        const brief = t => t ? {
+                tokens: t.tokens,
+                cost: t.cost,
+                messages: t.messages
+            } : null;
+        return JSON.stringify({
+            ready: ready,
+            error: error,
+            topQuota: topQuota,
+            quotaAt: quotaAt,
+            quotas: quotas.map(p => ({
+                        id: p.id,
+                        status: p.status,
+                        plan: p.plan,
+                        stale: p.stale,
+                        source: p.source,
+                        windows: p.windows
+                    })),
+            stats: s ? {
+                date: s.date,
+                today: brief(s.today),
+                d7: brief(s.d7),
+                d30: brief(s.d30),
+                unpriced: s.unpriced
+            } : null,
+            statsAt: statsAt
+        });
+    }
+
+    onQuotaIntervalMsChanged: if (quotaFailures === 0 && quotaTimer.running) {
+        quotaTimer.interval = quotaIntervalMs;
+        quotaTimer.restart();
+    }
+    onStatsIntervalMsChanged: if (statsFailures === 0 && statsTimer.running) {
+        statsTimer.interval = statsIntervalMs;
+        statsTimer.restart();
+    }
+
+    Component.onCompleted: {
+        refreshQuotas(false);
+        refreshStats();
+    }
+
+    Timer {
+        id: quotaTimer
+
+        onTriggered: root.refreshQuotas(false)
+    }
+
+    Timer {
+        id: statsTimer
+
+        onTriggered: root.refreshStats()
+    }
+
+    Process {
+        id: quotaProc
+
+        command: ["sh", Paths.helper("aiquotas/fetch-usage.sh")]
+        stdout: StdioCollector {
+            onStreamFinished: root.finishQuotas(this.text)
+        }
+    }
+
+    Process {
+        id: statsProc
+
+        command: [Paths.helper("nsh-ai-stats")]
+        stdout: StdioCollector {
+            onStreamFinished: root.finishStats(this.text)
+        }
+    }
+
+    IpcHandler {
+        target: "ai"
+
+        function refresh(): void {
+            root.refresh();
+        }
+        function summary(): string {
+            return root.summary();
+        }
+    }
+}

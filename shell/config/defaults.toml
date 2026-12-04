@@ -46,10 +46,10 @@ height = 30
 # Qt date format (https://doc.qt.io/qt-6/qdatetime.html#toString).
 clock = "ddd MMM d  HH:mm"
 # Widget ids per section, in order. Available: workspaces, title, clock, media,
-# idle, tray, cpu, mem, network, bluetooth, audio, weather.
+# idle, tray, ai, cpu, mem, network, bluetooth, audio, weather.
 left = ["workspaces", "title"]
 center = ["clock", "weather", "media", "idle"]
-right = ["tray", "cpu", "mem", "network", "bluetooth", "audio"]
+right = ["tray", "ai", "cpu", "mem", "network", "bluetooth", "audio"]
 
 # Spotlight launcher (`nsh launcher toggle | open <q> | mode <name>`). Prefixes:
 # none apps · > run (Ctrl+Enter: in $TERMINAL) · = calc (also bare math) ·
@@ -78,6 +78,15 @@ provider = "https://ipapi.co/json/"
 [weather]
 units = "metric" # "metric" (°C, km/h) | "imperial" (°F, mph)
 interval = 15 # minutes between refreshes; errors back off up to 30 min
+
+# AI plan quotas (helpers/aiquotas, vendored dms-ai-quotas) and local Claude Code
+# token/cost totals (helpers/nsh-ai-stats). `nsh ai refresh` runs both now.
+[ai]
+providers = ["claude"] # quota providers; only "claude" is supported in v1
+quotaInterval = 5 # minutes between quota checks; errors back off up to 30 min
+statsInterval = 10 # minutes between rescans of ~/.claude/projects (incremental)
+warn = 70 # % of a quota window used: bar widget turns warn colour
+urgent = 90 # % used: urgent colour
 
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).
