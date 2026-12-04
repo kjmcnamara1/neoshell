@@ -4,8 +4,16 @@
 # KeePassXC and other password managers).
 #
 # Env: NSH_CLIPHIST (cliphist binary, default `cliphist`), NSH_CLIP_DB (db path,
-# empty = cliphist's default), NSH_CLIP_MAX (max items, default 750).
+# empty = cliphist's default), NSH_CLIP_MAX (max items, default 750),
+# NSH_CLIP_SKIP_UNTIL (epoch ms): wl-paste --watch also fires for the selection
+# that exists when it starts, i.e. something copied while recording was paused
+# or off; events before this time are dropped.
 set -euo pipefail
+
+if [ -n "${NSH_CLIP_SKIP_UNTIL:-}" ] && [ "$(date +%s%3N)" -lt "$NSH_CLIP_SKIP_UNTIL" ]; then
+    cat >/dev/null
+    exit 0
+fi
 
 if wl-paste --list-types 2>/dev/null | grep -qxF x-kde-passwordManagerHint; then
     cat >/dev/null

@@ -128,7 +128,9 @@ Singleton {
             environment = {
                 NSH_CLIPHIST: root.cliphist,
                 NSH_CLIP_DB: root.dbPath,
-                NSH_CLIP_MAX: String(root.maxItems)
+                NSH_CLIP_MAX: String(root.maxItems),
+                // Skip the selection already there at start (see nsh-clip-store).
+                NSH_CLIP_SKIP_UNTIL: String(Date.now() + 1000)
             };
             running = true;
         }

@@ -64,6 +64,12 @@ printf 'image/png\n' >"$tmp/types"
 printf 'PNG' | NSH_CLIP_DB="$tmp/db" NSH_CLIP_MAX=5 NSH_CLIPHIST="$tmp/bin/cliphist" "$repo/helpers/nsh-clip-store"
 expect "store: db path, limit and binary from env" "cliphist -db-path $tmp/db -max-items 5 store | PNG"
 
+printf 'text/plain\n' >"$tmp/types"
+printf 'old' | NSH_CLIP_SKIP_UNTIL=$(($(date +%s%3N) + 60000)) "$repo/helpers/nsh-clip-store"
+expect "store: the selection present when the watcher starts is skipped" ""
+printf 'new' | NSH_CLIP_SKIP_UNTIL=$(($(date +%s%3N) - 1)) "$repo/helpers/nsh-clip-store"
+expect "store: later selections are stored" "cliphist -max-items 750 store | new"
+
 printf '2\thello\n' >"$tmp/list"
 out=$(NSH_CLIP_DB="$tmp/db" "$repo/helpers/nsh-clip" list)
 [ "$out" = "$(printf '2\thello')" ] || {
