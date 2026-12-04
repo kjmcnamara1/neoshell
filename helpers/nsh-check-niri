@@ -28,4 +28,6 @@ for f in "$repo"/dev/*.kdl; do
         status=1
     fi
 done
+templates=("$repo"/niri/*.kdl)
+[ "${#templates[@]}" -gt 0 ] || echo "no niri templates yet"
 exit "$status"

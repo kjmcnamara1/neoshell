@@ -22,8 +22,14 @@ THEME_TOKENS = (
     "ok", "warn", "urgent", "border",
 )
 HEX = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
-# Theme files may override these config tables.
+# Theme files may override these config tables (type-checked against config).
 THEME_TABLES = ("glass", "font")
+# Key spec grammar; must match shell/components/vimkeys.js parseChord.
+KEY_NAMES = {
+    "Return", "Enter", "Escape", "Tab", "Backtab", "Up", "Down", "Left", "Right",
+    "Home", "End", "PageUp", "PageDown", "Space", "BackSpace", "Delete",
+}
+KEY_MODIFIERS = {"Ctrl", "Alt", "Shift", "Super", "Meta"}
 
 
 class ConfigError(Exception):
@@ -40,11 +46,15 @@ def config_dir() -> Path:
 
 def load_toml(path: Path, required: bool) -> dict:
     try:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         if required:
             raise ConfigError(f"{path}: file not found")
         return {}
+    except UnicodeDecodeError as e:
+        raise ConfigError(f"{path}: not valid UTF-8 ({e.reason} at byte {e.start})")
+    except OSError as e:
+        raise ConfigError(f"{path}: {e.strerror or e}")
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
@@ -91,6 +101,38 @@ def merge(default: dict, user: dict, path: str, warnings: list) -> dict:
     return out
 
 
+def chord_error(chord: str) -> str | None:
+    key, mods = chord, []
+    if len(chord) > 1 and "+" in chord[1:]:
+        *mods, key = chord.split("+")
+        if key == "":  # "Ctrl++"
+            key = "+"
+            mods = mods[:-1] if mods and mods[-1] == "" else mods
+    for m in mods:
+        if m not in KEY_MODIFIERS:
+            return f"unknown modifier '{m}' (use {', '.join(sorted(KEY_MODIFIERS))})"
+    if key in KEY_NAMES:
+        return None
+    if len(key) != 1:
+        return f"unknown key '{key}' (named keys: {', '.join(sorted(KEY_NAMES))})"
+    if "Shift" in mods:
+        return f"Shift+{key}: write the typed character instead, e.g. '{key.upper()}'"
+    return None
+
+
+def validate_keys(keys: dict) -> None:
+    for mode, table in keys.items():
+        for action, specs in table.items():
+            kp = f"keys.{mode}.{action}"
+            if not isinstance(specs, list) or not all(isinstance(x, str) and x.strip() for x in specs):
+                raise ConfigError(f"{kp}: expected a list of key spec strings")
+            for spec in specs:
+                for chord in spec.split():
+                    err = chord_error(chord)
+                    if err:
+                        raise ConfigError(f"{kp}: bad key spec '{spec}': {err}")
+
+
 def find_theme(name: str, dirs: list[Path]) -> Path | None:
     for d in dirs:
         f = d / name / "theme.toml"
@@ -125,15 +167,18 @@ def build(args) -> dict:
     user_path = Path(args.user) if args.user else config_dir() / "config.toml"
     user = load_toml(user_path, required=False)
     config = merge(defaults, user, "", warnings)
+    if isinstance(config.get("keys"), dict):
+        validate_keys(config["keys"])
 
     dirs = [Path(d) for d in args.themes_dir] if args.themes_dir else [
         config_dir() / "themes", REPO / "themes"]
     name = args.theme or config.get("theme", {}).get("name") or FALLBACK_THEME
     theme = resolve_theme(name, dirs, warnings)
     for table in THEME_TABLES:
-        base = dict(config.get(table, {}))
-        base.update(theme.get(table, {}))
-        theme[table] = base
+        override = theme.get(table, {})
+        if not isinstance(override, dict):
+            raise ConfigError(f"{theme['dir']}/theme.toml: {table}: expected table, got {type_name(override)}")
+        theme[table] = merge(config.get(table, {}), override, table, warnings)
     return {"ok": True, "config": config, "theme": theme, "warnings": warnings}
 
 
@@ -148,6 +193,8 @@ def main() -> int:
         out = build(args)
     except ConfigError as e:
         out = {"ok": False, "error": str(e)}
+    except Exception as e:  # noqa: BLE001 — the shell must always get its one JSON line
+        out = {"ok": False, "error": f"nsh-config internal error: {type(e).__name__}: {e}"}
     sys.stdout.write(json.dumps(out, separators=(",", ":")) + "\n")
     return 0
 

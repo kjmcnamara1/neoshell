@@ -234,9 +234,11 @@ neoshell/
 
 - **Theme = directory** `themes/<name>/` (built-in) or
   `~/.config/neoshell/themes/<name>/` (user; overrides built-ins with the same name):
-  - `theme.toml`: tokens `bg surface overlay fg muted accent accent2 ok warn
-    urgent border`, plus `glass {alpha, border, highlight}`, `radius`, `font`,
-    `monoFont`, `iconTheme`, `mode: dark|light`.
+  - `theme.toml`: colour tokens `bg surface overlay fg muted accent accent2 ok warn
+    urgent border` (all required, `#rrggbb[aa]`), `mode = "dark"|"light"`, and
+    optional `[glass]` (`alpha border highlight radius`) and `[font]` tables that
+    override the same config tables key by key (type-checked). Mono font and icon
+    theme join `[font]`/a new table when a module first needs them.
   - `backgrounds/`: wallpapers that ship with the theme. The carousel shows them first.
   - optional `overrides/<template-name>` to replace a whole app template.
 - **From-wallpaper mode:** `matugen image <wp> -j hex --dry-run` (verify the flags
@@ -293,7 +295,8 @@ they can be remapped.
 
 **INSERT (any text field):** plain typing. `Esc` → NORMAL. `Ctrl+j/k` and
 `Ctrl+n/p` still move the selection, so a quick pick needs no mode switch.
-`Enter` activates the selection. `Ctrl+w`/`Ctrl+u` delete a word/line.
+`Enter` activates the selection. `Ctrl+w`/`Ctrl+u` delete a word/line (Qt's
+`TextInput` lacks these; add them in a shared `VimTextField` with the launcher, M3).
 
 - **Mode badge:** every text surface shows `INSERT`/`NORMAL` (`ModeBadge`).
 - **Key hints:** every surface has a bottom hint row, and `?` expands it. Hints are

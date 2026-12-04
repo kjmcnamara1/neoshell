@@ -129,6 +129,33 @@ TestCase {
         compare(r.action, null);
         verify(!r.consumed);
     }
+    function test_bad_spec_skipped_others_kept() {
+        const m = VK.compile({
+            "close": ["Esc", "Escape"],
+            "down": ["Ctl+d", "j"]
+        });
+        compare(m.errors.length, 2);
+        const st = VK.createState();
+        compare(VK.feed(m, st, ev(Qt.Key_Escape, "\x1b"), true).action, "close");
+        compare(VK.feed(m, st, ch("j"), true).action, "down");
+    }
+    function test_non_string_spec_is_error_not_throw() {
+        const m = VK.compile({
+            "down": [1, "j"]
+        });
+        compare(m.errors.length, 1);
+        compare(m.bindings.length, 1);
+    }
+    function test_shift_printable_rejected() {
+        compare(VK.compile({
+            "last": ["Shift+g"]
+        }).errors.length, 1);
+    }
+    function test_count_cleared_by_unbound_key() {
+        const r = run(normalTable, [ch("5"), ch("z"), ch("j")]);
+        compare(r.action, "down");
+        compare(r.count, 1);
+    }
     function test_hint() {
         compare(VK.hint(normalTable, "down"), "j/↓");
         compare(VK.hint(normalTable, "first"), "gg/Home");

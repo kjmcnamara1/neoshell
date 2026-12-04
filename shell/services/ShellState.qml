@@ -11,7 +11,8 @@ Singleton {
     id: root
 
     property var data: ({})
-    property bool loaded: false
+    // Set when state.json exists but cannot be read: saving would clobber it.
+    property bool readOnly: false
 
     function get(key: string, fallback: var): var {
         return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
@@ -32,21 +33,36 @@ Singleton {
         saveTimer.restart();
     }
 
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Paths.stateDir])
+
     FileView {
         id: file
 
         path: Paths.stateFile
+        // Tiny file: load synchronously so no set() can run before it and be lost.
+        blockLoading: true
+        atomicWrites: true
         printErrors: false
         onLoaded: {
+            let parsed = null;
             try {
-                root.data = JSON.parse(text() || "{}");
+                parsed = JSON.parse(text() || "{}");
             } catch (e) {
-                console.warn("neoshell: state.json unreadable, starting empty:", e);
-                root.data = {};
+                parsed = null;
             }
-            root.loaded = true;
+            if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+                console.warn("neoshell: state.json is not a JSON object; not saving over it");
+                root.readOnly = true;
+                return;
+            }
+            root.data = parsed;
         }
-        onLoadFailed: root.loaded = true
+        onLoadFailed: error => {
+            if (error !== FileViewError.FileNotFound) {
+                console.warn("neoshell: cannot read state.json (" + FileViewError.toString(error) + "); not saving over it");
+                root.readOnly = true;
+            }
+        }
     }
 
     Timer {
@@ -54,14 +70,10 @@ Singleton {
 
         interval: 300
         onTriggered: {
-            mkdir.running = true;
+            if (root.readOnly)
+                console.warn("neoshell: state not saved (state.json unreadable)");
+            else
+                file.setText(JSON.stringify(root.data, null, 2) + "\n");
         }
-    }
-
-    Process {
-        id: mkdir
-
-        command: ["mkdir", "-p", Paths.stateDir]
-        onExited: file.setText(JSON.stringify(root.data, null, 2) + "\n")
     }
 }

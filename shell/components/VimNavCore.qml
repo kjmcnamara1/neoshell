@@ -16,19 +16,17 @@ QtObject {
     property var keyState: VK.createState()
     property Timer sequenceTimer: Timer {
         interval: 800
-        onTriggered: VK.reset(root.keyState)
+        onTriggered: root.keyState.pending = []
     }
 
     signal action(string name, int count)
     signal closeRequested
 
     function compileSafe(table: var): var {
-        try {
-            return VK.compile(table || {});
-        } catch (e) {
-            console.warn("neoshell keys:", e.message);
-            return VK.compile({});
-        }
+        const m = VK.compile(table || {});
+        for (const e of m.errors)
+            console.warn("neoshell keys: skipped binding", e);
+        return m;
     }
 
     // Call when the surface opens.
@@ -44,7 +42,8 @@ QtObject {
     function handle(event: var): void {
         const insert = mode === "insert";
         const r = VK.feed(insert ? insertMatcher : normalMatcher, keyState, event, !insert);
-        if (keyState.pending.length > 0 || keyState.count > 0)
+        // Pending sequences time out; counts persist until used or cleared.
+        if (keyState.pending.length > 0)
             sequenceTimer.restart();
         // NORMAL swallows every key so nothing leaks into hidden inputs.
         event.accepted = r.consumed || !insert;

@@ -201,14 +201,9 @@ Scope {
                     KeyHints {
                         id: hints
 
-                        property bool expanded: false
-
                         nav: vimNav
                         width: parent.width
-                        items: expanded ? Object.keys(vimNav.tables[vimNav.mode] || {}).map(a => ({
-                                    action: a,
-                                    label: a
-                                })) : [
+                        items: [
                             {
                                 action: "down",
                                 label: "down"

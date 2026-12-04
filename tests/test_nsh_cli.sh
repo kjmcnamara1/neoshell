@@ -63,6 +63,22 @@ contains "unit part of session" "PartOf=graphical-session.target"
 
 check "unknown subcommand with no shell running fails" 1 env NEOSHELL_SHELL="$tmp/none/shell.qml" "$nsh" nosuchtarget fn
 
+# Passthrough to a running shell, with a stub qs that records its argv.
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/qs" <<'EOF'
+#!/usr/bin/env bash
+case " $* " in
+*" list "*) echo "Instance stub:" ;;
+*) printf '<%s>' "$@"; echo ;;
+esac
+EOF
+chmod +x "$tmp/bin/qs"
+check "passthrough calls qs ipc call" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" wallpaper set "/a b.png"
+contains "argv preserved" "<-p></x/shell.qml><ipc><call><wallpaper><set></a b.png>"
+check "ipc show passthrough" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" ipc show
+contains "ipc show argv" "<-p></x/shell.qml><ipc><show>"
+check "target without function is usage error" 1 env PATH="$tmp/bin:$PATH" "$nsh" demo
+
 [ "$fails" -eq 0 ] || {
     echo "$fails failure(s)"
     exit 1

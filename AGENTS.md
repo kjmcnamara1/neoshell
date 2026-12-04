@@ -7,8 +7,9 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) is done.
 ## Workflow (mise is the only task runner)
 - `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
 - `mise run check` (lint + test + niri validation) must be green before calling anything done.
-- Tests: python `tests/test_*.py` (unittest), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.
+- Tests: python `tests/test_*.py` (unittest; one file: `python3 -m unittest tests.test_nsh_config` from the repo root), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.
 - QML lint is `dev/qml-lint`: it rebuilds quickshell's `qs.*` module tree under `~/.cache/neoshell/lint-vfs`, because plain qmllint can't resolve `import qs.…`.
+- qmllint misses some load errors (e.g. a method named `escape` is illegal), so after QML changes start the shell (`qs -p "$QS_CONFIG_PATH" -d`) and check `mise run logs` for `ERROR`, then `mise run stop`.
 - `mise run run` / `stop` / `logs` manage the dev instance in the live session. The shell always runs by real path (`qs -p <repo>/shell/shell.qml`; mise sets `QS_CONFIG_PATH`), never through a `~/.config/quickshell` symlink, because quickshell keeps symlinked paths and `Paths.helpersDir` then breaks.
 
 ## Testing in the owner's live session
@@ -30,7 +31,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) is done.
 - niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
 - Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries (cliphist/satty come from mise).
 - AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.
-- Root-touching steps (`mise run install:greeter`, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
+- Root-touching steps (greeter install, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 
 ## Conventions
 - Surfaces: `GlassWindow` + `GlassPanel` for looks; `VimNav` for keys (text surfaces open in INSERT, `Esc` → NORMAL, `Esc`/`q` closes), with `ModeBadge` + `KeyHints` (hints come from the live key tables). `shell/modules/demo/Demo.qml` is the reference wiring.

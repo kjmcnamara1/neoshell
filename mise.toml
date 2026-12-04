@@ -33,11 +33,6 @@ run = 'qs -p "$QS_CONFIG_PATH" kill || true'
 description = "Run the shell inside a nested niri window (safe for lock/idle/polkit testing)"
 run = "niri -c dev/niri-nested.kdl"
 
-[tasks."greeter:mock"]
-description = "Run the greeter in a nested niri with mock auth (password: test)"
-env = { NEOSHELL_GREETER_MOCK = "1" }
-run = "niri -c dev/niri-greeter.kdl"
-
 [tasks.logs]
 description = "Tail the running shell's log"
 run = 'qs -p "$QS_CONFIG_PATH" log -t 200'
@@ -85,14 +80,7 @@ depends = ["lint", "test", "check:niri"]
 description = "Check system deps, DMS ownership conflicts, config validity"
 run = "bin/nsh doctor"
 
-[tasks."gen:unicode"]
-description = "Regenerate shell/data/unicode.json from unicode.org (network; commit result)"
-run = "python3 helpers/gen-unicode.py shell/data/unicode.json"
-
 [tasks."install:user"]
-description = "Write systemd user unit (runs qs under `mise exec`), install niri includes"
+description = "Write the systemd user unit (runs qs under `mise exec`); does not enable it"
 run = "bin/nsh install user"
-
-[tasks."install:greeter"]
-description = "ROOT: install greeter, PAM file, greetd config (backs up first; ask owner)"
-run = "sudo greeter/install.sh"
+# Later milestones add: greeter:mock (M14), gen:unicode (M3), install:greeter (M14).

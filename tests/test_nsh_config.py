@@ -161,6 +161,81 @@ class NshConfigTest(unittest.TestCase):
         out = self.run_helper()
         self.assertEqual(out["theme"]["glass"]["alpha"], 0.8)
 
+    def test_theme_glass_wrong_type_is_error(self):
+        self.write_theme(self.builtin_themes, "base", BASE_THEME + '\nglass = "x"\n')
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn("glass", out["error"])
+
+    def test_theme_glass_value_type_checked(self):
+        self.write_theme(self.builtin_themes, "base", BASE_THEME + '\n[glass]\nalpha = "lots"\n')
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn("glass.alpha", out["error"])
+
+    def test_non_utf8_config_is_error_not_traceback(self):
+        self.user.write_bytes(b"[bar]\nheight = 3 # \xff\xfe\n")
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn(str(self.user), out["error"])
+
+    def test_unreadable_config_is_error(self):
+        self.user.write_text("[bar]\n")
+        self.user.chmod(0)
+        try:
+            if os.access(self.user, os.R_OK):
+                self.skipTest("running as root")
+            out = self.run_helper()
+        finally:
+            self.user.chmod(0o644)
+        self.assertFalse(out["ok"])
+
+    def write_keys_defaults(self):
+        self.defaults.write_text(DEFAULTS + '\n[keys.normal]\nclose = ["Escape", "q"]\ndown = ["j"]\n')
+
+    def test_valid_key_specs_accepted(self):
+        self.write_keys_defaults()
+        self.user.write_text('[keys.normal]\ndown = ["j", "Down", "Ctrl+n", "g g", "G", "?", "Shift+Tab", "Ctrl++"]\n')
+        out = self.run_helper()
+        self.assertTrue(out["ok"], out)
+
+    def test_unknown_named_key_rejected(self):
+        self.write_keys_defaults()
+        self.user.write_text('[keys.normal]\nclose = ["Esc"]\n')
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn("keys.normal.close", out["error"])
+        self.assertIn("Esc", out["error"])
+
+    def test_unknown_modifier_rejected(self):
+        self.write_keys_defaults()
+        self.user.write_text('[keys.normal]\ndown = ["Ctl+d"]\n')
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn("Ctl", out["error"])
+
+    def test_non_string_key_rejected(self):
+        self.write_keys_defaults()
+        self.user.write_text("[keys.normal]\ndown = [1]\n")
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn("keys.normal.down", out["error"])
+
+    def test_shift_with_printable_rejected(self):
+        self.write_keys_defaults()
+        self.user.write_text('[keys.normal]\ndown = ["Shift+g"]\n')
+        out = self.run_helper()
+        self.assertFalse(out["ok"])
+        self.assertIn("G", out["error"])
+
+    def test_real_defaults_keys_valid(self):
+        proc = subprocess.run(
+            [str(HELPER), "--user", str(self.root / "none.toml")],
+            capture_output=True, text=True, check=False,
+        )
+        out = json.loads(proc.stdout)
+        self.assertTrue(out["ok"], out)
+
     def test_env_config_dir_default(self):
         cfgdir = self.root / "envcfg"
         cfgdir.mkdir()

@@ -12,7 +12,6 @@ import qs.services
 Singleton {
     id: root
 
-    property bool ready: false
     property string error: ""
     property var warnings: []
     property var data: ({})
@@ -59,7 +58,6 @@ Singleton {
             error = out.error;
             console.warn("neoshell config error:", out.error);
         }
-        ready = true;
     }
 
     onThemeOverrideChanged: reload()
@@ -72,13 +70,15 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: root.apply(this.text)
         }
+        // A reload requested mid-run starts once this process is gone; if this
+        // run's (now stale) output is dropped by the restart, nothing is lost.
+        onExited: if (root.reloadQueued) {
+            root.reloadQueued = false;
+            Qt.callLater(root.reload);
+        }
         stderr: StdioCollector {
             onStreamFinished: if (this.text.trim() !== "")
                 console.warn("nsh-config stderr:", this.text)
-        }
-        onExited: if (root.reloadQueued) {
-            root.reloadQueued = false;
-            running = true;
         }
     }
 

@@ -71,6 +71,8 @@ function parseChord(spec) {
     } else if (NAMED[key]) {
         c.keys = NAMED[key];
     } else if (key.length === 1) {
+        if (c.shift)
+            throw new Error("Shift+" + key + ": write the typed character instead, e.g. '" + key.toUpperCase() + "'");
         c.text = key;
     } else {
         throw new Error("unknown key '" + key + "' in key spec '" + spec + "'");
@@ -79,21 +81,32 @@ function parseChord(spec) {
 }
 
 function parseSpec(spec) {
+    if (typeof spec !== "string" || spec.trim() === "")
+        throw new Error("key spec must be a non-empty string, got " + JSON.stringify(spec));
     return spec.trim().split(/\s+/).map(parseChord);
 }
 
+// Bad specs are skipped and reported in `errors`, so one typo cannot disable
+// the rest of a mode (and with it the way to close an exclusive surface).
 function compile(table) {
     const bindings = [];
+    const errors = [];
     for (const action in table) {
-        const specs = table[action] || [];
-        for (const spec of specs)
-            bindings.push({
-                action: action,
-                seq: parseSpec(spec)
-            });
+        const specs = Array.isArray(table[action]) ? table[action] : [table[action]];
+        for (const spec of specs) {
+            try {
+                bindings.push({
+                    action: action,
+                    seq: parseSpec(spec)
+                });
+            } catch (e) {
+                errors.push(action + ": " + e.message);
+            }
+        }
     }
     return {
-        bindings: bindings
+        bindings: bindings,
+        errors: errors
     };
 }
 
@@ -206,9 +219,14 @@ function feed(matcher, st, ev, countEnabled) {
         };
     }
     const hadPending = st.pending.length > 0;
+    const count = st.count;
     reset(st);
-    // A failed sequence: the current key may still be a binding on its own.
-    return hadPending ? feed(matcher, st, ev, countEnabled) : NONE;
+    if (!hadPending)
+        return NONE;
+    // A failed sequence: the current key may still be a binding on its own
+    // (keeping a count typed before the sequence, as in 3dj).
+    st.count = count;
+    return feed(matcher, st, ev, countEnabled);
 }
 
 function displaySpec(spec) {

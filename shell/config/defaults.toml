@@ -17,15 +17,16 @@ animations = true
 alpha = 0.55      # tint opacity of the panel colour over the blur (0–1)
 border = 0.12     # border opacity (fg colour)
 highlight = 0.06  # opacity of the 1 px top highlight
-radius = 14       # corner radius in logical px
+radius = 14.0     # corner radius in logical px
 
 [font]
 family = "JetBrainsMono NF"
 size = 13
 
 # Every module can be switched off; DMS keeps owning what neoshell doesn't run.
+# M0 demo surface (dev only; dev/config enables it).
 [modules.demo]
-enabled = true
+enabled = false
 
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).

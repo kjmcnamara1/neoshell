@@ -17,7 +17,6 @@ Singleton {
     readonly property string shellDir: Quickshell.shellDir.replace(/\/$/, "")
     readonly property string repoDir: shellDir.replace(/\/[^/]+$/, "")
     readonly property string helpersDir: repoDir + "/helpers"
-    readonly property list<string> themesDirs: [configDir + "/themes", repoDir + "/themes"]
 
     function env(name: string, fallback: string): string {
         const v = Quickshell.env(name);
