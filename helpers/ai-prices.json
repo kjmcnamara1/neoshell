@@ -1,0 +1,44 @@
+{
+  "_source": "https://platform.claude.com/docs/en/about-claude/pricing, checked 2026-12-04. Standard first-party API prices.",
+  "_units": "USD per million tokens. cache_read = cache hits/refreshes; cache_write_5m / cache_write_1h = prompt-cache writes by TTL. fast = multiplier when usage.speed is \"fast\". long = tier used when one request's prompt (input + cache read + cache write) exceeds `above` tokens.",
+  "models": {
+    "claude-fable-5-2": {
+      "input": 8,
+      "output": 40,
+      "cache_read": 0.2,
+      "cache_write_5m": 10,
+      "cache_write_1h": 16,
+      "fast": 2
+    },
+    "claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cache_read": 0.2,
+      "cache_write_5m": 5,
+      "cache_write_1h": 8,
+      "fast": 2
+    },
+    "claude-sonnet-5-5": {
+      "input": 2,
+      "output": 10,
+      "cache_read": 0.1,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4
+    },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01,
+      "cache_write_5m": 0.125,
+      "cache_write_1h": 0.2,
+      "long": {
+        "above": 100000,
+        "input": 0.5,
+        "output": 2.5,
+        "cache_read": 0.05,
+        "cache_write_5m": 0.625,
+        "cache_write_1h": 1
+      }
+    }
+  }
+}

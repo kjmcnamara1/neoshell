@@ -1,0 +1,223 @@
+"""Tests for helpers/nsh-ai-stats (incremental Claude Code usage totals)."""
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+HELPER = REPO / "helpers" / "nsh-ai-stats"
+
+PRICES = {
+    "models": {
+        "m-priced": {
+            "input": 1,
+            "output": 10,
+            "cache_read": 0.1,
+            "cache_write_5m": 2,
+            "cache_write_1h": 4,
+            "fast": 2,
+        }
+    }
+}
+
+
+def line(mid, model="m-priced", rid="r", inp=0, out=0, cr=0, cw=0, ts="2026-12-04T12:00:00Z", **usage):
+    u = {
+        "input_tokens": inp,
+        "output_tokens": out,
+        "cache_read_input_tokens": cr,
+        "cache_creation_input_tokens": cw,
+        **usage,
+    }
+    return (
+        json.dumps(
+            {
+                "type": "assistant",
+                "timestamp": ts,
+                "requestId": rid,
+                "message": {"id": mid, "model": model, "usage": u},
+            }
+        )
+        + "\n"
+    )
+
+
+class NshAiStatsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.claude = root / "claude"
+        self.proj = self.claude / "projects" / "-home-x"
+        self.proj.mkdir(parents=True)
+        self.cache = root / "cache"
+        self.prices = root / "prices.json"
+        self.prices.write_text(json.dumps(PRICES))
+        self.file = self.proj / "s.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_helper(self, today="2026-12-04"):
+        env = {
+            **os.environ,
+            "CLAUDE_CONFIG_DIR": str(self.claude),
+            "NEOSHELL_CACHE_DIR": str(self.cache),
+            "NSH_AI_PRICES": str(self.prices),
+            "NSH_AI_TODAY": today,
+            "TZ": "UTC",
+        }
+        p = subprocess.run([str(HELPER)], env=env, capture_output=True, text=True, check=True)
+        lines = p.stdout.splitlines()
+        self.assertEqual(len(lines), 1, p.stdout)
+        out = json.loads(lines[0])
+        self.assertTrue(out["ok"], out)
+        return out
+
+    def append(self, text, path=None):
+        with open(path or self.file, "a") as fh:
+            fh.write(text)
+
+    def test_empty_projects(self):
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["total"], 0)
+        self.assertEqual(len(out["daily30"]), 30)
+        self.assertEqual(out["daily30"][-1]["date"], "2026-12-04")
+
+    def test_incremental_append_reads_only_new_bytes(self):
+        self.append(line("a", inp=100, out=10))
+        first = self.run_helper()
+        self.assertEqual(first["today"]["tokens"]["input"], 100)
+        size = self.file.stat().st_size
+        self.assertEqual(first["readBytes"], size)
+        again = self.run_helper()
+        self.assertEqual(again["readBytes"], 0)
+        self.assertEqual(again["today"]["tokens"]["input"], 100)
+        extra = line("b", inp=5, out=1)
+        self.append(extra)
+        third = self.run_helper()
+        self.assertEqual(third["readBytes"], len(extra))
+        self.assertEqual(third["today"]["tokens"]["input"], 105)
+        self.assertEqual(third["today"]["messages"], 2)
+
+    def test_partial_last_line_waits(self):
+        full = line("a", inp=7)
+        self.append(full[:20])
+        out = self.run_helper()
+        self.assertEqual(out["today"]["messages"], 0)
+        self.assertEqual(out["readBytes"], 0)
+        self.append(full[20:])
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 7)
+        self.assertEqual(out["today"]["messages"], 1)
+
+    def test_dedupe_streamed_and_resumed(self):
+        self.append(line("a", inp=10, out=1) * 3)  # streamed reply: 3 lines, one message
+        self.append(line("a", rid="other", inp=1))  # same id, other request: counted
+        self.append(line("a", inp=10, out=1), self.proj / "resumed.jsonl")  # copied history
+        out = self.run_helper()
+        self.assertEqual(out["today"]["messages"], 2)
+        self.assertEqual(out["today"]["tokens"]["input"], 11)
+
+    def test_synthetic_skipped(self):
+        self.append(line("s", model="<synthetic>", inp=1000))
+        self.append(line("a", inp=1))
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 1)
+        self.assertEqual([m["model"] for m in out["byModel30"]], ["m-priced"])
+
+    def test_truncation_rereads_from_start(self):
+        self.append(line("a", inp=1) + line("b", inp=2) + line("c", inp=4))
+        self.run_helper()
+        self.file.write_text(line("d", inp=8))  # shorter than the stored offset
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 15)
+
+    def test_replaced_file_rereads_and_dedupes(self):
+        self.append(line("a", inp=1))
+        self.run_helper()
+        tmp = self.proj / "new.tmp"
+        tmp.write_text(line("a", inp=1) + line("b", inp=2) + line("c", inp=4))
+        os.replace(tmp, self.file)  # new inode, larger than the offset
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 7)
+
+    def test_unknown_model_counts_tokens_without_cost(self):
+        self.append(line("a", model="m-mystery", inp=50, out=5))
+        self.append(line("b", inp=1_000_000))
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 1_000_050)
+        self.assertEqual(out["today"]["cost"], 1.0)
+        self.assertEqual(out["unpriced"], ["m-mystery"])
+        costs = {m["model"]: m["cost"] for m in out["byModel30"]}
+        self.assertEqual(costs, {"m-priced": 1.0, "m-mystery": None})
+
+    def test_cost_cache_write_ttl_and_fast(self):
+        self.append(
+            line(
+                "a",
+                out=1_000_000,
+                cr=1_000_000,
+                cw=3_000_000,
+                cache_creation={
+                    "ephemeral_5m_input_tokens": 1_000_000,
+                    "ephemeral_1h_input_tokens": 2_000_000,
+                },
+                speed="fast",
+            )
+        )
+        out = self.run_helper()
+        # (10 output + 0.1 read + 2 * 2 (5m) + 2 * 4 (1h)) * 2 fast
+        self.assertAlmostEqual(out["today"]["cost"], (10 + 0.1 + 2 + 8) * 2)
+
+    def test_windows_and_local_days(self):
+        self.append(line("old", inp=1, ts="2026-11-01T12:00:00Z"))
+        self.append(line("w", inp=10, ts="2026-11-30T12:00:00Z"))
+        self.append(line("t", inp=100, ts="2026-12-04T23:30:00Z"))
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 100)
+        self.assertEqual(out["d7"]["tokens"]["input"], 110)
+        self.assertEqual(out["d30"]["tokens"]["input"], 110)
+        # TZ shifts the day of a late-UTC line
+        env = {
+            **os.environ,
+            "CLAUDE_CONFIG_DIR": str(self.claude),
+            "NEOSHELL_CACHE_DIR": str(self.cache) + "-ny",
+            "NSH_AI_PRICES": str(self.prices),
+            "NSH_AI_TODAY": "2026-12-04",
+            "TZ": "America/New_York",
+        }
+        p = subprocess.run([str(HELPER)], env=env, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(p.stdout)["today"]["tokens"]["input"], 100)
+        env["TZ"] = "Asia/Tokyo"
+        env["NEOSHELL_CACHE_DIR"] = str(self.cache) + "-tk"
+        p = subprocess.run([str(HELPER)], env=env, capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(p.stdout)["today"]["tokens"]["input"], 0)
+
+    def test_price_change_rebuilds(self):
+        self.append(line("a", inp=1_000_000))
+        self.assertEqual(self.run_helper()["today"]["cost"], 1.0)
+        PRICES2 = json.loads(json.dumps(PRICES))
+        PRICES2["models"]["m-priced"]["input"] = 3
+        self.prices.write_text(json.dumps(PRICES2))
+        out = self.run_helper()
+        self.assertEqual(out["today"]["cost"], 3.0)
+        self.assertEqual(out["today"]["messages"], 1)
+
+    def test_corrupt_cache_recovers(self):
+        self.append(line("a", inp=3))
+        self.cache.mkdir()
+        (self.cache / "ai-stats.json").write_text("{nope")
+        self.assertEqual(self.run_helper()["today"]["tokens"]["input"], 3)
+
+    def test_subagent_files_included(self):
+        sub = self.proj / "sess" / "subagents"
+        sub.mkdir(parents=True)
+        self.append(line("x", inp=9), sub / "agent-1.jsonl")
+        self.assertEqual(self.run_helper()["today"]["tokens"]["input"], 9)
+
+
+if __name__ == "__main__":
+    unittest.main()
