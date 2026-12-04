@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# wl-paste --watch filter: stores the offered selection (stdin) in cliphist,
+# unless the source marks it as a password (x-kde-passwordManagerHint, set by
+# KeePassXC and other password managers).
+#
+# Env: NSH_CLIPHIST (cliphist binary, default `cliphist`), NSH_CLIP_DB (db path,
+# empty = cliphist's default), NSH_CLIP_MAX (max items, default 750).
+set -euo pipefail
+
+if wl-paste --list-types 2>/dev/null | grep -qxF x-kde-passwordManagerHint; then
+    cat >/dev/null
+    exit 0
+fi
+
+ch=("${NSH_CLIPHIST:-cliphist}")
+if [ -n "${NSH_CLIP_DB:-}" ]; then
+    ch+=(-db-path "$NSH_CLIP_DB")
+fi
+exec "${ch[@]}" -max-items "${NSH_CLIP_MAX:-750}" store
