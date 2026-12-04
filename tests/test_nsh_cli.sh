@@ -74,7 +74,9 @@ esac
 EOF
 chmod +x "$tmp/bin/qs"
 check "passthrough calls qs ipc call" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" wallpaper set "/a b.png"
-contains "argv preserved" "<-p></x/shell.qml><ipc><call><wallpaper><set></a b.png>"
+contains "argv preserved" "<-p></x/shell.qml><ipc><call><--><wallpaper><set></a b.png>"
+check "function named show passes through" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" osd show volume 0.5
+contains "show argv after --" "<ipc><call><--><osd><show><volume><0.5>"
 check "ipc show passthrough" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" ipc show
 contains "ipc show argv" "<-p></x/shell.qml><ipc><show>"
 check "target without function is usage error" 1 env PATH="$tmp/bin:$PATH" "$nsh" demo

@@ -157,6 +157,7 @@ install)
 *)
     [ $# -ge 2 ] || die "usage: nsh <target> <function> [args...] (nsh help)"
     require_running
-    exec qs -p "$shell_qml" ipc call "$@"
+    # `--`: else qs parses a function named like an ipc subcommand (show) as one
+    exec qs -p "$shell_qml" ipc call -- "$@"
     ;;
 esac
