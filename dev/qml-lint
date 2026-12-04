@@ -6,8 +6,9 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
 qt_bin=${QT_BIN:-/usr/lib/qt6/bin}
-vfs="${XDG_CACHE_HOME:-$HOME/.cache}/neoshell/lint-vfs"
-rm -rf "$vfs"
+# private per run: parallel worktrees/agents must not share it
+vfs=$(mktemp -d "${TMPDIR:-/tmp}/neoshell-lint.XXXXXX")
+trap 'rm -rf "$vfs"' EXIT
 mkdir -p "$vfs/qs"
 
 while IFS= read -r -d '' dir; do

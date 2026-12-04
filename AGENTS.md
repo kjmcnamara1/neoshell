@@ -8,7 +8,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) and M1 (OSD 
 - `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
 - `mise run check` (lint + test + niri validation) must be green before calling anything done.
 - Tests: python `tests/test_*.py` (unittest; one file: `python3 -m unittest tests.test_nsh_config` from the repo root), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.
-- QML lint is `dev/qml-lint`: it rebuilds quickshell's `qs.*` module tree under `~/.cache/neoshell/lint-vfs`, because plain qmllint can't resolve `import qs.…`.
+- QML lint is `dev/qml-lint`: it rebuilds quickshell's `qs.*` module tree in a private temp dir, because plain qmllint can't resolve `import qs.…`.
 - qmllint misses some load errors (e.g. a method named `escape` is illegal), so after QML changes start the shell (`qs -p "$QS_CONFIG_PATH" -d`) and check `mise run logs` for `ERROR`, then `mise run stop`.
 - `mise run run` / `stop` / `logs` manage the dev instance in the live session. The shell always runs by real path (`qs -p <repo>/shell/shell.qml`; mise sets `QS_CONFIG_PATH`), never through a `~/.config/quickshell` symlink, because quickshell keeps symlinked paths and `Paths.helpersDir` then breaks.
 

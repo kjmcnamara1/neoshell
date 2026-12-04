@@ -48,8 +48,24 @@ clock = "ddd MMM d  HH:mm"
 # Widget ids per section, in order. Available: workspaces, title, clock, media,
 # idle, tray, cpu, mem, network, bluetooth, audio, weather.
 left = ["workspaces", "title"]
-center = ["clock", "media", "idle"]
+center = ["clock", "weather", "media", "idle"]
 right = ["tray", "cpu", "mem", "network", "bluetooth", "audio"]
+
+# Where you are, for weather. "auto" looks up your public IP's location (cached in
+# the state dir, refreshed every 6 h; a VPN shows its exit's city). "manual" uses
+# lat/lon below and makes no lookup. Coordinates are rounded to 2 decimals.
+[location]
+mode = "auto" # "auto" | "manual"
+lat = 0.0 # manual only
+lon = 0.0 # manual only
+# IP geolocation endpoint (ipapi.co or ip-api.com JSON); http://ip-api.com/json/
+# is the fallback.
+provider = "https://ipapi.co/json/"
+
+# Open-Meteo forecast (no API key; only lat/lon is sent).
+[weather]
+units = "metric" # "metric" (°C, km/h) | "imperial" (°F, mph)
+interval = 15 # minutes between refreshes; errors back off up to 30 min
 
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).

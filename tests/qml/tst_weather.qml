@@ -1,0 +1,168 @@
+import QtQuick
+import QtTest
+import "../../shell/services/weather.js" as W
+
+TestCase {
+    name: "Weather"
+
+    // Trimmed Open-Meteo forecast: hourly from local midnight, current at 01:15.
+    readonly property var forecast: ({
+            latitude: 52.52,
+            longitude: 13.42,
+            current: {
+                time: "2026-12-04T01:15",
+                temperature_2m: 3.4,
+                apparent_temperature: -0.2,
+                weather_code: 61,
+                is_day: 0,
+                wind_speed_10m: 14.8,
+                relative_humidity_2m: 91
+            },
+            hourly: {
+                time: ["2026-12-04T00:00", "2026-12-04T01:00", "2026-12-04T02:00", "2026-12-04T03:00"],
+                temperature_2m: [3.9, 3.5, 3.1, 2.8],
+                weather_code: [3, 61, 63, 2],
+                precipitation_probability: [20, 65, null, 10]
+            },
+            daily: {
+                time: ["2026-12-04", "2026-12-05"],
+                weather_code: [63, 0],
+                temperature_2m_max: [5.1, 4.0],
+                temperature_2m_min: [1.2, -2.5],
+                precipitation_probability_max: [80, 0]
+            }
+        })
+
+    function test_parseLocationIpapi() {
+        compare(W.parseLocation(JSON.stringify({
+            ip: "203.0.113.7",
+            city: "Berlin",
+            latitude: 52.5244,
+            longitude: 13.4105
+        })), {
+            lat: 52.52,
+            lon: 13.41,
+            city: "Berlin"
+        });
+    }
+
+    function test_parseLocationIpApi() {
+        compare(W.parseLocation(JSON.stringify({
+            status: "success",
+            city: "Dublin",
+            lat: 53.3498,
+            lon: -6.2603
+        })), {
+            lat: 53.35,
+            lon: -6.26,
+            city: "Dublin"
+        });
+    }
+
+    function test_parseLocationErrors() {
+        compare(W.parseLocation('{"error": true, "reason": "RateLimited"}').error, "RateLimited");
+        compare(W.parseLocation('{"status": "fail", "message": "reserved range"}').error, "reserved range");
+        verify(W.parseLocation("").error);
+        verify(W.parseLocation("<html>502</html>").error);
+        verify(W.parseLocation("[1, 2]").error);
+        verify(W.parseLocation("null").error);
+        verify(W.parseLocation('{"city": "Nowhere"}').error);
+        verify(W.parseLocation('{"lat": 123, "lon": 5}').error);
+        // A missing city is not an error.
+        compare(W.parseLocation('{"lat": "1.005", "lon": 2}').city, "");
+    }
+
+    function test_parseForecast() {
+        const r = W.parseForecast(JSON.stringify(forecast));
+        compare(r.error, undefined);
+        compare(r.current, {
+            temp: 3.4,
+            apparent: -0.2,
+            code: 61,
+            isDay: false,
+            wind: 14.8,
+            humidity: 91
+        });
+        // Starts at the current hour, a null probability reads as 0.
+        compare(r.hourly.length, 3);
+        compare(r.hourly[0], {
+            time: "2026-12-04T01:00",
+            temp: 3.5,
+            code: 61,
+            precipProb: 65
+        });
+        compare(r.hourly[1].precipProb, 0);
+        compare(r.daily, [
+            {
+                date: "2026-12-04",
+                min: 1.2,
+                max: 5.1,
+                code: 63,
+                precipProb: 80
+            },
+            {
+                date: "2026-12-05",
+                min: -2.5,
+                max: 4.0,
+                code: 0,
+                precipProb: 0
+            }
+        ]);
+    }
+
+    function test_parseForecastCaps() {
+        const f = JSON.parse(JSON.stringify(forecast));
+        f.current.time = "2026-12-04T00:00";
+        f.hourly.time = [];
+        f.daily.time = [];
+        for (let i = 0; i < 48; i++)
+            f.hourly.time.push("2026-12-0" + (4 + Math.floor(i / 24)) + "T" + String(i % 24).padStart(2, "0") + ":00");
+        for (let i = 0; i < 9; i++)
+            f.daily.time.push("2026-12-" + String(4 + i).padStart(2, "0"));
+        const r = W.parseForecast(JSON.stringify(f));
+        compare(r.hourly.length, 24);
+        compare(r.hourly[23].time, "2026-12-04T23:00");
+        compare(r.daily.length, 7);
+    }
+
+    function test_parseForecastErrors() {
+        compare(W.parseForecast('{"error": true, "reason": "Latitude must be in range of -90 to 90°."}').error, "Latitude must be in range of -90 to 90°.");
+        compare(W.parseForecast("").error, "no response");
+        verify(W.parseForecast("{truncated").error);
+        verify(W.parseForecast('{"current": {}}').error);
+        const f = JSON.parse(JSON.stringify(forecast));
+        f.current.temperature_2m = null;
+        verify(W.parseForecast(JSON.stringify(f)).error);
+        const g = JSON.parse(JSON.stringify(forecast));
+        delete g.daily;
+        verify(W.parseForecast(JSON.stringify(g)).error);
+    }
+
+    function test_forecastUrl() {
+        const metric = W.forecastUrl(52.524, 13.4105, "metric");
+        verify(metric.startsWith("https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&"));
+        verify(metric.indexOf("timezone=auto") > 0);
+        verify(metric.indexOf("fahrenheit") < 0);
+        const imperial = W.forecastUrl(52.52, 13.41, "imperial");
+        verify(imperial.indexOf("temperature_unit=fahrenheit") > 0);
+        verify(imperial.indexOf("wind_speed_unit=mph") > 0);
+    }
+
+    function test_backoff() {
+        compare(W.backoff(1, 30000, 1800000), 30000);
+        compare(W.backoff(2, 30000, 1800000), 60000);
+        compare(W.backoff(6, 30000, 1800000), 960000);
+        compare(W.backoff(7, 30000, 1800000), 1800000);
+        compare(W.backoff(50, 30000, 1800000), 1800000);
+    }
+
+    function test_describeAndIcon() {
+        compare(W.describe(0), "Clear sky");
+        compare(W.describe(95), "Thunderstorm");
+        compare(W.describe(42), "Unknown");
+        compare(W.icon(0, true), "");
+        compare(W.icon(0, false), "");
+        compare(W.icon(3, false), ""); // no night variant
+        compare(W.icon(42, true), "");
+    }
+}

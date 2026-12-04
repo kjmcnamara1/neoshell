@@ -1,6 +1,3 @@
-// The Weather service lands with the location/weather branch; until then the
-// linter cannot see it. Not in the default [bar] lists until that merge.
-// qmllint disable unqualified unused-imports
 import QtQuick
 import qs.services
 
