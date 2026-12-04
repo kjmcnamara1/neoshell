@@ -9,6 +9,7 @@ import qs.modules.osd
 import qs.modules.bar
 import qs.modules.launcher
 import qs.modules.screenshot
+import qs.modules.colorpicker
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
@@ -40,6 +41,12 @@ ShellRoot {
         active: Config.get("modules.screenshot.enabled", true)
 
         Screenshot {}
+    }
+
+    LazyLoader {
+        active: Config.get("modules.colorpicker.enabled", true)
+
+        ColorPicker {}
     }
 
     LazyLoader {

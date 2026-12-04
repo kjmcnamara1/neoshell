@@ -73,6 +73,11 @@ enabled = true
 [screenshot]
 dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
 
+# Colour picker (nsh colorpicker pick hex|rgb|hsl, history): a loupe follows the
+# mouse; hjkl 1 px, HJKL 10 px, Tab format, Enter/click copies, Esc cancels.
+[modules.colorpicker]
+enabled = true
+
 # Clipboard history recording (wl-paste --watch → cliphist). Browsing history in
 # the launcher (`;`, `nsh clipboard toggle`) works without it. Off by default:
 # DMS currently owns clipboard history; enable after turning DMS's off.
