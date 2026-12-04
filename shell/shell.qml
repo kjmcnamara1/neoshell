@@ -2,10 +2,15 @@
 import QtQuick
 import Quickshell
 import qs.config
+import qs.services
 import qs.modules.shell
 import qs.modules.demo
 
 ShellRoot {
+    // Singletons are created on first use; these own IPC targets (audio,
+    // brightness), so create them even when no module uses them.
+    readonly property var services: [Audio, Brightness]
+
     ShellIpc {}
 
     LazyLoader {
