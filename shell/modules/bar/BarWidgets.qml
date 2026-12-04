@@ -1,0 +1,57 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import qs.modules.bar.widgets
+
+// Widget registry: `[bar] left/center/right` ids → components. Adding a widget
+// is one file in widgets/ plus one line here.
+QtObject {
+    id: registry
+
+    property var bar: null
+
+    property Component workspaces: WorkspacesWidget {
+        bar: registry.bar
+    }
+    property Component title: TitleWidget {
+        bar: registry.bar
+    }
+    property Component clock: ClockWidget {
+        bar: registry.bar
+    }
+    property Component weather: WeatherWidget {
+        bar: registry.bar
+    }
+    property Component media: MediaWidget {
+        bar: registry.bar
+    }
+    property Component idle: IdleWidget {
+        bar: registry.bar
+    }
+    property Component tray: TrayWidget {
+        bar: registry.bar
+    }
+    property Component cpu: CpuWidget {
+        bar: registry.bar
+    }
+    property Component mem: MemWidget {
+        bar: registry.bar
+    }
+    property Component network: NetworkWidget {
+        bar: registry.bar
+    }
+    property Component bluetooth: BluetoothWidget {
+        bar: registry.bar
+    }
+    property Component audio: AudioWidget {
+        bar: registry.bar
+    }
+
+    function get(id: string): Component {
+        const c = registry[id];
+        if (c && typeof c.createObject === "function")
+            return c;
+        console.warn("bar: unknown widget", id);
+        return null;
+    }
+}

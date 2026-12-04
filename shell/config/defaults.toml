@@ -36,6 +36,21 @@ enabled = true
 [osd]
 timeout = 1200 # ms the OSD stays up after the last change
 
+# Top bar on every screen (`nsh bar toggle|show|hide`; `nsh bar focus` drives it
+# from the keyboard: h/l widgets, Enter/j popup, j/k items, h/l sliders, Esc back).
+[modules.bar]
+enabled = true
+
+[bar]
+height = 30
+# Qt date format (https://doc.qt.io/qt-6/qdatetime.html#toString).
+clock = "ddd MMM d  HH:mm"
+# Widget ids per section, in order. Available: workspaces, title, clock, media,
+# idle, tray, cpu, mem, network, bluetooth, audio, weather.
+left = ["workspaces", "title"]
+center = ["clock", "media", "idle"]
+right = ["tray", "cpu", "mem", "network", "bluetooth", "audio"]
+
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).
 # Printable keys match the typed character, so `G` means Shift+g.
