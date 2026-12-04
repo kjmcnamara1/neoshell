@@ -29,15 +29,36 @@ Rectangle {
         font.pixelSize: Theme.fontSize - 2
     }
 
-    Text {
+    Row {
         anchors.centerIn: parent
-        width: parent.width - 150
-        horizontalAlignment: Text.AlignHCenter
-        elide: Text.ElideRight
-        text: root.cycles && root.selected ? "‹  " + root.value + "  ›" : root.value
-        color: root.selected ? Theme.fg : Qt.alpha(Theme.fg, 0.85)
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        font.bold: root.selected
+        anchors.horizontalCenterOffset: 30
+        spacing: 8
+
+        Text {
+            text: "‹"
+            visible: root.cycles && root.selected
+            color: Theme.accent
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+        }
+
+        Text {
+            width: Math.min(implicitWidth, root.width - 140)
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: root.value
+            color: root.selected ? Theme.fg : Qt.alpha(Theme.fg, 0.85)
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            font.bold: root.selected
+        }
+
+        Text {
+            text: "›"
+            visible: root.cycles && root.selected
+            color: Theme.accent
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+        }
     }
 }

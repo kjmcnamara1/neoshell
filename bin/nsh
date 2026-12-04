@@ -4,6 +4,7 @@
 #   nsh ipc show                        list IPC targets/functions
 #   nsh config check|edit|path          validate / edit / locate config.toml
 #   nsh doctor                          check dependencies and conflicts
+#   nsh greeter sync [--dir DIR]        sync theme/wallpaper/keys for the greeter
 #   nsh install user [--dry-run]        write the systemd user unit
 set -euo pipefail
 
@@ -27,6 +28,7 @@ nsh — neoshell CLI
   nsh config edit                     open it in \$EDITOR (created if missing)
   nsh config path                     print its path
   nsh doctor                          check dependencies and DMS conflicts
+  nsh greeter sync [--dir DIR]        copy theme/wallpaper/keys where the greeter can read them
   nsh install user [--dry-run]        write ~/.config/systemd/user/neoshell.service
   nsh help                            this text
 EOF
@@ -150,6 +152,11 @@ config)
     esac
     ;;
 doctor) doctor ;;
+greeter)
+    [ "${2:-}" = "sync" ] || die "usage: nsh greeter sync [--dir DIR] [--output NAME] [--dry-run]"
+    shift 2
+    exec "$repo/helpers/nsh-greeter" sync "$@"
+    ;;
 install)
     [ "${2:-}" = "user" ] || die "usage: nsh install user [--dry-run]"
     install_user "${3:-}"

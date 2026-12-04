@@ -162,9 +162,23 @@ Scope {
             color: "black"
 
             Item {
+                id: keySink
+
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: event => vimNav.handle(event)
+
+                // NORMAL: keys go here; INSERT: the card's field takes them.
+                Connections {
+                    target: vimNav
+
+                    function onModeChanged(): void {
+                        if (vimNav.mode === "insert" && authCard.active)
+                            authCard.input.forceActiveFocus();
+                        else
+                            keySink.forceActiveFocus();
+                    }
+                }
 
                 AuthScreen {
                     anchors.fill: parent

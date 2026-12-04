@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Sync what the greeter shows from your session into a dir it can read.
+  nsh-greeter sync [--dir DIR] [--output NAME] [--dry-run]
+
+The greeter runs as user `greeter` and cannot read your home, so this writes
+(DIR: --dir, else $NEOSHELL_GREETER_DIR, else config [greeter] syncDir,
+default /var/lib/neoshell-greeter; greeter/install.sh creates it owned by you):
+  config.toml          theme "synced", wallpaper, your [keys], [greeter], lock power row
+  themes/synced/       the resolved theme tokens (colours, glass, font)
+  wallpaper.<ext>      your current wallpaper (--output NAME's, else the first)
+  faces/<user>         ~/.face or ~/.face.icon, if present
+  fonts.txt            the theme font and whether a system-wide copy exists
+  outputs.kdl          your neoshell monitor layout, if any (greeter niri include)
+Every write is printed. Exit 1 on error (e.g. DIR not writable).
+"""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+
+
+def env_dir(name, xdg, default):
+    v = os.environ.get(name)
+    if v:
+        return Path(v)
+    return Path(os.environ.get(xdg) or Path.home() / default) / "neoshell"
+
+
+def load_state():
+    p = env_dir("NEOSHELL_STATE_DIR", "XDG_STATE_HOME", ".local/state") / "state.json"
+    try:
+        d = json.loads(p.read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def resolved_config(state):
+    cmd = [str(HERE / "nsh-config"), "--theme", str(state.get("theme", "") or "")]
+    if state.get("themeFromWallpaper") is True:
+        cmd.append("--from-wallpaper")
+    out = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    try:
+        d = json.loads(out.stdout)
+    except ValueError:
+        sys.exit(f"nsh-greeter: nsh-config failed: {out.stderr.strip()}")
+    if not d.get("ok"):
+        sys.exit(f"nsh-greeter: config error: {d.get('error')}")
+    return d
+
+
+def toml_value(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return json.dumps(v)  # TOML basic strings share JSON's escapes
+    if isinstance(v, list):
+        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    raise TypeError(f"no TOML for {type(v).__name__}")
+
+
+def toml_dump(tables):
+    """{"a.b": {key: scalar|list}} -> TOML text (flat tables only)."""
+    lines = []
+    for name, kv in tables.items():
+        if name:
+            lines.append(f"\n[{name}]")
+        for k, v in kv.items():
+            key = k if k.replace("_", "").replace("-", "").isalnum() else json.dumps(k)
+            lines.append(f"{key} = {toml_value(v)}")
+    return "\n".join(lines).lstrip("\n") + "\n"
+
+
+def pick_wallpaper(state, config, theme, output):
+    chosen = state.get("wallpaper") if isinstance(state.get("wallpaper"), dict) else {}
+    if output and chosen.get(output):
+        return Path(chosen[output])
+    for p in chosen.values():
+        if isinstance(p, str) and p:
+            return Path(p)
+    default = str(config.get("wallpaper", {}).get("default", "") or "")
+    if default:
+        return Path(os.path.expanduser(default))
+    # Same fallback as the shell's Wallpaper service: theme backgrounds/, then dirs.
+    dirs = [Path(theme.get("dir", "")) / "backgrounds"] + [Path(os.path.expanduser(str(x))) for x in config.get("wallpaper", {}).get("dirs", [])]
+    for d in dirs:
+        if d.is_dir():
+            imgs = sorted(p for p in d.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXT)
+            if imgs:
+                return imgs[0]
+    return None
+
+
+def system_font(family):
+    out = subprocess.run(["fc-list", ":", "family", "file"], capture_output=True, text=True, check=False)
+    home = str(Path.home())
+    hits = [ln for ln in out.stdout.splitlines() if family.lower() in ln.lower()]
+    return any(not ln.startswith(home) for ln in hits), bool(hits)
+
+
+class Writer:
+    def __init__(self, root, dry):
+        self.root, self.dry = root, dry
+
+    def _target(self, rel):
+        return self.root / rel
+
+    def text(self, rel, content):
+        self._put(rel, lambda tmp: tmp.write_text(content))
+
+    def copy(self, rel, src):
+        self._put(rel, lambda tmp: shutil.copyfile(src, tmp))
+
+    def _put(self, rel, fill):
+        dst = self._target(rel)
+        print(f"{'would write' if self.dry else 'write'} {dst}")
+        if self.dry:
+            return
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=dst.parent, prefix=".sync-")
+        os.close(fd)
+        try:
+            fill(Path(tmp))
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, dst)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+
+
+def sync(args):
+    state = load_state()
+    d = resolved_config(state)
+    config, theme = d["config"], d["theme"]
+    target = Path(args.dir or os.environ.get("NEOSHELL_GREETER_DIR") or config.get("greeter", {}).get("syncDir") or "/var/lib/neoshell-greeter").absolute()
+    if not args.dry_run:
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            sys.exit(f"nsh-greeter: cannot create {target}: {e} (greeter/install.sh creates it owned by you)")
+        if not os.access(target, os.W_OK):
+            sys.exit(f"nsh-greeter: {target} is not writable (greeter/install.sh creates it owned by you)")
+    w = Writer(target, args.dry_run)
+
+    tokens = {k: theme[k] for k in ("mode", "bg", "surface", "overlay", "fg", "muted", "accent", "accent2", "ok", "warn", "urgent", "border") if k in theme}
+    w.text(
+        "themes/synced/theme.toml",
+        f"# Synced from theme {theme.get('name', '?')!r} by `nsh greeter sync`.\n"
+        + toml_dump({"": tokens, "glass": theme.get("glass", {}), "font": theme.get("font", {})}),
+    )
+
+    tables = {
+        "theme": {"name": "synced", "animations": bool(config.get("theme", {}).get("animations", True))},
+        "wallpaper": {"default": "", "dirs": [], "backdrop": False},
+        "greeter": {k: v for k, v in config.get("greeter", {}).items() if k != "syncDir"},
+        "lock": {"powerActions": config.get("lock", {}).get("powerActions", ["suspend", "reboot", "poweroff"])},
+    }
+    wp = pick_wallpaper(state, config, theme, args.output)
+    if wp and wp.is_file():
+        name = "wallpaper" + wp.suffix.lower()
+        w.copy(name, wp)
+        tables["wallpaper"]["default"] = str(target / name)
+    else:
+        print(f"skip wallpaper ({wp or 'none chosen'}): the greeter shows the theme background")
+    for mode, keys in config.get("keys", {}).items():
+        if isinstance(keys, dict):
+            tables[f"keys.{mode}"] = keys
+    w.text("config.toml", "# Written by `nsh greeter sync`; edits are overwritten.\n" + toml_dump(tables))
+
+    user = os.environ.get("USER") or Path.home().name
+    for face in (Path.home() / ".face", Path.home() / ".face.icon"):
+        if face.is_file():
+            w.copy(f"faces/{user}", face)
+            break
+
+    family = str(theme.get("font", {}).get("family", ""))
+    system, anywhere = system_font(family) if family else (False, False)
+    note = "system-wide" if system else ("only in your home: the greeter falls back to a default font" if anywhere else "not installed")
+    w.text("fonts.txt", f"{family}\t{note}\n")
+
+    outputs = Path(os.environ.get("NEOSHELL_OUTPUTS_TARGET") or Path.home() / ".config/niri/neoshell/outputs.kdl")
+    if outputs.is_file():
+        w.copy("outputs.kdl", outputs)
+    else:
+        w.text("outputs.kdl", "// No neoshell monitor profile applied yet (nsh outputs apply NAME).\n")
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="nsh-greeter", description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("sync")
+    s.add_argument("--dir", default="")
+    s.add_argument("--output", default="")
+    s.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args(argv[1:])
+    return sync(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
