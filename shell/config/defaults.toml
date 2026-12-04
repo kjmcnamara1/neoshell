@@ -63,6 +63,16 @@ enabled = true
 width = 680
 height = 460
 
+# Screenshots (nsh screenshot region|window|output|all|ocr|qr) over a frozen
+# frame. Region: hjkl 20 px (HJKL 1 px), v/Space anchor, o swap corner, Tab whole
+# output, Enter capture (e: capture and edit in satty), Esc cancel; or drag with the
+# mouse, then Enter/click. window = focused window, output = focused output.
+[modules.screenshot]
+enabled = true
+
+[screenshot]
+dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
+
 # Clipboard history recording (wl-paste --watch → cliphist). Browsing history in
 # the launcher (`;`, `nsh clipboard toggle`) works without it. Off by default:
 # DMS currently owns clipboard history; enable after turning DMS's off.

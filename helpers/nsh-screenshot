@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Capture for the screenshot module; prints the result on stdout.
+#   nsh-screenshot region "X,Y WxH"   grim the region (global logical coords)
+#   nsh-screenshot output NAME        grim one output
+#   nsh-screenshot all                grim every output
+#   nsh-screenshot window ID          niri's screenshot-window
+#     → saves $NSH_SHOT_DIR/%Y-%m-%d_%H-%M-%S.png, copies it, prints the path
+#   nsh-screenshot ocr "X,Y WxH"      tesseract → clipboard, prints the text
+#   nsh-screenshot qr "X,Y WxH"       zbarimg → clipboard, prints the data
+#   nsh-screenshot edit PATH          open in satty (if installed), saving in place
+set -euo pipefail
+
+dir=${NSH_SHOT_DIR:-$HOME/Pictures/Screenshots}
+dir=${dir/#\~/$HOME}
+mode=${1:?usage: nsh-screenshot region|output|all|window|ocr|qr|edit [arg]}
+arg=${2:-}
+
+newfile() {
+    mkdir -p "$dir"
+    local base f n=1
+    base="$dir/$(date +%Y-%m-%d_%H-%M-%S)"
+    f="$base.png"
+    while [ -e "$f" ]; do
+        f="$base-$n.png"
+        n=$((n + 1))
+    done
+    printf '%s' "$f"
+}
+
+saved() {
+    wl-copy --type image/png <"$1"
+    printf '%s\n' "$1"
+}
+
+case $mode in
+region | output | all)
+    f=$(newfile)
+    case $mode in
+    region) grim -g "${arg:?geometry}" "$f" ;;
+    output) grim -o "${arg:?output}" "$f" ;;
+    all) grim "$f" ;;
+    esac
+    saved "$f"
+    ;;
+window)
+    f=$(newfile)
+    niri msg action screenshot-window --id "${arg:?window id}" --path "$f" >/dev/null
+    # niri writes the file after the action returns
+    for _ in $(seq 50); do
+        [ -s "$f" ] && break
+        sleep 0.1
+    done
+    [ -s "$f" ] || {
+        echo "nsh-screenshot: niri wrote no $f" >&2
+        exit 1
+    }
+    saved "$f"
+    ;;
+ocr)
+    text=$(grim -g "${arg:?geometry}" - | tesseract - - 2>/dev/null | sed -e 's/[[:space:]]*$//' | sed -e '/./,$!d')
+    [ -n "$text" ] || {
+        echo "nsh-screenshot: no text found" >&2
+        exit 1
+    }
+    printf '%s' "$text" | wl-copy
+    printf '%s\n' "$text"
+    ;;
+qr)
+    data=$(grim -g "${arg:?geometry}" - | zbarimg -q --raw - 2>/dev/null) || {
+        echo "nsh-screenshot: no code found" >&2
+        exit 1
+    }
+    printf '%s' "$data" | wl-copy
+    printf '%s\n' "$data"
+    ;;
+edit)
+    command -v satty >/dev/null || {
+        echo "nsh-screenshot: satty not installed" >&2
+        exit 1
+    }
+    exec satty --filename "${arg:?path}" --output-filename "$arg"
+    ;;
+*)
+    echo "nsh-screenshot: unknown mode $mode" >&2
+    exit 2
+    ;;
+esac
