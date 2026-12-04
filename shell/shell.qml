@@ -9,8 +9,8 @@ import qs.modules.osd
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
-    // brightness), so create them even when no module uses them.
-    readonly property var services: [Audio, Brightness]
+    // brightness, location, weather), so create them even when no module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather]
 
     ShellIpc {}
 
