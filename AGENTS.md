@@ -2,7 +2,7 @@
 
 Quickshell (QML) desktop shell for **niri**, replacing Dux Modular Shell (DMS, `dux-shell`) module by module. CLI: `nsh <target> <fn> [args]`.
 Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled. Milestone plans: `docs/superpowers/plans/`.
-Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Done: M0–M9, M11, most of M10 (switcher edit-mode UI is on branch `wip/outputs-edit-ui`, unverified). Next: finish M10, then M12 polkit, M13 idle+lock, M14 greeter, M15 cutover.
+Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Done: M0–M11. Next: M12 polkit, M13 idle+lock, M14 greeter, M15 cutover.
 
 ## Workflow (mise is the only task runner)
 - `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
@@ -42,6 +42,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Done: M0–M9, M11, most o
 - AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.
 - matugen 4.2 refuses a config without `[config]` and `[templates]` tables; `helpers/nsh-theme-wallpaper` passes a private empty one plus `--dry-run --source-color-index 0`, so it never reads the owner's matugen config or writes files. Generated theme: `<cache>/themes/wallpaper/theme.toml`.
 - App templates (`templates/`, `helpers/nsh-theme-render`) only touch targets in `[theme] apply` (default empty). Verify with `[theme.targets]` pointing at a scratch dir, never the owner's ghostty/gtk/niri files.
+- qs hot-reload misses edits to `.pragma library` JS files: restart the instance. `niri msg output … position set` needs `--` before a negative x. Nested (winit) niri accepts but ignores `transform`.
 - QML's JS ignores `localeCompare` options (no numeric sort); a ListView's `highlightRangeMode` does nothing without a `highlight` item.
 - Root-touching steps (greeter install, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 

@@ -1,6 +1,6 @@
 .pragma library
 
-// Pure edit operations for the switcher's edit mode (tested in tst_outputsview.qml).
+// Pure edit operations for the switcher's edit mode (tested in tst_outputsedit.qml).
 // Every function returns a new outputs array; `i` is the edited output's index.
 .import "outputsview.js" as V
 
@@ -90,4 +90,45 @@ function nextMode(outputs, i, modes) {
     var k = modes.indexOf(out[i].mode);
     out[i].mode = modes[(k + 1) % modes.length];
     return out;
+}
+
+// Live preview: the `niri msg output` argv lists that take a screen from `from`
+// to `to` (both outputs arrays, matched by id). connectors maps id -> connector
+// for connected outputs; anything else is skipped. Changed fields are sent, all
+// of them when an output comes back on. `keep` (a connector) is never turned
+// off: the switcher is drawn on it.
+function previewCommands(from, to, connectors, keep) {
+    var before = {};
+    (from || []).forEach(function (o) {
+        before[o.id] = o;
+    });
+    var cmds = [];
+    (to || []).forEach(function (o) {
+        var c = connectors[o.id];
+        var b = before[o.id];
+        if (!c || !b)
+            return;
+        var cmd = function (args) {
+            cmds.push(["niri", "msg", "output", c].concat(args));
+        };
+        var on = o.enabled !== false;
+        var wasOn = b.enabled !== false;
+        if (!on) {
+            if (wasOn && c !== keep)
+                cmd(["off"]);
+            return;
+        }
+        if (!wasOn)
+            cmd(["on"]);
+        if (o.mode && (!wasOn || o.mode !== b.mode))
+            cmd(["mode", o.mode]);
+        if (!wasOn || (o.scale || 1) !== (b.scale || 1))
+            cmd(["scale", String(o.scale || 1)]);
+        if (!wasOn || (o.transform || "normal") !== (b.transform || "normal"))
+            cmd(["transform", o.transform || "normal"]);
+        var p = o.position || [0, 0], q = b.position || [0, 0];
+        if (!wasOn || p[0] !== q[0] || p[1] !== q[1])
+            cmd(["position", "set", "--", String(p[0]), String(p[1])]); // -- : x may be negative
+    });
+    return cmds;
 }

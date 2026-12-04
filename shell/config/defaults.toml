@@ -290,3 +290,24 @@ refresh = ["r"]
 # Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
 [keys.outputs]
 new = ["n"] # save the current layout as a new profile
+edit = ["e"]
+
+# Switcher edit mode (replaces [keys.normal]; `close` from there discards edits).
+[keys.outputs_edit]
+left = ["h", "Left"] # move 10 px, snapping to neighbour edges
+right = ["l", "Right"]
+up = ["k", "Up"]
+down = ["j", "Down"]
+fine_left = ["H", "Shift+Left"] # move 1 px, no snapping
+fine_right = ["L", "Shift+Right"]
+fine_up = ["K", "Shift+Up"]
+fine_down = ["J", "Shift+Down"]
+next_section = ["Tab"] # next output
+prev_section = ["Shift+Tab"]
+scale_up = ["+", "="]
+scale_down = ["-"]
+next_mode = ["m"]
+rotate = ["r"]
+toggle_output = ["Space"]
+save = ["s"]
+help = ["?"]

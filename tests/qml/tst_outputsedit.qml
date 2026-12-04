@@ -80,4 +80,41 @@ TestCase {
             }], 0, modes)[0].mode, "1000x500@60.000");
         compare(E.nextMode(two, 0, [])[0].mode, "1000x500");
     }
+
+    function test_previewCommandsSendsOnlyChanges() {
+        const conn = {
+            L: "DP-1",
+            R: "HDMI-A-1"
+        };
+        compare(E.previewCommands(two, two, conn), []);
+        let to = E.scale(E.move(two, 1, 5, 0, {}, false), 1, 1);
+        compare(E.previewCommands(two, to, conn), [["niri", "msg", "output", "HDMI-A-1", "scale", "1.25"], ["niri", "msg", "output", "HDMI-A-1", "position", "set", "--", "1105", "0"]]);
+        // Reverting is the same diff the other way.
+        compare(E.previewCommands(to, two, conn), [["niri", "msg", "output", "HDMI-A-1", "scale", "1"], ["niri", "msg", "output", "HDMI-A-1", "position", "set", "--", "1100", "0"]]);
+    }
+
+    function test_previewCommandsNegativePosition() {
+        // clap reads "-30" as a flag unless it follows `--`.
+        compare(E.previewCommands(two, E.move(two, 0, -30, 0, {}, false), {
+            L: "DP-1"
+        }), [["niri", "msg", "output", "DP-1", "position", "set", "--", "-30", "0"]]);
+    }
+
+    function test_previewCommandsOnOffAndUnconnected() {
+        const off = E.toggle(E.rotate(two, 0), 0);
+        // Turning off sends only `off`; unconnected outputs are skipped.
+        compare(E.previewCommands(two, off, {
+            L: "DP-1"
+        }), [["niri", "msg", "output", "DP-1", "off"]]);
+        compare(E.previewCommands(off, two, {
+            L: "DP-1"
+        }), [["niri", "msg", "output", "DP-1", "on"], ["niri", "msg", "output", "DP-1", "mode", "1000x500"], ["niri", "msg", "output", "DP-1", "scale", "1"], ["niri", "msg", "output", "DP-1", "transform", "normal"], ["niri", "msg", "output", "DP-1", "position", "set", "--", "0", "0"]]);
+        // The switcher's own screen is never turned off.
+        compare(E.previewCommands(two, off, {
+            L: "DP-1"
+        }, "DP-1"), []);
+        compare(E.previewCommands(two, E.rotate(two, 1), {
+            L: "DP-1"
+        }), []);
+    }
 }

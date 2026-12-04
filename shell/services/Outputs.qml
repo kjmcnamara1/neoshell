@@ -29,6 +29,10 @@ Singleton {
     property string lastScreenKey: ""
     property var queue: []
     property var running: null
+    // Switcher edit mode is previewing through `niri msg output`: screen changes
+    // it causes must not auto-switch (that would rewrite outputs.kdl).
+    property bool previewing: false
+    property var previewQueue: []
 
     signal applied(string name)
 
@@ -79,6 +83,21 @@ Singleton {
         next();
     }
 
+    // Run `niri msg output ...` argv lists in order (live preview only; the
+    // change lasts until niri reloads its config).
+    function preview(cmds: var): void {
+        previewQueue = previewQueue.concat(cmds);
+        nextPreview();
+    }
+
+    function nextPreview(): void {
+        if (previewJob.running || previewQueue.length === 0)
+            return;
+        previewJob.command = previewQueue[0];
+        previewQueue = previewQueue.slice(1);
+        previewJob.running = true;
+    }
+
     function refresh(): void {
         run(["list", "--prefer", active], res => {
             if (res.ok)
@@ -110,10 +129,11 @@ Singleton {
         return apply(validNames[(validNames.indexOf(active) + 1) % validNames.length]);
     }
 
-    function save(name: string): string {
+    // outputs: an edited list (switcher edit mode); omit to save the live layout.
+    function save(name: string, outputs: var): string {
         if (!/^[A-Za-z0-9_-]+$/.test(name))
             return "error: profile names are letters, digits, - and _";
-        run(["save", name], () => root.refresh());
+        run(["save", name].concat(outputs ? ["--outputs-json", JSON.stringify(outputs)] : []), () => root.refresh());
         return "saving " + name;
     }
 
@@ -154,6 +174,10 @@ Singleton {
     }
 
     onScreenKeyChanged: screenTimer.restart()
+    onPreviewingChanged: {
+        if (!previewing)
+            previewSettle.restart();
+    }
     Component.onCompleted: {
         lastScreenKey = screenKey;
         if (enabled)
@@ -165,6 +189,8 @@ Singleton {
 
         interval: 1500
         onTriggered: {
+            if (root.previewing || previewSettle.running)
+                root.lastScreenKey = root.screenKey;
             if (root.screenKey === root.lastScreenKey)
                 return;
             root.lastScreenKey = root.screenKey;
@@ -182,6 +208,28 @@ Singleton {
             id: out
         }
         onExited: code => root.finished(out.text, code)
+    }
+
+    // Screens that the preview (or its revert) turned on/off settle after it ends.
+    Timer {
+        id: previewSettle
+
+        interval: 3000
+    }
+
+    Process {
+        id: previewJob
+
+        stderr: StdioCollector {
+            id: previewErr
+        }
+        onExited: code => {
+            if (code !== 0) {
+                root.lastError = "preview: " + (previewErr.text.trim() || "niri msg output failed");
+                console.warn("outputs:", root.lastError);
+            }
+            root.nextPreview();
+        }
     }
 
     IpcHandler {
@@ -202,7 +250,7 @@ Singleton {
         }
 
         function save(name: string): string {
-            return root.save(name);
+            return root.save(name, null);
         }
 
         function list(): string {

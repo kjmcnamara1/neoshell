@@ -8,13 +8,18 @@ import qs.theme
 import qs.components
 import qs.services
 import "outputsview.js" as V
+import "outputsedit.js" as E
 
 // Monitor-profile switcher (neoshell:outputs), opened by `nsh outputs toggle`.
 // Left: the selected profile's layout as scaled rectangles (the live layout when
 // there are no profiles). Right: profiles; j/k select, Enter apply, n saves the
 // current layout as a new profile, dd deletes a saved one, y copies its TOML.
-// shortcut: no edit mode yet (spec §8.8 Tab/hjkl/+-/m/r/Space); profiles are
-// edited in config.toml or re-saved from the live layout.
+// `e` edits a copy of the selected profile (or the live layout): Tab picks the
+// output, hjkl moves it 10 px snapping to neighbour edges (HJKL 1 px, no snap),
+// +/- scale, m mode, r rotate, Space on/off, s saves (a config profile is saved
+// as a new state profile). Every edit is previewed live with `niri msg output`
+// (the screen holding the switcher is never turned off); Esc reverts the preview,
+// s keeps it until the saved profile is applied or niri reloads its config.
 Scope {
     id: root
 
@@ -29,9 +34,87 @@ Scope {
             m[o.id] = o.size;
         return m;
     }
-    readonly property var shownOutputs: selected ? selected.outputs : Outputs.listing.current
+    readonly property var modesById: {
+        const m = {};
+        for (const o of Outputs.listing.current)
+            m[o.id] = o.modes || [];
+        return m;
+    }
+    readonly property var connectors: {
+        const m = {};
+        for (const o of Outputs.listing.current)
+            m[o.id] = o.connector;
+        return m;
+    }
+    property var draft: null // outputs being edited, or null
+    property var live: null // the layout before editing (what Esc restores)
+    property var previewed: null // the layout the preview last sent
+    property int editIndex: 0
+    readonly property bool editing: draft !== null
+    readonly property var shownOutputs: editing ? draft : selected ? selected.outputs : Outputs.listing.current
+    readonly property var editOut: editing && draft.length > 0 ? draft[Math.min(editIndex, draft.length - 1)] : null
+
+    function startEdit(): void {
+        live = E.copy(Outputs.listing.current);
+        previewed = live;
+        draft = E.copy(selected ? selected.outputs : Outputs.listing.current);
+        editIndex = 0;
+        Outputs.previewing = true;
+    }
+
+    function setDraft(next: var): void {
+        draft = next;
+        Outputs.preview(E.previewCommands(previewed, next, connectors, screen ? screen.name : ""));
+        previewed = next;
+    }
+
+    function endEdit(revert: bool): void {
+        if (revert)
+            Outputs.preview(E.previewCommands(previewed, live, connectors, ""));
+        draft = null;
+        live = previewed = null;
+        Outputs.previewing = false;
+    }
+
+    function edit(name: string): void {
+        const i = Math.min(editIndex, draft.length - 1);
+        if (i < 0)
+            return;
+        const step = {
+            left: [-10, 0],
+            right: [10, 0],
+            up: [0, -10],
+            down: [0, 10],
+            fine_left: [-1, 0],
+            fine_right: [1, 0],
+            fine_up: [0, -1],
+            fine_down: [0, 1]
+        }[name];
+        if (step)
+            setDraft(E.move(draft, i, step[0], step[1], sizes, !name.startsWith("fine_")));
+        else if (name === "next_section")
+            editIndex = (i + 1) % draft.length;
+        else if (name === "prev_section")
+            editIndex = (i + draft.length - 1) % draft.length;
+        else if (name === "scale_up" || name === "scale_down")
+            setDraft(E.scale(draft, i, name === "scale_up" ? 1 : -1));
+        else if (name === "rotate")
+            setDraft(E.rotate(draft, i));
+        else if (name === "toggle_output")
+            setDraft(E.toggle(draft, i));
+        else if (name === "next_mode")
+            setDraft(E.nextMode(draft, i, modesById[draft[i].id]));
+        else if (name === "save") {
+            Outputs.save(selected && selected.source === "state" ? selected.name : Outputs.freshName(), draft);
+            endEdit(false);
+        }
+    }
 
     function act(name: string): void {
+        if (editing) {
+            edit(name);
+            return;
+        }
         const n = profiles.length;
         if (name === "down")
             sel = Math.min(n - 1, sel + 1);
@@ -42,7 +125,9 @@ Scope {
         else if (name === "last")
             sel = Math.max(0, n - 1);
         else if (name === "new")
-            Outputs.save(Outputs.freshName());
+            Outputs.save(Outputs.freshName(), null);
+        else if (name === "edit")
+            startEdit();
         else if (selected === null)
             return;
         else if (name === "activate")
@@ -58,6 +143,8 @@ Scope {
             if (Outputs.switcherOpen) {
                 root.screen = Niri.focusedScreen();
                 root.sel = Math.max(0, root.profiles.findIndex(p => p.name === Outputs.active));
+            } else if (root.editing) {
+                root.endEdit(true);
             }
         }
 
@@ -82,11 +169,19 @@ Scope {
             VimNavCore {
                 id: vimNav
 
+                counts: !root.editing
                 tables: ({
-                        normal: Object.assign({}, Config.get("keys.normal", {}), Config.get("keys.outputs", {}))
+                        normal: root.editing ? Object.assign({
+                            close: Config.get("keys.normal.close", ["Escape"])
+                        }, Config.get("keys.outputs_edit", {})) : Object.assign({}, Config.get("keys.normal", {}), Config.get("keys.outputs", {}))
                     })
                 Component.onCompleted: reset()
-                onCloseRequested: Outputs.switcherOpen = false
+                onCloseRequested: {
+                    if (root.editing)
+                        root.endEdit(true);
+                    else
+                        Outputs.switcherOpen = false;
+                }
                 onAction: (name, count) => {
                     if (name === "help")
                         hints.expanded = !hints.expanded;
@@ -153,10 +248,12 @@ Scope {
                             y: 12 + modelData.y + 2
                             width: Math.max(4, modelData.w - 4)
                             height: Math.max(4, modelData.h - 4)
+                            readonly property bool picked: root.editOut !== null && root.editOut.id === modelData.id
+
                             radius: 6
-                            color: Qt.alpha(Theme.accent, 0.22)
-                            border.width: 1
-                            border.color: Theme.accent
+                            color: Qt.alpha(Theme.accent, picked ? 0.4 : 0.22)
+                            border.width: picked ? 2 : 1
+                            border.color: picked ? Theme.fg : Theme.accent
 
                             Text {
                                 anchors.centerIn: parent
@@ -175,7 +272,7 @@ Scope {
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
                         anchors.margins: 8
-                        text: root.selected ? root.selected.name : "live layout"
+                        text: (root.editing ? "editing " : "") + (root.selected ? root.selected.name : "live layout")
                         color: Theme.muted
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 2
@@ -252,8 +349,8 @@ Scope {
                     anchors.bottom: hints.top
                     anchors.bottomMargin: 8
                     elide: Text.ElideMiddle
-                    text: Outputs.lastError !== "" ? Outputs.lastError : "applies to " + Outputs.listing.target
-                    color: Outputs.lastError !== "" ? Theme.urgent : Theme.muted
+                    text: root.editOut ? [V.shortName(root.editOut.id), root.editOut.enabled === false ? "off" : root.editOut.mode || "auto mode", "×" + (root.editOut.scale || 1), root.editOut.transform || "normal", (root.editOut.position || [0, 0]).join(",")].join("  ·  ") : Outputs.lastError !== "" ? Outputs.lastError : "applies to " + Outputs.listing.target
+                    color: root.editing ? Theme.fg : Outputs.lastError !== "" ? Theme.urgent : Theme.muted
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
                 }
@@ -265,7 +362,40 @@ Scope {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    items: [
+                    items: root.editing ? [
+                        {
+                            action: "next_section",
+                            label: "output"
+                        },
+                        {
+                            action: "left",
+                            label: "move"
+                        },
+                        {
+                            action: "scale_up",
+                            label: "scale"
+                        },
+                        {
+                            action: "next_mode",
+                            label: "mode"
+                        },
+                        {
+                            action: "rotate",
+                            label: "rotate"
+                        },
+                        {
+                            action: "toggle_output",
+                            label: "on/off"
+                        },
+                        {
+                            action: "save",
+                            label: "save"
+                        },
+                        {
+                            action: "close",
+                            label: "revert"
+                        }
+                    ] : [
                         {
                             action: "down",
                             label: "move"
@@ -285,6 +415,10 @@ Scope {
                         {
                             action: "yank",
                             label: "copy TOML"
+                        },
+                        {
+                            action: "edit",
+                            label: "edit"
                         },
                         {
                             action: "close",
