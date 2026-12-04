@@ -11,8 +11,9 @@ import qs.modules.launcher
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
-    // brightness, location, weather), so create them even when no module uses them.
-    readonly property var services: [Audio, Brightness, Location, Weather, Ai]
+    // brightness, location, weather, ai, clipboard), so create them even when no
+    // module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard]
 
     ShellIpc {}
 

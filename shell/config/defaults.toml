@@ -63,6 +63,16 @@ enabled = true
 width = 680
 height = 460
 
+# Clipboard history recording (wl-paste --watch → cliphist). Browsing history in
+# the launcher (`;`, `nsh clipboard toggle`) works without it. Off by default:
+# DMS currently owns clipboard history; enable after turning DMS's off.
+[modules.clipboard]
+enabled = false
+
+[clipboard]
+maxItems = 750 # cliphist -max-items
+dbPath = "" # cliphist db; "" = cliphist's default (~/.cache/cliphist/db)
+
 # Where you are, for weather. "auto" looks up your public IP's location (cached in
 # the state dir, refreshed every 6 h; a VPN shows its exit's city). "manual" uses
 # lat/lon below and makes no lookup. Coordinates are rounded to 2 decimals.
@@ -103,11 +113,13 @@ half_down = ["Ctrl+d", "PageDown"]
 half_up = ["Ctrl+u", "PageUp"]
 activate = ["Return", "o"]
 activate_alt = ["Ctrl+Return"]
+activate_paste = ["Shift+Return"] # clipboard: copy, then paste into the focused window
 insert = ["i", "/"]
 close = ["Escape", "q"]
 next_section = ["Tab"]
 prev_section = ["Shift+Tab"]
 dismiss = ["x", "d d"]
+wipe = ["X"] # clipboard: press twice to delete all history
 yank = ["y"]
 help = ["?"]
 
@@ -118,6 +130,7 @@ down = ["Ctrl+j", "Ctrl+n", "Down"]
 up = ["Ctrl+k", "Ctrl+p", "Up"]
 activate = ["Return"]
 activate_alt = ["Ctrl+Return"]
+activate_paste = ["Shift+Return"]
 next_section = ["Tab"]
 prev_section = ["Shift+Tab"]
 delete_word = ["Ctrl+w"]
