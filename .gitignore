@@ -2,3 +2,4 @@
 shell/.qmlls.ini
 __pycache__/
 dev/state/
+dev/cache/

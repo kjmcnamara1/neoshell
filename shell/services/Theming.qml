@@ -52,6 +52,12 @@ Singleton {
         function onThemeChanged(): void {
             root.renderTemplates();
         }
+
+        // Any route (IPC, carousel `t`, state edit) turning it on regenerates.
+        function onFromWallpaperChanged(): void {
+            if (Config.fromWallpaper)
+                genTimer.restart();
+        }
     }
 
     // Coalesce bursts (setAll emits once per output).
@@ -112,8 +118,6 @@ Singleton {
 
         function fromWallpaper(on: bool): string {
             ShellState.set("themeFromWallpaper", on);
-            if (on)
-                root.generate();
             return "ok";
         }
 

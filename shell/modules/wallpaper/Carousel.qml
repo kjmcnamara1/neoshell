@@ -137,7 +137,12 @@ Scope {
                         preferredHighlightEnd: width / 2 + win.thumbW / 2
                         highlightRangeMode: ListView.ApplyRange
                         cacheBuffer: win.thumbW * 4
-                        Component.onCompleted: currentIndex = Math.max(0, Wallpaper.images.indexOf(Wallpaper.focusedPath()))
+                        // The range only applies with a highlight item.
+                        highlight: Item {}
+                        Component.onCompleted: {
+                            currentIndex = Math.max(0, Wallpaper.images.indexOf(Wallpaper.focusedPath()));
+                            positionViewAtIndex(currentIndex, ListView.Center);
+                        }
 
                         delegate: Item {
                             id: cell
