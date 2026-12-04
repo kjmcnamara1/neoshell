@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import "../../shell/modules/launcher/launcher.js" as L
 import "../../shell/modules/launcher/providers/registry.js" as R
+import "../../shell/modules/launcher/providers/clipboard.js" as Clip
 
 TestCase {
     name: "Launcher"
@@ -162,6 +163,7 @@ TestCase {
         compare(r("/etc"), ["files", "etc"]);
         compare(r(":smile"), ["unicode", "smile"]);
         compare(r("?screenshot"), ["keys", "screenshot"]);
+        compare(r("; hello"), ["clipboard", "hello"]);
         compare(L.byName(ps, "keys").prefix[0], "?");
         compare(L.byName(ps, "nope"), null);
         // Every provider has the registry shape.
@@ -300,6 +302,93 @@ TestCase {
         compare(p.copyText(dir), "/home/u/Projects/neoshell");
         p.activate(dir, {}, ctx);
         compare(ctx.log, [["exec", ["xdg-open", "/home/u/Projects/neoshell"]]]);
+    }
+
+    // --- clipboard ---
+
+    readonly property string clipList: "12\t[[ binary data 144 B png 64x40 ]]\n" + "11\ta b multi line\n" + "9\thello world\n" + "garbage line\n" + "\tno id\n" + "10\t[[ binary data 1.2 MiB jpeg 1920x1080 ]]\n" + "8\t\n"
+
+    function test_clipboard_parse() {
+        const e = Clip.parse(clipList);
+        compare(e.map(x => x.id), ["12", "11", "9", "10", "8"], "skips lines without a numeric id");
+        compare(e[0], {
+            id: "12",
+            preview: "[[ binary data 144 B png 64x40 ]]",
+            isImage: true,
+            size: "144 B",
+            ext: "png",
+            dims: "64x40"
+        });
+        compare(e[1], {
+            id: "11",
+            preview: "a b multi line",
+            isImage: false
+        });
+        compare(e[3].size, "1.2 MiB");
+        compare(e[3].ext, "jpeg");
+        compare(e[4].preview, "", "empty preview kept");
+        compare(Clip.parse(""), []);
+        // Text that merely mentions binary data is text.
+        compare(Clip.parse("3\tsee [[ binary data 1 B png 1x1 ]] here")[0].isImage, false);
+        compare(Clip.thumbName(e[0]), "12-144_B-64x40.png");
+        compare(Clip.thumbName(e[3]), "10-1.2_MiB-1920x1080.jpeg");
+    }
+
+    function test_clipboard_provider() {
+        const helper = ["env", "NSH_CLIPHIST=/x/cliphist", "/repo/helpers/nsh-clip"];
+        const ctx = fakeCtx({
+            clip: helper
+        });
+        const p = L.byName(R.list, "clipboard");
+        compare(p.query("", ctx), null, "async");
+        compare(ctx.runs[0].key, "clipboard");
+        compare(ctx.runs[0].argv, helper.concat(["list"]));
+        ctx.runs[0].cb(clipList);
+        const items = ctx.delivered;
+        compare(items.map(i => i.clipId), ["12", "11", "9", "10", "8"], "recency order kept");
+        compare(items[0].thumb, "12-144_B-64x40.png");
+        compare(items[0].title, "image · png 64x40");
+        verify(!items[0].glyph, "images show a thumbnail, not a glyph");
+        compare(items[1].title, "a b multi line");
+        verify(!!items[1].glyph);
+        verify(!items[1].thumb);
+
+        p.query("helo", ctx);
+        ctx.runs[1].cb(clipList);
+        compare(ctx.delivered.map(i => i.clipId), ["9"], "fuzzy filter");
+
+        p.activate(items[1], {
+            ctrl: false
+        }, ctx);
+        p.activate(items[1], {
+            paste: true
+        }, ctx);
+        compare(ctx.log, [["exec", helper.concat(["copy", "11"])], ["exec", helper.concat(["paste", "11"])]]);
+
+        compare(p.remove(items[2], "", ctx), null);
+        compare(ctx.runs[2].argv, helper.concat(["delete", "9"]));
+        ctx.runs[2].cb("11\ta b multi line\n");
+        compare(ctx.delivered.map(i => i.clipId), ["11"], "the helper's new list is delivered");
+
+        compare(p.wipe("", ctx), null);
+        compare(ctx.runs[3].argv, helper.concat(["wipe"]));
+        ctx.runs[3].cb("");
+        compare(ctx.delivered, []);
+    }
+
+    function test_clipboard_provider_without_cliphist() {
+        const ctx = fakeCtx({
+            clip: null
+        });
+        const p = L.byName(R.list, "clipboard");
+        const res = p.query("", ctx);
+        compare(res.length, 1);
+        compare(res[0].title, "cliphist not found");
+        compare(ctx.runs, []);
+        p.activate(res[0], {}, ctx);
+        compare(ctx.log, [], "nothing to copy");
+        compare(p.remove(res[0], "", ctx), null);
+        compare(ctx.runs, []);
     }
 
     function test_unicode_provider() {

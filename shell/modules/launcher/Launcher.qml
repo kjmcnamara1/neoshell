@@ -14,7 +14,7 @@ import "providers/registry.js" as Registry
 
 // Spotlight launcher on the focused output. The query's prefix picks a provider
 // (providers/registry.js); launcher.js holds the tested logic.
-// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|keys> | close
+// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|keys|clipboard> | close
 Scope {
     id: root
 
@@ -35,6 +35,10 @@ Scope {
     property bool unicodeWanted: false
     property var binds: []
     property var jobs: ({})
+    // `X` arms, a second `X` wipes the clipboard history; anything else disarms.
+    property bool wipeArmed: false
+    // Row to restore after a delete replaces the list.
+    property int keepIndex: -1
 
     readonly property var terminal: {
         const t = Paths.env("TERMINAL", "");
@@ -51,6 +55,7 @@ Scope {
     function hide(): void {
         shown = false;
         subItems = null;
+        wipeArmed = false;
         for (const k of Object.keys(jobs))
             stopJob(k);
     }
@@ -97,7 +102,8 @@ Scope {
                 root.frecency = L.bump(root.frecency, id, Date.now());
                 frecencyFile.setText(JSON.stringify(root.frecency));
             },
-            focusWindow: id => Niri.focusWindow(id)
+            focusWindow: id => Niri.focusWindow(id),
+            clip: Clipboard.helper
         };
     }
 
@@ -106,6 +112,7 @@ Scope {
     function search(text: string): void {
         query = text;
         subItems = null;
+        wipeArmed = false;
         const prev = route.provider;
         route = L.route(text, Registry.list);
         store = L.begin(store, route.provider === prev);
@@ -135,6 +142,31 @@ Scope {
         hide();
     }
 
+    // dd/x: providers with remove() (clipboard) delete the row and deliver the new list.
+    function remove(index: int): void {
+        const it = items[index];
+        if (!it || subItems || !route.provider.remove)
+            return;
+        keepIndex = index;
+        const res = route.provider.remove(it, route.query, context(store.gen));
+        if (res !== null)
+            store = L.deliver(store, store.gen, res);
+    }
+
+    function wipe(): void {
+        if (subItems || !route.provider.wipe)
+            return;
+        if (!wipeArmed) {
+            wipeArmed = true;
+            return;
+        }
+        wipeArmed = false;
+        Clipboard.forgetThumbs();
+        const res = route.provider.wipe(route.query, context(store.gen));
+        if (res !== null)
+            store = L.deliver(store, store.gen, res);
+    }
+
     IpcHandler {
         target: "launcher"
 
@@ -155,6 +187,17 @@ Scope {
 
         function close(): void {
             root.hide();
+        }
+    }
+
+    Connections {
+        target: Clipboard
+
+        function onToggleRequested(): void {
+            if (root.shown && root.route.provider.name === "clipboard")
+                root.hide();
+            else
+                root.show(root.modeText("clipboard"));
         }
     }
 
@@ -267,6 +310,8 @@ Scope {
                 onCloseRequested: root.hide()
                 onAction: (name, count) => {
                     const n = list.count;
+                    if (name !== "wipe")
+                        root.wipeArmed = false;
                     const step = {
                         down: count,
                         up: -count,
@@ -287,6 +332,14 @@ Scope {
                         root.activate(list.currentIndex, {
                             ctrl: true
                         });
+                    else if (name === "activate_paste" && root.route.provider.name === "clipboard")
+                        root.activate(list.currentIndex, {
+                            paste: true
+                        });
+                    else if (name === "dismiss")
+                        root.remove(list.currentIndex);
+                    else if (name === "wipe")
+                        root.wipe();
                     else if (name === "yank" && list.currentItem) {
                         const it = root.items[list.currentIndex];
                         Quickshell.clipboardText = root.route.provider.copyText ? root.route.provider.copyText(it) : it.title;
@@ -355,7 +408,7 @@ Scope {
                                 anchors.fill: field
                                 verticalAlignment: Text.AlignVCenter
                                 visible: field.text === ""
-                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  ? keys"
+                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  ? keys  ; clipboard"
                                 elide: Text.ElideRight
                                 color: Theme.muted
                                 font.family: Theme.fontFamily
@@ -398,6 +451,11 @@ Scope {
                         height: parent.height - y - hints.height - 12
                         clip: true
                         model: root.items
+                        onModelChanged: if (root.keepIndex >= 0) {
+                            const i = root.keepIndex;
+                            root.keepIndex = -1;
+                            Qt.callLater(() => list.currentIndex = L.clamp(i, list.count));
+                        }
                         highlightMoveDuration: Theme.dur(100)
                         highlight: Rectangle {
                             radius: 8
@@ -411,19 +469,32 @@ Scope {
                             required property int index
 
                             width: ListView.view.width
-                            height: 44
+                            height: row.modelData.thumb ? 64 : 44
+
+                            Component.onCompleted: if (row.modelData.thumb)
+                                Clipboard.requestThumb(row.modelData.thumb, row.modelData.clipId)
 
                             Item {
                                 id: iconBox
 
                                 x: 8
-                                width: 28
-                                height: 28
+                                width: row.modelData.thumb ? 88 : 28
+                                height: row.modelData.thumb ? 52 : 28
                                 anchors.verticalCenter: parent.verticalCenter
+
+                                Image {
+                                    anchors.fill: parent
+                                    visible: !!row.modelData.thumb
+                                    source: visible ? (Clipboard.thumbs[row.modelData.thumb] ?? "") : ""
+                                    sourceSize.width: 176
+                                    sourceSize.height: 104
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true
+                                }
 
                                 IconImage {
                                     anchors.fill: parent
-                                    visible: !row.modelData.glyph && !!row.modelData.icon
+                                    visible: !row.modelData.glyph && !row.modelData.thumb && !!row.modelData.icon
                                     source: visible ? (Quickshell.iconPath(row.modelData.icon, true) || Quickshell.iconPath("application-x-executable", true)) : ""
                                     asynchronous: true
                                 }
@@ -469,7 +540,7 @@ Scope {
                         Text {
                             anchors.centerIn: parent
                             visible: list.count === 0 && field.text !== ""
-                            text: root.store.pending ? "…" : "no results"
+                            text: root.store.pending ? "…" : root.route.provider.name === "clipboard" && root.route.query === "" ? "clipboard history is empty" : "no results"
                             color: Theme.muted
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
@@ -481,7 +552,40 @@ Scope {
 
                         nav: vimNav
                         width: parent.width
-                        items: [
+                        items: root.route.provider.name === "clipboard" && !root.subItems ? [
+                            {
+                                action: "down",
+                                label: "down"
+                            },
+                            {
+                                action: "up",
+                                label: "up"
+                            },
+                            {
+                                action: "activate",
+                                label: "copy"
+                            },
+                            {
+                                action: "activate_paste",
+                                label: "copy + paste"
+                            },
+                            {
+                                action: "dismiss",
+                                label: "delete"
+                            },
+                            {
+                                action: "wipe",
+                                label: root.wipeArmed ? "AGAIN to wipe all history" : "wipe all"
+                            },
+                            {
+                                action: "normal",
+                                label: "normal"
+                            },
+                            {
+                                action: "close",
+                                label: "close"
+                            }
+                        ] : [
                             {
                                 action: "down",
                                 label: "down"
