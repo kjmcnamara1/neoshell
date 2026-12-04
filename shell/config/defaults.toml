@@ -11,6 +11,19 @@
 name = "onenord"
 # Set false to disable all shell animations.
 animations = true
+# Colours from the wallpaper (matugen; `nsh theme fromWallpaper true` or `t` in
+# the carousel). The named theme keeps glass/font/backgrounds. Scheme mode:
+wallpaperMode = "dark" # "dark" | "light"
+# App templates (templates/*) re-rendered on every theme change. Empty = nothing
+# outside neoshell is touched. Known: "niri" (focus-ring/border colours, include
+# "neoshell/colors.kdl" from config.kdl), "ghostty" (`theme = neoshell`),
+# "gtk3", "gtk4" (gtk.css; replaces your own gtk.css!).
+apply = []
+
+# Per-template target paths, e.g. ghostty = "~/.config/ghostty/themes/mine".
+# Defaults: niri ~/.config/niri/neoshell/colors.kdl, ghostty
+# ~/.config/ghostty/themes/neoshell, gtk3/gtk4 ~/.config/gtk-{3,4}.0/gtk.css.
+[theme.targets]
 
 [glass]
 # Frosted-glass look shared by every surface. Themes may override this table.
@@ -30,6 +43,23 @@ enabled = false
 
 # Volume / mic / brightness on-screen display (`nsh audio …`, `nsh brightness …`,
 # and changes made by any other program).
+# Wallpaper (one per screen, Background layer) + the blurred copy niri shows
+# behind the overview (needs the niri/layer-rules.kdl place-within-backdrop
+# rule). Off by default: DMS draws the wallpaper now, and running both stacks
+# them. The carousel (`nsh wallpaper toggleCarousel`) and `nsh wallpaper` work
+# either way; they set neoshell's per-output choice (state).
+[modules.wallpaper]
+enabled = false
+
+[wallpaper]
+# Used for outputs with no choice yet. "" = first image of the theme's
+# backgrounds/, else the first image found in `dirs`.
+default = ""
+# Carousel sources after the theme's backgrounds/ (searched recursively).
+dirs = ["~/Pictures/walls"]
+# Thumbnail height in the carousel, px.
+thumbHeight = 160
+
 [modules.osd]
 enabled = true
 
@@ -122,3 +152,9 @@ next_section = ["Tab"]
 prev_section = ["Shift+Tab"]
 delete_word = ["Ctrl+w"]
 delete_line = ["Ctrl+u"]
+
+# Carousel extras on top of [keys.normal] (same action names win here).
+[keys.carousel]
+activate_alt = ["Shift+Return", "Ctrl+Return"] # set on the focused output only
+from_wallpaper = ["t"] # toggle theme colours from the wallpaper
+random = ["r"]

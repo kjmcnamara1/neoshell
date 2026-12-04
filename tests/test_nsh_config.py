@@ -250,5 +250,42 @@ class NshConfigTest(unittest.TestCase):
         self.assertEqual(out["config"]["bar"]["height"], 44)
 
 
+    def test_lists_themes_from_all_dirs(self):
+        self.write_theme(self.user_themes, "mine", BASE_THEME)
+        (self.builtin_themes / "notatheme").mkdir()
+        out = self.run_helper()
+        self.assertEqual(out["themes"], ["base", "mine", "onenord"])
+
+    def test_from_wallpaper_overlays_colours_only(self):
+        self.write_theme(self.builtin_themes, "base", BASE_THEME + '[glass]\nalpha = 0.3\n')
+        gen = BASE_THEME.replace('"#000000"', '"#123456"').replace('mode = "dark"', 'mode = "light"')
+        self.write_theme(self.user_themes, "wallpaper", gen + '[glass]\nalpha = 0.9\n')
+        out = self.run_helper("--from-wallpaper")
+        self.assertTrue(out["ok"], out)
+        t = out["theme"]
+        self.assertEqual(t["bg"], "#123456")
+        self.assertEqual(t["mode"], "light")
+        self.assertEqual(t["name"], "base")  # dir/backgrounds stay the named theme's
+        self.assertEqual(t["glass"]["alpha"], 0.3)
+        self.assertTrue(t["fromWallpaper"])
+
+    def test_from_wallpaper_without_generated_theme_warns(self):
+        out = self.run_helper("--from-wallpaper")
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["theme"]["bg"], "#000000")
+        self.assertFalse(out["theme"]["fromWallpaper"])
+        self.assertTrue(any("from-wallpaper" in w for w in out["warnings"]), out["warnings"])
+
+    def test_default_search_includes_cache_themes(self):
+        cache = self.root / "cache"
+        self.write_theme(cache / "themes", "wallpaper", BASE_THEME.replace('"#000000"', '"#abcdef"'))
+        env = dict(os.environ, NEOSHELL_CACHE_DIR=str(cache), NEOSHELL_CONFIG_DIR=str(self.root / "nocfg"))
+        proc = subprocess.run([str(HELPER), "--defaults", str(self.defaults), "--theme", "wallpaper"],
+                              capture_output=True, text=True, env=env, check=True)
+        out = json.loads(proc.stdout)
+        self.assertEqual(out["theme"]["bg"], "#abcdef")
+        self.assertIn("wallpaper", out["themes"])
+
+
 if __name__ == "__main__":
     unittest.main()
