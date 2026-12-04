@@ -5,6 +5,8 @@ import qs.services
 BarWidget {
     id: root
 
+    onTriggered: ShellState.dashboardRequested("weather")
+
     shown: Weather.ready
 
     BarText {

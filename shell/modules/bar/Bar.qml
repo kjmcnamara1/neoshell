@@ -78,6 +78,15 @@ Scope {
         ShellState.set("barHidden", h ? true : null);
     }
 
+    // The dashboard takes the keyboard: leave bar focus mode (and any popup).
+    Connections {
+        function onDashboardRequested(tab: string): void {
+            root.release();
+        }
+
+        target: ShellState
+    }
+
     IpcHandler {
         target: "bar"
 

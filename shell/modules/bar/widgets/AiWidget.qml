@@ -3,10 +3,12 @@ import qs.services
 import qs.theme
 
 // Fullest AI quota window: robot glyph + "% used", coloured warn/urgent at the
-// [ai] thresholds. Hidden until quota data arrives. No popup in v1: the details
-// (all windows, reset times, token/cost stats) go in the dashboard AI tab (M7).
+// [ai] thresholds. Hidden until quota data arrives. Click/Enter opens
+// the dashboard AI tab (all windows, reset times, token/cost stats).
 BarWidget {
     id: root
+
+    onTriggered: ShellState.dashboardRequested("ai")
 
     readonly property var quota: Ai.topQuota
     readonly property color tint: !quota ? Theme.fg : quota.level === "urgent" ? Theme.urgent : quota.level === "warn" ? Theme.warn : Theme.fg
