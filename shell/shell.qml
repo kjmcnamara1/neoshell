@@ -7,6 +7,7 @@ import qs.modules.shell
 import qs.modules.demo
 import qs.modules.osd
 import qs.modules.bar
+import qs.modules.launcher
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
@@ -25,6 +26,12 @@ ShellRoot {
         active: Config.get("modules.bar.enabled", true)
 
         Bar {}
+    }
+
+    LazyLoader {
+        active: Config.get("modules.launcher.enabled", true)
+
+        Launcher {}
     }
 
     LazyLoader {

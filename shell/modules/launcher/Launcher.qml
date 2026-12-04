@@ -1,0 +1,515 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Widgets
+import qs.config
+import qs.theme
+import qs.services
+import qs.components
+import "launcher.js" as L
+import "providers/registry.js" as Registry
+
+// Spotlight launcher on the focused output. The query's prefix picks a provider
+// (providers/registry.js); launcher.js holds the tested logic.
+// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|keys> | close
+Scope {
+    id: root
+
+    property bool shown: false
+    property string startText: ""
+    property string query: ""
+    property ShellScreen screen: null
+
+    // Query state: the routed provider and the result store (stale async drops).
+    property var route: L.route("", Registry.list)
+    property var store: L.results()
+    // `l` on an app: its desktop actions replace the list until `h`.
+    property var subItems: null
+    readonly property var items: subItems ?? store.items
+
+    property var frecency: ({})
+    property var unicode: []
+    property bool unicodeWanted: false
+    property var binds: []
+    property var jobs: ({})
+
+    readonly property var terminal: {
+        const t = Paths.env("TERMINAL", "");
+        return t ? [t, "-e"] : ["xdg-terminal-exec"];
+    }
+
+    function show(text: string): void {
+        startText = text;
+        screen = Niri.focusedScreen();
+        bindsProc.running = true;
+        shown = true;
+    }
+
+    function hide(): void {
+        shown = false;
+        subItems = null;
+        for (const k of Object.keys(jobs))
+            stopJob(k);
+    }
+
+    function modeText(name: string): string {
+        const p = L.byName(Registry.list, name);
+        return p ? p.prefix[0] + (p.prefix[0] ? " " : "") : "";
+    }
+
+    function stopJob(key: string): void {
+        const old = jobs[key];
+        if (!old)
+            return;
+        delete jobs[key];
+        old.callback = null;
+        old.running = false;
+    }
+
+    function context(gen: int): var {
+        return {
+            apps: DesktopEntries.applications.values, // qmllint disable missing-property
+            windows: Niri.windows,
+            unicode: root.unicode,
+            binds: root.binds,
+            frecency: root.frecency,
+            now: Date.now(),
+            home: Paths.home,
+            shell: Paths.env("SHELL", "/bin/sh"),
+            terminal: root.terminal,
+            deliver: items => root.store = L.deliver(root.store, gen, items),
+            run: (key, argv, cb) => {
+                root.stopJob(key);
+                const job = jobComponent.createObject(root, {
+                    key: key,
+                    command: argv,
+                    callback: cb
+                });
+                root.jobs[key] = job;
+                job.running = true;
+            },
+            exec: argv => Quickshell.execDetached(argv),
+            copy: text => Quickshell.clipboardText = text,
+            launched: id => {
+                root.frecency = L.bump(root.frecency, id, Date.now());
+                frecencyFile.setText(JSON.stringify(root.frecency));
+            },
+            focusWindow: id => Niri.focusWindow(id)
+        };
+    }
+
+    // New query text: bump the generation now, run the provider now or after
+    // its debounce.
+    function search(text: string): void {
+        query = text;
+        subItems = null;
+        route = L.route(text, Registry.list);
+        store = L.begin(store);
+        if (route.provider.name === "unicode" && !unicodeWanted)
+            unicodeWanted = true;
+        if (route.provider.debounce) {
+            debounce.interval = route.provider.debounce;
+            debounce.restart();
+        } else {
+            debounce.stop();
+            runQuery();
+        }
+    }
+
+    function runQuery(): void {
+        const gen = store.gen;
+        const res = route.provider.query(route.query, context(gen));
+        if (res !== null)
+            store = L.deliver(store, gen, res);
+    }
+
+    function activate(index: int, mods: var): void {
+        const it = items[index];
+        if (!it)
+            return;
+        route.provider.activate(it, mods, context(store.gen));
+        hide();
+    }
+
+    IpcHandler {
+        target: "launcher"
+
+        function toggle(): void {
+            if (root.shown)
+                root.hide();
+            else
+                root.show("");
+        }
+
+        function open(query: string): void {
+            root.show(query);
+        }
+
+        function mode(name: string): void {
+            root.show(root.modeText(name));
+        }
+
+        function close(): void {
+            root.hide();
+        }
+    }
+
+    Timer {
+        id: debounce
+
+        onTriggered: root.runQuery()
+    }
+
+    Component {
+        id: jobComponent
+
+        Process {
+            id: job
+
+            property string key
+            property var callback: null
+
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    if (job.callback) {
+                        delete root.jobs[job.key];
+                        job.callback(text);
+                    }
+                    job.destroy();
+                }
+            }
+        }
+    }
+
+    Process {
+        id: bindsProc
+
+        command: [Paths.helper("nsh-niri-binds")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const out = JSON.parse(text);
+                    root.binds = out.binds || [];
+                    for (const w of out.warnings || [])
+                        console.warn("neoshell launcher: niri binds:", w);
+                } catch (e) {
+                    console.warn("neoshell launcher: nsh-niri-binds:", e);
+                }
+                if (root.shown && root.route.provider.name === "keys")
+                    root.search(root.query);
+            }
+        }
+    }
+
+    FileView {
+        id: frecencyFile
+
+        path: Paths.stateDir + "/launcher-frecency.json"
+        onLoaded: {
+            try {
+                root.frecency = JSON.parse(text() || "{}");
+            } catch (e) {
+                console.warn("neoshell launcher: frecency file unreadable, starting fresh:", e);
+            }
+        }
+        __printErrors: false // missing until the first launch
+    }
+
+    FileView {
+        path: root.unicodeWanted ? Paths.shellDir + "/data/unicode.json" : ""
+        onLoaded: {
+            root.unicode = JSON.parse(text());
+            if (root.shown && root.route.provider.name === "unicode")
+                root.runQuery();
+        }
+    }
+
+    LazyLoader {
+        active: root.shown
+
+        GlassWindow {
+            id: win
+
+            module: "launcher"
+            glass: panel
+            screen: root.screen
+            implicitWidth: Config.get("launcher.width", 680)
+            implicitHeight: Config.get("launcher.height", 460)
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+            Component.onCompleted: {
+                field.text = root.startText;
+                if (field.text === "")
+                    root.search("");
+            }
+
+            VimNav {
+                id: vimNav
+
+                hasInput: true
+                Component.onCompleted: reset()
+                onCloseRequested: root.hide()
+                onAction: (name, count) => {
+                    const n = list.count;
+                    const step = {
+                        down: count,
+                        up: -count,
+                        half_down: 8 * count,
+                        half_up: -8 * count
+                    }[name];
+                    if (step !== undefined)
+                        list.currentIndex = L.clamp(list.currentIndex + step, n);
+                    else if (name === "first")
+                        list.currentIndex = 0;
+                    else if (name === "last")
+                        list.currentIndex = n - 1;
+                    else if (name === "activate")
+                        root.activate(list.currentIndex, {
+                            ctrl: false
+                        });
+                    else if (name === "activate_alt")
+                        root.activate(list.currentIndex, {
+                            ctrl: true
+                        });
+                    else if (name === "yank" && list.currentItem) {
+                        const it = root.items[list.currentIndex];
+                        Quickshell.clipboardText = root.route.provider.copyText ? root.route.provider.copyText(it) : it.title;
+                    } else if (name === "right" && !root.subItems && root.route.provider.actions && list.currentItem) {
+                        const acts = root.route.provider.actions(root.items[list.currentIndex], root.context(root.store.gen));
+                        if (acts.length > 0) {
+                            root.subItems = acts;
+                            list.currentIndex = 0;
+                        }
+                    } else if (name === "left" && root.subItems) {
+                        root.subItems = null;
+                        list.currentIndex = 0;
+                    } else if (name === "help")
+                        hints.expanded = !hints.expanded;
+                }
+            }
+
+            GlassPanel {
+                id: panel
+
+                anchors.fill: parent
+                padding: 18
+
+                Item {
+                    focus: vimNav.mode === "normal"
+                    Keys.onPressed: event => vimNav.handle(event)
+                }
+
+                Column {
+                    anchors.fill: parent
+                    spacing: 12
+
+                    Row {
+                        width: parent.width
+                        spacing: 10
+
+                        Rectangle {
+                            id: fieldBox
+
+                            width: parent.width - chip.width - badge.width - 20
+                            height: 38
+                            radius: 8
+                            color: Qt.alpha(Theme.bg, 0.4)
+                            border.color: field.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.1)
+
+                            VimTextField {
+                                id: field
+
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                verticalAlignment: TextInput.AlignVCenter
+                                nav: vimNav
+                                focus: vimNav.mode === "insert"
+                                color: Theme.fg
+                                selectionColor: Theme.accent
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize + 2
+                                onTextChanged: {
+                                    root.search(text);
+                                    list.currentIndex = 0;
+                                }
+                            }
+
+                            Text {
+                                anchors.fill: field
+                                verticalAlignment: Text.AlignVCenter
+                                visible: field.text === ""
+                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  ? keys"
+                                elide: Text.ElideRight
+                                color: Theme.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                            }
+                        }
+
+                        Rectangle {
+                            id: chip
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: chipText.implicitWidth + 16
+                            height: 22
+                            radius: 11
+                            color: Qt.alpha(Theme.accent2, 0.22)
+
+                            Text {
+                                id: chipText
+
+                                anchors.centerIn: parent
+                                text: root.subItems ? "actions" : root.route.provider.name
+                                color: Theme.accent2
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize - 2
+                            }
+                        }
+
+                        ModeBadge {
+                            id: badge
+
+                            nav: vimNav
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    ListView {
+                        id: list
+
+                        width: parent.width
+                        height: parent.height - y - hints.height - 12
+                        clip: true
+                        model: root.items
+                        highlightMoveDuration: Theme.dur(100)
+                        highlight: Rectangle {
+                            radius: 8
+                            color: Qt.alpha(Theme.accent, 0.22)
+                        }
+
+                        delegate: Item {
+                            id: row
+
+                            required property var modelData
+                            required property int index
+
+                            width: ListView.view.width
+                            height: 44
+
+                            Item {
+                                id: iconBox
+
+                                x: 8
+                                width: 28
+                                height: 28
+                                anchors.verticalCenter: parent.verticalCenter
+
+                                IconImage {
+                                    anchors.fill: parent
+                                    visible: !row.modelData.glyph && !!row.modelData.icon
+                                    source: visible ? Quickshell.iconPath(row.modelData.icon, "application-x-executable") : ""
+                                    asynchronous: true
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: !!row.modelData.glyph
+                                    text: row.modelData.glyph ?? ""
+                                    color: Theme.fg
+                                    font.pixelSize: 22
+                                }
+                            }
+
+                            Column {
+                                anchors.left: iconBox.right
+                                anchors.leftMargin: 12
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+
+                                Text {
+                                    width: parent.width
+                                    text: row.modelData.title ?? ""
+                                    elide: Text.ElideRight
+                                    color: row.ListView.isCurrentItem ? Theme.fg : Qt.alpha(Theme.fg, 0.85)
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSize + 1
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: text !== ""
+                                    text: row.modelData.subtitle ?? ""
+                                    elide: Text.ElideMiddle
+                                    color: Theme.muted
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSize - 2
+                                }
+                            }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: list.count === 0 && field.text !== ""
+                            text: root.store.pending ? "…" : "no results"
+                            color: Theme.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                        }
+                    }
+
+                    KeyHints {
+                        id: hints
+
+                        nav: vimNav
+                        width: parent.width
+                        items: [
+                            {
+                                action: "down",
+                                label: "down"
+                            },
+                            {
+                                action: "up",
+                                label: "up"
+                            },
+                            {
+                                action: "activate",
+                                label: "open"
+                            },
+                            {
+                                action: "activate_alt",
+                                label: "in terminal"
+                            },
+                            {
+                                action: "right",
+                                label: "actions"
+                            },
+                            {
+                                action: "yank",
+                                label: "copy"
+                            },
+                            {
+                                action: "normal",
+                                label: "normal"
+                            },
+                            {
+                                action: "close",
+                                label: "close"
+                            },
+                            {
+                                action: "help",
+                                label: "keys"
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    }
+}

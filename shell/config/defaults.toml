@@ -51,6 +51,18 @@ left = ["workspaces", "title"]
 center = ["clock", "weather", "media", "idle"]
 right = ["tray", "cpu", "mem", "network", "bluetooth", "audio"]
 
+# Spotlight launcher (`nsh launcher toggle | open <q> | mode <name>`). Prefixes:
+# none apps · > run (Ctrl+Enter: in $TERMINAL) · = calc (also bare math) ·
+# ! windows · / or ~ files · : unicode · ? niri keybinds. In NORMAL, l lists an
+# app's desktop actions and h goes back; y copies (file path, char, result).
+[modules.launcher]
+enabled = true
+
+[launcher]
+# Window size in px; it opens centred on the focused output.
+width = 680
+height = 460
+
 # Where you are, for weather. "auto" looks up your public IP's location (cached in
 # the state dir, refreshed every 6 h; a VPN shows its exit's city). "manual" uses
 # lat/lon below and makes no lookup. Coordinates are rounded to 2 decimals.
@@ -81,6 +93,7 @@ last = ["G", "End"]
 half_down = ["Ctrl+d", "PageDown"]
 half_up = ["Ctrl+u", "PageUp"]
 activate = ["Return", "o"]
+activate_alt = ["Ctrl+Return"]
 insert = ["i", "/"]
 close = ["Escape", "q"]
 next_section = ["Tab"]
@@ -95,6 +108,7 @@ normal = ["Escape"]
 down = ["Ctrl+j", "Ctrl+n", "Down"]
 up = ["Ctrl+k", "Ctrl+p", "Up"]
 activate = ["Return"]
+activate_alt = ["Ctrl+Return"]
 next_section = ["Tab"]
 prev_section = ["Shift+Tab"]
 delete_word = ["Ctrl+w"]
