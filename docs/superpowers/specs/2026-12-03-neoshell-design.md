@@ -12,13 +12,17 @@ piece by piece.
 
 | Topic | Decision |
 |---|---|
-| Name | Project / quickshell config / greeter: **neoshell**. CLI: **`neo`**. |
+| Name | Project / quickshell config / greeter: **neoshell**. CLI: **`nsh`**. |
 | Migration | **Feature-by-feature swap.** Every module has an `enabled` flag; DMS keeps running and hands over one module at a time. Greeter swaps last. |
 | Theming | **Omarchy-style named themes** (palette + matching wallpapers) **plus optional "from wallpaper" mode via matugen**. Themes also re-skin external apps through templates. |
 | Keys | **Vim modal.** Text surfaces open in INSERT; `Esc` → NORMAL (hjkl etc.); `Esc` in NORMAL closes. Surfaces without text input are always NORMAL. |
 | Code | **QML/JS + small shell/Python helpers** called through `Process`. No compiled daemon. |
 | Bar | **Full-width frosted strip on the top edge** (Omarchy-like). |
 | Auth | **Password only in v1**; auth component designed so fprintd can be added later. |
+| Tooling | **mise** (`mise.toml` at the repo root) owns dev tools, user-space runtime binaries, env vars and tasks. System libraries and anything the greeter needs stay as pacman deps. |
+| Extra v1 features | **Clipboard history** (cliphist from mise), **colour picker**, **dashboard** (calendar, clock, weather, notifications, media), **AI quotas + local usage stats**. |
+| AI quotas | **Vendor** the MIT `dms-ai-quotas` fetch scripts (agneswd) with their licence; write our own QML. Stats also include local token/cost totals. |
+| Location | **IP geolocation** on start, cached, with a config override (`location.lat/long`) that wins when set. Shared by weather and auto gamma. |
 
 ## 2. Environment facts the design relies on (verified 2026-12-03)
 
@@ -58,8 +62,24 @@ piece by piece.
   bluetoothctl, matugen 4.2, fd, rg, qalc, tesseract, zbarimg, jq, python3, gdbus,
   systemd-inhibit, ddcutil, fprintd. `qmllint`/`qmlformat` live at
   `/usr/lib/qt6/bin/` (not on PATH). `magick` comes only from mise, so system and greeter code must not depend on it.
-- **Missing, must be added as deps:** `wlsunset` (gamma). Optional: `satty`
-  (screenshot editor), `brightnessctl` (laptop backlight).
+- **Missing, must be added as pacman deps:** `wlsunset` (gamma, not available via
+  mise). Optional: `brightnessctl` (laptop backlight).
+- **Provided by the repo's `mise.toml`** (verified installing and running):
+  `cliphist` 0.7.0, `satty` 0.23.0, `shellcheck`, `shfmt`, `ruff`. The cliphist
+  release asset is a bare binary, so the entry needs `bin = "cliphist"`, or mise
+  names the file `v0.7.0`. mise tools are on PATH only inside the repo or under
+  `mise exec -C <repo>`, so the systemd unit must launch through it (§3.1).
+- `niri msg pick-color` exists but is mouse-only. The keyboard colour picker
+  reuses the screenshot freeze overlay instead (§8.14).
+- AI stats sources: Claude Code logs `~/.claude/projects/*/*.jsonl` (about 536 MB,
+  257 files; `message.usage` has `input_tokens output_tokens
+  cache_read_input_tokens cache_creation_input_tokens`, `message.model`,
+  `timestamp`); OpenCode `~/.local/share/opencode/opencode.db` (sqlite;
+  `session_v2` has `tokens_*` columns and `time_created`). Open the DB read-only and
+  parse the logs incrementally.
+- The DMS AI Quotas plugin lives at `~/.config/DankMaterialShell/plugins/aiQuotas/`
+  (`fetch-usage.sh` + `providers/*.sh`, MIT, prints one JSON object). The owner
+  also runs a DMS `aiOverviewControl` widget; its purpose is not yet defined (§11).
 - hyprlock and stasis are configured but **not installed**. Lock and idle currently come
   from DMS. greetd runs `dms-greeter` under niri with `/etc/greetd/niri/config.kdl`,
   which includes `/etc/greetd/niri/dms.kdl` (outputs).
@@ -78,16 +98,21 @@ neoshell/
     config/              Config singleton (JsonAdapter over ~/.config/neoshell/config.json)
     theme/               Theme singleton (tokens), ThemeLoader
     services/            singletons, no UI: Niri, Audio, Brightness, Notifs, Idle, Gamma,
-                         Outputs, Wallpapers, Media, Network, Bt, Battery, Logind, Apps
+                         Outputs, Wallpapers, Media, Network, Bt, Battery, Logind, Apps,
+                         Location, Weather, Clipboard, AiUsage
     components/          GlassPanel, GlassPopup, VimList, VimGrid, VimTextField,
                          ModeBadge, KeyHints, AuthCard, Clock, Icon
     modules/             one dir per feature, each with an IpcHandler + enabled flag
       bar/ launcher/ notifications/ osd/ wallpaper/ backdrop/ lock/ idle/ polkit/
       screenshot/ outputs/ powermenu/ gamma/ cheatsheet/
+      clipboard/ colorpicker/ dashboard/ ai/
     data/                generated, committed: unicode.json
-  bin/neo                CLI wrapper (bash)
+  bin/nsh                CLI wrapper (bash); on PATH via mise [env]
   helpers/               python/bash helpers: theme render, unicode gen, logind watch,
-                         greeter sync, screenshot post-processing
+                         greeter sync, screenshot post-processing, ai-stats, geolocate
+    aiquotas/            vendored dms-ai-quotas scripts + LICENSE + VENDORED.md (upstream commit)
+  dev/                   nested-niri configs for `mise run nested` / `greeter:mock`
+  mise.toml              tools, env, tasks (the only task runner; no Makefile/justfile)
   niri/                  include templates (layer rules, binds) installed into
                          ~/.config/niri/neoshell/
   greeter/               greetd niri config template, pam file, install script
@@ -96,17 +121,23 @@ neoshell/
 ```
 
 ### 3.1 Process model
-- **User session:** one quickshell instance, `qs -c neoshell -n`, started by a
-  systemd user unit `neoshell.service` (`PartOf=graphical-session.target`), the
-  same way `dms.service` is set up today. The unit **must not** start while DMS
-  holds single-owner services (see §6).
+- **User session:** one quickshell instance, started by a systemd user unit
+  `neoshell.service` (`PartOf=graphical-session.target`), the same way
+  `dms.service` is set up today. `ExecStart=/usr/bin/mise exec -C <repo> -- qs -c
+  neoshell -n`, so mise tools (cliphist, satty) and `[env]` are present. `mise
+  run install:user` writes it with the absolute repo path. Modules with a
+  single-owner service stay disabled while DMS owns it (see §6).
+- **Greeter:** cannot use mise (it runs as user `greeter`, and the shell tree is copied
+  to `/usr/share`). Greeter code may depend **only** on pacman packages. Lint
+  rule: no `Process` in `modules/lock`, `components/AuthCard` or `greeter.qml`
+  may call a mise-provided binary.
 - **Greeter:** greetd → `niri -c /etc/greetd/neoshell/niri.kdl` → spawn-at-startup
   `qs -p /usr/share/neoshell/greeter.qml`. After `Greetd.launch(...)` succeeds,
   the greeter quits niri (`niri msg action quit --skip-confirmation`).
 
 ### 3.2 Config
 - `~/.config/neoshell/config.json` is read through `FileView { watchChanges: true }` +
-  `JsonAdapter`, so edits apply live. The settings UI and `neo config set` write back
+  `JsonAdapter`, so edits apply live. The settings UI and `nsh config set` write back
   to the same file.
 - Sections: `modules.<name>.enabled`, `bar`, `launcher`, `notifications`, `idle`,
   `gamma`, `screenshot`, `wallpaper`, `theme`, `keys`.
@@ -117,10 +148,14 @@ neoshell/
 
 ### 3.3 IPC + CLI
 - Each module owns `IpcHandler { target: "<module>" }`.
-- `bin/neo` maps `neo <target> <fn> [args…]` to `qs -c neoshell ipc call <target>
-  <fn> [args…]`. It also has a few subcommands that need no running shell (`neo
-  theme render`, `neo greeter sync`, `neo doctor`, `neo binds install`).
-- `neo ipc show` prints all targets. Fish completions are generated from `qs ipc show`.
+- `bin/nsh` maps `nsh <target> <fn> [args…]` to `qs -c neoshell ipc call <target>
+  <fn> [args…]`. It also has a few subcommands that need no running shell (`nsh
+  theme render`, `nsh greeter sync`, `nsh doctor`, `nsh binds install`, `nsh
+  install user`).
+- niri binds must call nsh by **absolute path** (`spawn "<repo>/bin/nsh" …`),
+  because niri's spawn PATH has no mise env. `nsh binds install` writes the
+  absolute path. Inside `nsh`, the IPC path needs only `qs`, which is a system binary.
+- `nsh ipc show` prints all targets. Fish completions are generated from `qs ipc show`.
 - **Required targets / functions (v1):**
 
 | target | functions |
@@ -140,6 +175,11 @@ neoshell/
 | `screenshot` | `region()`, `window()`, `output()`, `all()`, `ocr()`, `qr()` |
 | `powermenu` | `toggle()` |
 | `cheatsheet` | `toggle()` |
+| `clipboard` | `toggle()`, `clear()`, `pause(on:bool)` (stop recording, e.g. while typing passwords) |
+| `colorpicker` | `pick(format:string)` (hex, rgb, hsl; copies to the clipboard), `history()` |
+| `dashboard` | `toggle()`, `open(tab:string)` (overview, calendar, weather, notifications, media, ai) |
+| `ai` | `refresh()`, `summary(): string` (JSON) |
+| `weather` | `refresh()`, `get(): string` (JSON) |
 | `shell` | `reload()`, `version(): string` |
 
 ### 3.4 Layer surfaces
@@ -185,7 +225,7 @@ neoshell/
   against `matugen image --help` and use whatever prints JSON to stdout). A
   helper maps M3 roles to the same token names, so QML only ever sees one schema.
   The named theme still supplies the non-colour tokens.
-- **App templates:** `helpers/neo-theme-render` (python, stdlib only) resolves
+- **App templates:** `helpers/nsh-theme-render` (python, stdlib only) resolves
   tokens and renders `templates/*` with `{{token}}` substitution into their
   targets (`~/.config/niri/neoshell/colors.kdl`, ghostty theme, GTK
   `gtk.css`, qt6ct colours…). For niri targets, write to a temp file, run
@@ -211,8 +251,8 @@ module stays disabled until DMS's copy is off:
 - First check whether DMS settings can disable each of these individually (look at
   `~/.config/DankMaterialShell/settings.json` and DMS's settings UI). If DMS cannot
   give one up, that module joins the final cutover instead.
-- Binds: `neo binds install` writes `~/.config/niri/neoshell/binds.kdl`, which
-  mirrors the `Mod+…` binds from `dms/binds.kdl` with `neo …` commands. The owner
+- Binds: `nsh binds install` writes `~/.config/niri/neoshell/binds.kdl`, which
+  mirrors the `Mod+…` binds from `dms/binds.kdl` with `nsh …` commands. The owner
   swaps the `include` lines in `config.kdl` one by one. **neoshell never edits
   `config.kdl` itself.**
 - Suggested order: OSD → bar (DMS bar off) → launcher → wallpaper/backdrop →
@@ -240,7 +280,7 @@ they can be remapped.
 - **Mode badge:** every text surface shows `INSERT`/`NORMAL` (`ModeBadge`).
 - **Key hints:** every surface has a bottom hint row, and `?` expands it. Hints are
   generated from the same binding table, so they cannot drift.
-- **Bar focus mode** (`neo bar focus`): `h/l` move between widgets, `Enter`/`j`
+- **Bar focus mode** (`nsh bar focus`): `h/l` move between widgets, `Enter`/`j`
   opens that widget's popup, and inside the popup `j/k` move, `h/l` adjust sliders
   (volume, brightness, gamma), and `Esc` returns to the bar, then releases focus.
 - **Mouse** keeps working everywhere. Keyboard support is a requirement, not a
@@ -256,10 +296,11 @@ Each one is independently enabled.
   exclusive zone, height around 30 px, glass.
 - **Left:** neoshell logo (opens launcher) · niri workspaces for this output
   (focused / occupied / urgent, click or scroll to switch) · focused window title.
-- **Centre:** clock (popup: calendar, `h/l` month) · media (MPRIS; popup with
-  controls) · idle-inhibitor toggle · night-light state.
-- **Right:** tray · CPU/mem · network · bluetooth · audio · battery (when present) ·
-  notifications (count + DND) · power.
+- **Centre:** clock + weather (click/`Enter` opens the dashboard) · media (MPRIS) ·
+  idle-inhibitor toggle · night-light state.
+- **Right:** tray · AI quota (most-used provider %, colour by threshold; opens
+  the dashboard AI tab) · CPU/mem · network · bluetooth · audio · battery (when
+  present) · notifications (count + DND) · power.
 - Widgets are configured per section in `config.bar.{left,center,right}` as an ordered list
   of ids (DMS-style), so adding a widget means adding one file plus one registry entry.
 - Each widget popup is a separate glass `PopupWindow` (see §4).
@@ -267,7 +308,7 @@ Each one is independently enabled.
 ### 8.2 Launcher (`neoshell:launcher`)
 - Centred glass panel with a search field (INSERT on open), a result list and a
   preview/detail pane on wide screens.
-- **Providers**, chosen by prefix in the query (and by `neo launcher mode <name>`):
+- **Providers**, chosen by prefix in the query (and by `nsh launcher mode <name>`):
 
 | prefix | provider | source |
 |---|---|---|
@@ -293,7 +334,7 @@ Each one is independently enabled.
 - **History** lives in a glass side panel, grouped by app and persisted to state
   (capped). NORMAL keys: `j/k`, `Enter` default action, `a` action picker, `x`
   dismiss, `X` clear the group, `D` toggle DND.
-- `neo notifications focus` gives keyboard focus to the visible popups with the
+- `nsh notifications focus` gives keyboard focus to the visible popups with the
   same keys.
 
 ### 8.4 Wallpaper, carousel, overview backdrop
@@ -302,7 +343,7 @@ Each one is independently enabled.
 - `neoshell:backdrop` shows the same image blurred (`MultiEffect`) and is placed in
   niri's overview backdrop with `place-within-backdrop`. The overview therefore shows
   a blurred wallpaper.
-- **Carousel** (`neo wallpaper toggleCarousel`): a glass strip of thumbnails
+- **Carousel** (`nsh wallpaper toggleCarousel`): a glass strip of thumbnails
   (`Image` with `sourceSize`, asynchronous).
   - Order: the current theme's backgrounds, then the user directories
     (`config.wallpaper.dirs`).
@@ -315,14 +356,15 @@ Each one is independently enabled.
 - Kinds: volume, mic, brightness, caps/num lock, keyboard layout (from the niri
   event), idle inhibit, DND.
 - Triggers come from service change signals (Pipewire default sink, etc.), so
-  external changes also show the OSD. `neo osd show` triggers it directly.
+  external changes also show the OSD. `nsh osd show` triggers it directly.
 - Brightness backend: `brightnessctl` when there is a backlight, otherwise `ddcutil` per
   external monitor (slow, so debounce and do it async).
 
 ### 8.6 Screen temperature (`gamma` service)
 - Drives `wlsunset` as a child process.
-  - **auto:** sunrise/sunset from `config.gamma.{lat,long}` or fixed
-    `{sunrise,sunset}` times, with `{dayTemp,nightTemp}`.
+  - **auto:** sunrise/sunset from the `Location` service (§8.17), or fixed
+    `{sunrise,sunset}` times if set, with `{dayTemp,nightTemp}`. Until a location
+    is known, use the fixed times (default 07:00/19:00).
   - **manual:** a fixed temperature.
   - **off:** no process.
 - Every change restarts `wlsunset` with new args. Verify the flags with
@@ -351,7 +393,7 @@ Each one is independently enabled.
     - `hjkl` moves it (`Shift` for a 1 px step); edges snap to neighbours
     - `+`/`-` changes scale, `m` cycles mode, `r` rotates, `Space` enables/disables
     - `s` saves, `Esc` reverts the live preview
-- `neo outputs cycle` steps through profiles valid for the connected set.
+- `nsh outputs cycle` steps through profiles valid for the connected set.
   `Mod+P` maps to it (replaces DMS `outputs cycleProfile`).
 - Saving also offers to sync the outputs to the greeter (§8.11).
 
@@ -383,7 +425,7 @@ Each one is independently enabled.
   - niri window `app_id` matching `config.idle.inhibitApps` regexes (defaults:
     `gamescope`, `steam_app_.*`, `pyrogenesis`, `ELDEN RING`)
   - manual toggle
-- **logind:** `helpers/neo-logind` (bash on `gdbus monitor --system`) emits
+- **logind:** `helpers/nsh-logind` (bash on `gdbus monitor --system`) emits
   `PrepareForSleep`, `Lock` and `Unlock` lines. On `PrepareForSleep true` or
   `loginctl lock-session`, lock immediately. A `systemd-inhibit --what=sleep
   --mode=delay` lock is held and released once the lock surface is up.
@@ -414,7 +456,7 @@ Each one is independently enabled.
 - **NORMAL keys:** `j/k` move between rows (user, session, password, power).
   `h/l` change the value. `i`/`Enter` enters the password field.
 - **Theme and outputs sync:** the greeter runs as user `greeter` and cannot read
-  `~`. `neo greeter sync` (uses sudo) copies the following to
+  `~`. `nsh greeter sync` (uses sudo) copies the following to
   `/var/lib/neoshell-greeter/`, readable by `greeter`:
   - resolved theme tokens
   - the current wallpaper (pre-blurred if there is a cheap system tool, otherwise the
@@ -440,51 +482,170 @@ Each one is independently enabled.
 - **Cheatsheet:** the `?` launcher provider shown full-screen and grouped.
   Replaces niri's hotkey overlay.
 
+### 8.13 Clipboard history (`neoshell:clipboard`)
+- **Recording:** the shell owns two long-running `Process`es, `wl-paste --type text
+  --watch cliphist store` and `wl-paste --type image --watch cliphist store`. They
+  restart on exit with backoff. `pause(true)` stops them.
+- Don't store entries whose MIME offers include `x-kde-passwordManagerHint`
+  (password managers set it). Do this with a tiny filter helper between wl-paste and
+  cliphist, then verify with Proton Pass.
+- Store: cliphist's default db (`~/.cache/cliphist/db`). `config.clipboard.maxItems`
+  maps to `-max-items`.
+- **UI:** a glass panel like the launcher, also available as the launcher prefix `;`.
+  - Search field (INSERT on open) and a list from `cliphist list`. Image entries show
+    thumbnails (decode to a temp file lazily, only for visible rows).
+  - Keys: `Enter` copies (`cliphist decode | wl-copy`) and closes. `Shift+Enter`
+    copies and pastes. In NORMAL, `dd`/`x` deletes (`cliphist delete`) and `X` wipes
+    after a confirm. `p` toggles a preview pane for long text and images.
+  - Paste injection: niri has no paste action, so `Shift+Enter` uses `wtype -M ctrl
+    v -m ctrl` (`/usr/bin/wtype`, installed). Run it after the panel closes and keyboard
+    focus has returned, and hide the action if `wtype` is missing.
+- Replaces DMS `Mod+V`.
+
+### 8.14 Colour picker (`neoshell:colorpicker`)
+- Reuses the screenshot module's frozen `ScreencopyView` overlay (§8.9). Shared
+  code lives in `components/FreezeOverlay`.
+- A magnifier loupe (about 11×11 px grid at 12× zoom) follows the cursor, with a live
+  swatch and value labels. Mouse works.
+- Keyboard: `hjkl` moves 1 px, `HJKL` 10 px, `Tab` cycles the format (hex → rgb →
+  hsl). `Enter`/click picks and copies in the current format, `Esc` cancels.
+- Sample the pixel from the frozen frame (`grabToImage` on the view, then
+  `pixelColor` at device coords, taking output scale into account). Verify on the
+  1.5-scaled Dell outputs against `niri msg pick-color` for the same pixel.
+- After a pick: copy, notify with the swatch, and push to a 20-entry history in state.
+  `nsh colorpicker history` opens the history list (`j/k`, `Enter` copies,
+  `Tab` changes format).
+- Replaces DMS `Mod+Alt+C`.
+
+### 8.15 Dashboard (`neoshell:dashboard`)
+- A large glass panel dropping from the bar centre (DMS `Mod+O` parity). Tabs are
+  switched with `h/l` (when no inner widget has focus), or with `1`–`6`.
+  - **Overview:** big clock + date, weather now + next hours, the playing media card,
+    the 5 latest notifications, and AI quota bars. Each card is selectable (`j/k`),
+    and `Enter` jumps to its tab.
+  - **Calendar:** month grid. `hjkl` moves by day/week, `H/L` (or `[`/`]`) by month,
+    `t` goes to today, and `w` toggles week numbers (DMS had `showWeekNumber`). No
+    events in v1; leave a provider hook for khal/ICS later.
+  - **Weather:** current conditions, hourly (24 h) strip and 7-day list. Units come
+    from `config.weather.units` (DMS had `useFahrenheit`; import it).
+  - **Notifications:** the same component as the history panel (§8.3), embedded.
+  - **Media:** all MPRIS players (`j/k` picks the player). Keys: `Space`
+    play/pause, `h/l` prev/next track, `H/L` seek ±10 s, `+/-` volume. Shows art,
+    title and a position bar.
+  - **AI:** §8.16.
+- **Weather service:** Open-Meteo forecast API (no key), using the `Location`
+  service. Refresh every 15 min, cache to state so the shell starts with cached
+  data offline, and back off on errors. Bar widget: icon + temperature.
+
+### 8.16 AI quotas & stats (`ai` service + dashboard tab + bar widget)
+- **Quotas:** `helpers/aiquotas/` is a vendored copy of the plugin's
+  `fetch-usage.sh` + `providers/` + `LICENSE`. `VENDORED.md` records the upstream
+  URL and commit and lists any local patches.
+  - Patch only the cache path (`~/.cache/neoshell/ai-quotas/usage.json`) and
+    nothing else, so updates stay a re-copy.
+  - The plugin's credential lookup (CLI auth files, env vars) is reused as is.
+    neoshell never stores API keys. Any extra provider settings go in
+    `config.ai.providers` and are passed as env vars.
+  - Refresh every 5 min, plus on `nsh ai refresh`. Per provider, show %
+    used/remaining (follow DMS `displayMode: used`), reset countdown and balance.
+- **Local stats:** `helpers/nsh-ai-stats` (stdlib python) prints JSON with per-tool
+  totals for today, 7 days and 30 days: input, output, cache read/write tokens, an
+  estimated cost, and a per-model breakdown.
+  - Claude Code: parse `~/.claude/projects/*/*.jsonl` **incrementally**. Keep
+    `{file: (inode, byte_offset)}` plus daily aggregates in
+    `~/.cache/neoshell/ai-stats.json`, and only read appended bytes. A full re-parse
+    of about 536 MB is not acceptable on a timer. Deduplicate by `message.id` +
+    `requestId`, because streamed messages repeat usage lines. Skip
+    `model == "<synthetic>"`.
+  - OpenCode: `sqlite3` read-only (`file:…?mode=ro`, Python `sqlite3` URI) on
+    `opencode.db` `session_v2` token columns, grouped by `time_created` day. The
+    schema changes between OpenCode versions, so check the columns at runtime and
+    degrade to "unavailable" rather than crash.
+  - Cost: a per-model price table in `helpers/ai-prices.json` (committed and
+    editable). Unknown models count tokens but show cost as "—".
+  - Runs every 10 min and when the AI tab opens.
+- **AI tab:** quota cards (`j/k`). Keys: `Enter` opens the provider's usage page
+  (from the vendored provider metadata), `r` refreshes, and `Tab` switches between
+  Quotas and Usage. The usage view shows a 30-day sparkline per tool and a model
+  table.
+- **Bar widget:** the highest-% quota with a ring, coloured `ok`/`warn`/`urgent`
+  at 70/90%. A notification fires once per threshold crossing.
+
+### 8.17 Location service
+- On start (and every 6 h): if `config.location.{lat,long}` is set, use it and
+  stop there. Otherwise query an IP geolocation endpoint
+  (`config.location.provider`, default `https://ipapi.co/json/`, fallback
+  `http://ip-api.com/json/`) with `curl --max-time 5`.
+- Cache `{lat, long, city, fetchedAt}` in state and use the cache when offline.
+  Round to 2 decimals before storing or passing on.
+- Expose `ready`, `lat`, `long`, `city`. Weather and gamma react to changes. A
+  VPN exit shows up as a wrong city, so the dashboard weather header shows the
+  city and offers a "pin this location / set manually" action.
+
 ## 9. Implementation milestones
 
-Each milestone ends with: `qmllint` clean on touched files, the shell running
-under `qs -c neoshell` without warnings in the log, the new IPC targets showing
-in `qs ipc show`, and a manual check of the listed acceptance items.
+Each milestone ends with: `mise run check` passing (qmllint, shellcheck, ruff,
+niri template validation), the shell running under `mise run run` without
+warnings in `mise run logs`, the new IPC targets showing in `qs ipc show`, and a
+manual check of the listed acceptance items.
 
-0. **Skeleton.** Repo layout; `shell.qml`; Config/Theme singletons with live reload;
-   `GlassPanel` (both blur paths); `VimNav` + `ModeBadge` + `KeyHints`; `bin/neo`;
-   systemd user unit; `neo doctor` (checks deps from §2); `onenord` theme.
+0. **Skeleton.** Repo layout. `mise.toml` (exists; fill in the tasks' scripts).
+   `shell.qml`. Config/Theme singletons with live reload. `GlassPanel` (both blur
+   paths). `VimNav` + `ModeBadge` + `KeyHints`. `bin/nsh` with `doctor` and
+   `install user` (systemd unit via `mise exec`). `dev/niri-nested.kdl`. The
+   `onenord` theme.
    *Accept:* a demo glass panel blurs on niri; editing `config.json` re-themes
-   live; `neo shell version` works.
-1. **OSD + audio/brightness services.** *Accept:* volume keys bound to `neo audio up 5`
+   live; `nsh shell version` works from a niri bind using the absolute path; `mise
+   run doctor` reports missing `wlsunset`.
+1. **OSD + audio/brightness services.** *Accept:* volume keys bound to `nsh audio up 5`
    show the OSD; an external `wpctl` change also shows it.
-2. **Bar** with all widgets + bar focus mode + widget popups. *Accept:* DMS bar
-   off; every widget is reachable and operable with keys only.
+2. **Location + weather services; bar** with all widgets (AI widget shows a
+   placeholder until M6) + bar focus mode + widget popups. *Accept:* DMS bar off;
+   every widget is reachable and operable with keys only; weather survives a
+   restart while offline.
 3. **Launcher** with all 7 providers + overview type-to-search.
    *Accept:* each prefix works; INSERT/NORMAL behave as in §7.
-4. **Wallpaper + backdrop + carousel + theming pipeline** (named + matugen + templates).
-   *Accept:* overview shows the blurred wallpaper; `neo theme set X` re-skins the
+4. **Clipboard history** (+ launcher `;` provider). *Accept:* text and image
+   entries round-trip; password-manager copies are not stored; `Mod+V` moved
+   from DMS (turn off DMS's clipboard watcher first).
+5. **Wallpaper + backdrop + carousel + theming pipeline** (named + matugen + templates).
+   *Accept:* overview shows the blurred wallpaper; `nsh theme set X` re-skins the
    shell, niri borders and ghostty; a bad template never breaks the niri config.
-5. **Screenshot** (all modes + OCR/QR). *Accept:* region select works with keyboard
-   only on a 1.5-scaled output, and the crop is pixel-correct.
-6. **Gamma.** 7. **Monitor profiles.** *Accept:* the 4-monitor layout round-trips through
-   save → apply; hotplug picks the matching profile.
-8. **Notifications** (DMS notifications off). 9. **Polkit agent.**
-   *Accept:* `pkexec true` shows the glass dialog; cancel works.
-10. **Idle + lock** (DMS lock/idle off). *Accept:* each stage fires; media and app
+6. **AI quotas + stats** (vendor scripts, `nsh-ai-stats`, bar widget). *Accept:*
+   numbers match the DMS widget for the same providers; a warm `nsh-ai-stats` run
+   is under 1 s; a cold run is measured and reported.
+7. **Dashboard** (all 6 tabs). *Accept:* `Mod+O` parity; every tab is fully usable
+   with keys only.
+8. **FreezeOverlay → screenshot** (all modes + OCR/QR) **and colour picker**.
+   *Accept:* region select works with keyboard only on a 1.5-scaled output and the
+   crop is pixel-correct; the picked colour equals `niri msg pick-color` for the same
+   pixel.
+9. **Gamma.** 10. **Monitor profiles.** *Accept:* the 4-monitor layout round-trips
+   through save → apply; hotplug picks the matching profile.
+11. **Notifications** (DMS notifications off). 12. **Polkit agent.**
+    *Accept:* `pkexec true` shows the glass dialog; cancel works.
+13. **Idle + lock** (DMS lock/idle off). *Accept:* each stage fires; media and app
     inhibitors work; lid/suspend locks before sleep; crash recovery is documented and
-    tested in a nested niri.
-11. **Greeter.** *Accept:* the mock greeter in nested niri is visually the same as
-    the lockscreen apart from the user/session pickers; the real greetd login into
-    niri and Hyprland works; rollback is tested.
-12. **Cutover + parity sweep:** go through every line in `dms/binds.kdl` again, disable
+    tested in a nested niri (`mise run nested`).
+14. **Greeter.** *Accept:* `mise run greeter:mock` is visually the same as the
+    lockscreen apart from the user/session pickers; greeter code calls no mise
+    binaries; the real greetd login into niri and Hyprland works; rollback is
+    tested.
+15. **Cutover + parity sweep:** go through every line in `dms/binds.kdl` again, disable
     `dms.service`, update `config.kdl` includes, and remove the `dms/*` includes.
 
 ## 10. Parity backlog (not in v1 unless promoted)
 
-These are DMS features the owner binds today that are outside the requested list:
-clipboard history (`Mod+V`), notepad, task manager, colour picker, workspace rename,
-window-rule creator, dashboard, dock, plugins (aiQuotas, aiOverviewControl),
-weather widget, system-update widget, running-apps widget. Until neoshell
-implements them, keep their `dms` binds (or the DMS process) as they are.
+DMS features the owner binds or shows today that are still outside v1: notepad,
+task manager, workspace rename, window-rule creator, dock, system-update widget,
+running-apps widget, KDE Connect, the `aiOverviewControl` widget. Until
+neoshell implements them, keep their `dms` binds (or the DMS process) as they are.
+Calendar events (khal/ICS) are a later dashboard provider.
 
 ## 11. Open questions for the owner (non-blocking)
 - Wallpaper directories other than the themes' `backgrounds/`?
-- Location for auto gamma: fixed lat/long in config (recommended) or
-  sunrise/sunset times?
 - Should notifications be blocked out of screencasts by default?
+- What does the DMS `aiOverviewControl` widget do for you, and is it needed in v1
+  (it is separate from the AI Quotas plugin)?
+- Which AI providers does the quota widget track (the vendored scripts support
+  several; only the configured ones get polled)?

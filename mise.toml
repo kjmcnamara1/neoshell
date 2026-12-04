@@ -1,0 +1,93 @@
+# neoshell dev + runtime tooling. `mise trust && mise install` once; `mise tasks` lists tasks.
+# System packages that mise cannot provide (pacman): quickshell niri wlsunset grim slurp
+# wl-clipboard qalc fd tesseract zbar jq curl sqlite3 python3 ddcutil. `mise run doctor` checks them.
+
+[tools]
+# runtime: the user-session shell runs under `mise exec` (see tasks.install:user)
+# release asset is a bare binary; without `bin` mise names it after the version
+"github:sentriz/cliphist" = { version = "0.7.0", bin = "cliphist" }
+"github:gabm/Satty" = "0.23.0"
+# dev
+shellcheck = "0.11.0"
+shfmt = "3.15.0"
+ruff = "0.17.6"
+
+[env]
+NEOSHELL_ROOT = "{{config_root}}"
+# Plain `qs ipc show`, `qs log`, `qs kill` in this directory target neoshell.
+QS_CONFIG_NAME = "neoshell"
+QT_BIN = "/usr/lib/qt6/bin"
+_.path = ["{{config_root}}/bin"]
+
+[tasks.link]
+description = "Symlink shell/ to ~/.config/quickshell/neoshell (needed by `qs -c neoshell`)"
+run = '''
+set -eu
+dst="$HOME/.config/quickshell/neoshell"
+[ -e "$HOME/.config/quickshell/shell.qml" ] && { echo "~/.config/quickshell/shell.qml exists: named configs are ignored" >&2; exit 1; }
+mkdir -p "$(dirname "$dst")"
+if [ -L "$dst" ]; then ln -sfn "$NEOSHELL_ROOT/shell" "$dst"
+elif [ -e "$dst" ]; then echo "$dst exists and is not a symlink; refusing" >&2; exit 1
+else ln -s "$NEOSHELL_ROOT/shell" "$dst"; fi
+'''
+
+[tasks.run]
+description = "Run the shell in the foreground in the live session (exits if already running)"
+depends = ["link"]
+run = "qs -c neoshell -n"
+
+[tasks.nested]
+description = "Run the shell inside a nested niri window (safe for lock/idle/polkit testing)"
+run = "niri -c dev/niri-nested.kdl"
+
+[tasks."greeter:mock"]
+description = "Run the greeter in a nested niri with mock auth (password: test)"
+env = { NEOSHELL_GREETER_MOCK = "1" }
+run = "niri -c dev/niri-greeter.kdl"
+
+[tasks.logs]
+description = "Tail the running shell's log"
+run = "qs log -t 200"
+
+[tasks.lint]
+description = "qmllint + shellcheck + ruff"
+run = '''
+set -eu
+find shell -name '*.qml' -print0 | xargs -0 -r "$QT_BIN/qmllint" -I shell
+find bin helpers -type f \( -name '*.sh' -o -path 'bin/*' \) -print0 | xargs -0 -r shellcheck -x
+ruff check helpers
+'''
+
+[tasks.fmt]
+description = "Format QML, shell and python in place"
+run = '''
+set -eu
+find shell -name '*.qml' -print0 | xargs -0 -r "$QT_BIN/qmlformat" -i
+shfmt -w -i 4 bin helpers
+ruff format helpers
+'''
+
+[tasks."check:niri"]
+description = "Render every niri template to a temp dir and `niri validate` it"
+run = "helpers/nsh-check-niri"
+
+[tasks.check]
+description = "Everything CI-like: lint + niri template validation"
+depends = ["lint", "check:niri"]
+
+[tasks.doctor]
+description = "Check system deps, DMS ownership conflicts, config validity"
+run = "bin/nsh doctor"
+
+[tasks."gen:unicode"]
+description = "Regenerate shell/data/unicode.json from unicode.org (network; commit result)"
+run = "python3 helpers/gen-unicode.py shell/data/unicode.json"
+
+[tasks."install:user"]
+description = "Link config, write systemd user unit (runs qs under `mise exec`), install niri includes"
+depends = ["link"]
+run = "bin/nsh install user"
+
+[tasks."install:greeter"]
+description = "ROOT: install greeter, PAM file, greetd config (backs up first; ask owner)"
+run = "sudo greeter/install.sh"
