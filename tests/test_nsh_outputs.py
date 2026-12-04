@@ -47,6 +47,8 @@ class Pure(unittest.TestCase):
         self.assertFalse(acer["enabled"])
         self.assertEqual(acer["mode"], "")
         self.assertEqual(o["HDMI-A-1"]["transform"], "flipped-90")
+        self.assertEqual(dell["modes"], ["3840x2160@59.997"])
+        self.assertNotIn("modes", out.clean(dell))
 
     def test_render(self):
         kdl = out.render(out.from_niri(NIRI))
@@ -115,6 +117,16 @@ class Cli(unittest.TestCase):
         self.nsh("delete", "desk")
         self.assertEqual(json.loads(self.nsh("list"))["profiles"], [])
         self.assertIn("no saved profile", self.nsh("delete", "desk", ok=False))
+
+    def test_save_given_outputs(self):
+        edited = [{"id": "HDMI-A-1", "enabled": True, "scale": 2.0, "position": [10, 0], "transform": "90",
+                   "size": [1, 1]}]
+        self.nsh("save", "edited", "--outputs-json", json.dumps(edited))
+        saved = json.loads(self.nsh("list"))["profiles"][0]["outputs"]
+        self.assertEqual(saved, [{k: v for k, v in edited[0].items() if k != "size"}])
+        self.assertIn("expected a list", self.nsh("save", "x", "--outputs-json", "{}", ok=False))
+        self.assertIn("unknown transform", self.nsh("save", "x", "--outputs-json", '[{"id": "a", "transform": "9"}]',
+                                                    ok=False))
 
     def test_config_profile_wins_and_is_protected(self):
         (self.tmp / "cfg" / "config.toml").write_text(

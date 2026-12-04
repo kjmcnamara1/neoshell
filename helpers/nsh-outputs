@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Monitor profiles for niri: save, list, match and apply output layouts.
-  nsh-outputs current | list | match [--prefer NAME] | save NAME | delete NAME
+  nsh-outputs current | list | match [--prefer NAME] | delete NAME
+  nsh-outputs save NAME [--outputs-json JSON]  (default: the live layout)
   nsh-outputs toml NAME | render NAME | apply NAME [--dry-run]
   (--niri-json FILE replaces `niri msg --json outputs`, for tests)
 
@@ -78,6 +79,7 @@ def from_niri(outputs: dict) -> list:
             "size": [int(log["width"]), int(log["height"])] if log else [0, 0],
             "transform": TRANSFORMS.get(log["transform"], "normal") if log else "normal",
             "vrr": bool(o.get("vrr_enabled")),
+            "modes": list(dict.fromkeys(f"{m['width']}x{m['height']}@{fmt_refresh(m['refresh_rate'])}" for m in modes)),
         })
     return sorted(out, key=lambda x: x["id"])
 
@@ -86,7 +88,7 @@ PROFILE_KEYS = ("id", "enabled", "mode", "scale", "position", "transform", "vrr"
 
 
 def clean(o: dict) -> dict:
-    """Keep only the stored fields of an output (drops connector/size)."""
+    """Keep only the stored fields of an output (drops connector/size/modes)."""
     return {k: o[k] for k in PROFILE_KEYS if k in o}
 
 
@@ -274,7 +276,16 @@ def run(args) -> dict | str:
         if source.get(name) == "config":
             raise OutputsError(f"profile {name!r} is defined in config.toml; pick another name")
         state = load_state()
-        state[name] = [clean(o) for o in from_niri(read_niri(args.niri_json))]
+        if args.outputs_json:
+            try:
+                given = json.loads(args.outputs_json)
+            except json.JSONDecodeError as e:
+                raise OutputsError(f"--outputs-json: {e}") from e
+            if not isinstance(given, list):
+                raise OutputsError("--outputs-json: expected a list of outputs")
+            state[name] = [clean(check_output(o, "--outputs-json")) for o in given]
+        else:
+            state[name] = [clean(o) for o in from_niri(read_niri(args.niri_json))]
         write_state(state)
         return {"ok": True, "profile": name, "outputs": state[name]}
     if args.cmd == "delete":
@@ -303,6 +314,7 @@ def main() -> int:
     ap.add_argument("cmd", choices=["current", "list", "match", "save", "delete", "toml", "render", "apply"])
     ap.add_argument("name", nargs="?", default="")
     ap.add_argument("--prefer", default="", help="list/match: keep this profile when several match")
+    ap.add_argument("--outputs-json", default="", help="save: store these outputs instead of the live layout")
     ap.add_argument("--dry-run", action="store_true", help="apply: validate only")
     ap.add_argument("--niri-json", default=None, help="read outputs from this file instead of niri")
     args = ap.parse_args()
