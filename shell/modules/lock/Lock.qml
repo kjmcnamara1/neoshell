@@ -1,0 +1,201 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Services.UPower
+import Quickshell.Wayland
+import qs.components
+import qs.config
+import qs.services
+import "../../components/authnav.js" as AN
+
+// Session lock (spec §8.10): one WlSessionLockSurface per screen, the AuthCard
+// on the screen that was focused when locking, a clock elsewhere. PAM config
+// `[lock] pamConfig` in `[lock] pamDir`; NEOSHELL_AUTH_MOCK=1 accepts `test`
+// and only logs power actions (nested dev). `locked` is mirrored to ShellState
+// so a restarted shell locks again (`[lock] relockOnStart`).
+// No Process here (spec §3.1 lint rule): logind lives in services/Logind.
+Scope {
+    id: root
+
+    readonly property bool mock: Quickshell.env("NEOSHELL_AUTH_MOCK") === "1"
+    readonly property string pamDir: Quickshell.env("NEOSHELL_PAM_DIR") || Config.get("lock.pamDir", "/etc/pam.d")
+    readonly property string pamConfig: Config.get("lock.pamConfig", "neoshell")
+    readonly property var powerActions: Config.get("lock.powerActions", ["suspend", "reboot", "poweroff"])
+    readonly property var rows: ["password", "power"]
+    property bool locked: false
+    property string cardOutput: ""
+    property var nav: AN.initial(rows, "password")
+
+    function lock(): string {
+        if (locked)
+            return "ok: already locked";
+        if (!mock && !pamFile.check())
+            return "error: " + pamFile.path + " missing (greeter/install.sh installs it); not locking";
+        const s = Niri.focusedScreen();
+        cardOutput = s ? s.name : "";
+        nav = AN.initial(rows, "password");
+        vimNav.mode = "insert";
+        pam.start();
+        locked = true;
+        ShellState.set("locked", true);
+        return "ok";
+    }
+
+    function unlock(): void {
+        locked = false;
+        Logind.lockReady = false;
+        pam.cancel();
+        ShellState.set("locked", null);
+    }
+
+    function runPower(action: string): void {
+        const argv = AN.powerArgv(action);
+        if (argv.length === 0)
+            return;
+        if (mock) {
+            console.info("neoshell lock (mock): would run " + JSON.stringify(argv));
+            return;
+        }
+        Quickshell.execDetached(argv);
+    }
+
+    function handleNormal(name: string): void {
+        let r = null;
+        if (name === "down" || name === "up")
+            r = AN.move(nav, rows, name === "down" ? 1 : -1);
+        else if (name === "left" || name === "right")
+            r = AN.change(nav, rows, name === "right" ? 1 : -1, powerActions);
+        else if (name === "activate")
+            r = AN.activate(nav, rows, powerActions);
+        if (!r)
+            return;
+        nav = r.nav;
+        if (r.effect && r.effect.type === "insert")
+            vimNav.mode = "insert";
+        else if (r.effect && r.effect.type === "power")
+            runPower(r.effect.action);
+    }
+
+    // PAM refuses to start without its config; never lock into a dead end.
+    FileView {
+        id: pamFile
+
+        // Re-read now (blocking), so a file installed after startup counts.
+        function check(): bool {
+            reload();
+            return text() !== "";
+        }
+
+        path: root.pamDir + "/" + root.pamConfig
+        blockAllReads: true
+        printErrors: false
+    }
+
+    PamAuth {
+        id: pam
+
+        mock: root.mock
+        config: root.pamConfig
+        configDirectory: root.pamDir
+        onSucceeded: root.unlock()
+    }
+
+    VimNav {
+        id: vimNav
+
+        hasInput: true
+        mode: "insert"
+        onAction: (name, count) => {
+            if (mode === "normal")
+                root.handleNormal(name);
+        }
+        onCloseRequested: root.nav = AN.cancel(root.nav).nav
+    }
+
+    Component.onCompleted: {
+        Logind.enabled = true;
+        if (Config.get("lock.relockOnStart", true) && ShellState.get("locked", false) === true) {
+            console.warn("neoshell: shell restarted while locked; locking again");
+            lock();
+        }
+    }
+    Component.onDestruction: Logind.enabled = false
+
+    Connections {
+        target: Logind
+
+        function onSleepRequested(): void {
+            root.lock();
+        }
+        function onLockRequested(): void {
+            root.lock();
+        }
+        function onUnlockRequested(): void {
+            // loginctl unlock-session: only honoured in mock (dev) mode, a
+            // real unlock needs the password.
+            if (root.mock && root.locked)
+                root.unlock();
+        }
+    }
+
+    WlSessionLock {
+        id: sessionLock
+
+        locked: root.locked
+        onSecureChanged: Logind.lockReady = secure && root.locked
+
+        WlSessionLockSurface {
+            id: surface
+
+            readonly property bool primary: screen && (screen.name === root.cardOutput || (root.cardOutput === "" || !Quickshell.screens.some(s => s.name === root.cardOutput)) && Quickshell.screens[0] === screen) // qmllint disable missing-property
+
+            color: "black"
+
+            Item {
+                anchors.fill: parent
+                focus: true
+                Keys.onPressed: event => vimNav.handle(event)
+
+                AuthScreen {
+                    anchors.fill: parent
+                    wallpaper: surface.screen ? Wallpaper.pathFor(surface.screen.name) : "" // qmllint disable missing-property
+                    card: surface.primary ? authCard : null
+                    layout: Niri.keyboardLayout
+                    battery: UPower.displayDevice && UPower.displayDevice.isLaptopBattery ? Math.round(UPower.displayDevice.percentage * 100) + "%" + (UPower.onBattery ? "" : " ⚡") : ""
+                    powerActions: root.powerActions
+                    powerIndex: root.nav.power
+                    powerSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "power"
+                    confirm: root.nav.confirm
+                    note: root.mock ? "MOCK" : ""
+                }
+
+                AuthCard {
+                    id: authCard
+
+                    visible: surface.primary
+                    nav: vimNav
+                    active: surface.primary
+                    auth: pam.auth
+                    userName: Quickshell.env("USER") || ""
+                    avatars: [Paths.home + "/.face", Paths.home + "/.face.icon"]
+                    layout: Niri.keyboardLayout
+                    fieldSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "password"
+                    onSubmitted: text => pam.submit(text)
+                }
+            }
+        }
+    }
+
+    IpcHandler {
+        target: "lock"
+
+        function lock(): string {
+            return root.lock();
+        }
+        function isLocked(): bool {
+            return root.locked;
+        }
+    }
+}

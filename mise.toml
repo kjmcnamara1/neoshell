@@ -35,6 +35,10 @@ description = "Run the shell inside a nested niri window (safe for lock/idle/pol
 # the nested niri stalls (new clients hang) whenever the host monitors are off.
 run = "vblank_mode=0 niri -c dev/niri-nested.kdl"
 
+[tasks."nested:auth"]
+description = "Nested niri with lock + idle on (dev/config-auth, short timeouts, NEOSHELL_AUTH_MOCK=1: password test)"
+run = "NEOSHELL_AUTH_MOCK=${NEOSHELL_AUTH_MOCK:-1} vblank_mode=0 niri -c dev/niri-auth.kdl"
+
 [tasks.logs]
 description = "Tail the running shell's log"
 run = 'qs -p "$QS_CONFIG_PATH" log -t 200'

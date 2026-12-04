@@ -1,0 +1,14 @@
+# Nested auth testing (dev/niri-auth.kdl, `mise run nested:auth`): lock, idle
+# and polkit with short timeouts. Never point the live shell at this.
+[modules.lock]
+enabled = true
+
+[modules.idle]
+enabled = true
+
+[idle]
+dim = 4
+lock = 12
+dpms = 8
+suspend = 0 # never suspend from a test
+

@@ -147,6 +147,59 @@ width = 380 # popup width in px; the history panel is 40 px wider
 # niri/layer-rules.kdl has the rule (delete it there to show them in screencasts).
 hideFromScreencast = true
 
+# Lockscreen (`nsh lock lock`, `nsh lock isLocked`): blurred wallpaper, clock,
+# the password card on the focused screen, power row (j/k rows, h/l actions,
+# Enter twice to confirm). Locks on `loginctl lock-session` and before sleep
+# (holds a logind sleep delay inhibitor while enabled). Off until cutover: DMS
+# locks the session now, and two lockers fight. Enabling it needs the PAM file
+# `/etc/pam.d/neoshell` (greeter/install.sh); without it `lock` refuses.
+# Recovery if the shell dies while locked: switch to a TTY, then
+# `systemctl --user restart neoshell` (it locks again, see relockOnStart).
+[modules.lock]
+enabled = false
+
+[lock]
+pamConfig = "neoshell" # PAM service name, a file in pamDir
+pamDir = "/etc/pam.d" # NEOSHELL_PAM_DIR overrides (tests)
+relockOnStart = true # lock again if the shell restarts while locked
+powerActions = ["suspend", "reboot", "poweroff"] # bottom row, left to right
+
+# Idle stages (`nsh idle status|inhibit true|toggleInhibit`): dim → lock → dpms
+# → suspend. Off until cutover: DMS manages idle and lock now, and running both
+# double-locks. The lock stage needs [modules.lock] enabled.
+[modules.idle]
+enabled = false
+
+[idle]
+# Seconds of idle before each stage, counted from the previous stage (0 = off).
+# `dim` is how long before the lock the screens start to dim.
+dim = 30
+lock = 300
+dpms = 300 # after lock
+suspend = 1200 # after dpms
+dimOpacity = 0.6 # black overlay at the end of the dim fade
+inhibitMedia = true # a playing MPRIS player inhibits idle
+# Regexes on niri window app_id (or title): any match inhibits idle.
+inhibitApps = ["^gamescope$", "^steam_app_.*", "^pyrogenesis$", "^ELDEN RING$"]
+
+# Polkit authentication agent (glass modal: message, action id, identity j/k,
+# password). Off by default: DMS is the registered agent now and only one agent
+# may own the session.
+[modules.polkit]
+enabled = false
+
+# greetd greeter (shell/greeter.qml; greeter/install.sh; `nsh greeter sync`).
+# Read by `nsh greeter sync` and the greeter itself.
+[greeter]
+# Synced theme/wallpaper/outputs the greeter (user `greeter`) can read.
+syncDir = "/var/lib/neoshell-greeter" # NEOSHELL_GREETER_DIR overrides
+# Last user + session (writable by `greeter`).
+cacheDir = "/var/cache/neoshell-greeter"
+# Users below this uid are hidden from the picker.
+minUid = 1000
+# Sessions from these directories (.desktop Name + Exec).
+sessionDirs = ["/usr/share/wayland-sessions"]
+
 # Clipboard history recording (wl-paste --watch → cliphist). Browsing history in
 # the launcher (`;`, `nsh clipboard toggle`) works without it. Off by default:
 # DMS currently owns clipboard history; enable after turning DMS's off.

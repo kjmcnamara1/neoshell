@@ -14,6 +14,7 @@ import qs.modules.colorpicker
 import qs.modules.wallpaper
 import qs.modules.outputs
 import qs.modules.notifications
+import qs.modules.lock
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
@@ -76,6 +77,13 @@ ShellRoot {
         active: Config.get("modules.outputs.enabled", true)
 
         OutputsSwitcher {}
+    }
+
+    // Off until cutover (DMS locks now); lock/idle/polkit are tested nested.
+    LazyLoader {
+        active: Config.get("modules.lock.enabled", false)
+
+        Lock {}
     }
 
     LazyLoader {

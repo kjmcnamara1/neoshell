@@ -23,7 +23,11 @@ TextInput {
         remove(0, cursorPosition);
     }
 
+    // Every key press, before nav sees it (AuthCard reads caps-lock from it).
+    signal keyEvent(var event)
+
     Keys.onPressed: event => {
+        root.keyEvent(event);
         if (root.nav)
             root.nav.handle(event);
     }
