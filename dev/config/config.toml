@@ -1,3 +1,6 @@
 # Sample config for the nested dev session (dev/niri-nested.kdl).
 [modules.demo]
 enabled = true
+
+[modules.wallpaper]
+enabled = true

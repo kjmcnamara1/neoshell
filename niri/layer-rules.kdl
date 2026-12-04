@@ -9,3 +9,11 @@ layer-rule {
     match namespace="^neoshell:launcher$"
     // focus-on-type-in-overview true
 }
+
+// Overview backdrop: the blurred wallpaper copy niri shows behind workspaces in
+// the overview and between them (only background-layer surfaces that ignore
+// exclusive zones can be placed there).
+layer-rule {
+    match namespace="^neoshell:backdrop$"
+    place-within-backdrop true
+}

@@ -8,11 +8,13 @@ import qs.modules.demo
 import qs.modules.osd
 import qs.modules.bar
 import qs.modules.launcher
+import qs.modules.wallpaper
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
-    // brightness, location, weather), so create them even when no module uses them.
-    readonly property var services: [Audio, Brightness, Location, Weather, Ai]
+    // brightness, location, weather, wallpaper, theme), so create them even when
+    // no module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Wallpaper, Theming]
 
     ShellIpc {}
 
@@ -33,6 +35,15 @@ ShellRoot {
 
         Launcher {}
     }
+
+    LazyLoader {
+        active: Config.get("modules.wallpaper.enabled", false)
+
+        WallpaperLayers {}
+    }
+
+    // The picker works with or without the wallpaper module (it sets state).
+    Carousel {}
 
     LazyLoader {
         active: Config.get("modules.demo.enabled", false)

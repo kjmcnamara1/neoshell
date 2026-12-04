@@ -57,6 +57,8 @@ enabled = false
 default = ""
 # Carousel sources after the theme's backgrounds/ (searched recursively).
 dirs = ["~/Pictures/walls"]
+# Blurred copy of the wallpaper behind niri's overview (neoshell:backdrop).
+backdrop = true
 # Thumbnail height in the carousel, px.
 thumbHeight = 160
 
