@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Monitor profiles for niri: save, list, match and apply output layouts.
-  nsh-outputs current | list | match | save NAME | delete NAME
+  nsh-outputs current | list | match [--prefer NAME] | save NAME | delete NAME
   nsh-outputs toml NAME | render NAME | apply NAME [--dry-run]
   (--niri-json FILE replaces `niri msg --json outputs`, for tests)
 
@@ -147,10 +147,11 @@ def toml_profiles(profiles: dict, prefix: str) -> str:
     return "\n".join(chunks)
 
 
-def match(profiles: dict, ids: list) -> str:
-    """Pure: the profile whose output set equals ids ("" if none; first by name)."""
+def match(profiles: dict, ids: list, prefer: str = "") -> str:
+    """Pure: the profile whose output set equals ids ("" if none). `prefer` wins
+    if it matches too, else the first by name."""
     want = set(ids)
-    for name in sorted(profiles):
+    for name in ([prefer] if prefer in profiles else []) + sorted(profiles):
         if {o["id"] for o in profiles[name]} == want:
             return name
     return ""
@@ -261,7 +262,7 @@ def run(args) -> dict | str:
     profiles, source = all_profiles(cfg)
     if args.cmd in ("list", "match"):
         current = from_niri(read_niri(args.niri_json))
-        name = match(profiles, [o["id"] for o in current])
+        name = match(profiles, [o["id"] for o in current], args.prefer)
         if args.cmd == "match":
             return {"ok": True, "profile": name}
         return {"ok": True, "current": current, "match": name, "target": str(target_path(cfg)),
@@ -301,6 +302,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", choices=["current", "list", "match", "save", "delete", "toml", "render", "apply"])
     ap.add_argument("name", nargs="?", default="")
+    ap.add_argument("--prefer", default="", help="list/match: keep this profile when several match")
     ap.add_argument("--dry-run", action="store_true", help="apply: validate only")
     ap.add_argument("--niri-json", default=None, help="read outputs from this file instead of niri")
     args = ap.parse_args()

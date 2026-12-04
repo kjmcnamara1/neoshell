@@ -68,6 +68,8 @@ class Pure(unittest.TestCase):
         self.assertEqual(out.match(p, ["y", "x"]), "b")
         self.assertEqual(out.match(p, ["x"]), "a")
         self.assertEqual(out.match(p, ["z"]), "")
+        self.assertEqual(out.match(p, ["x", "y"], prefer="c"), "c")
+        self.assertEqual(out.match(p, ["x", "y"], prefer="a"), "b")
 
     def test_check_output(self):
         with self.assertRaises(out.OutputsError):
