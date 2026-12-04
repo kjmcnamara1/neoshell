@@ -164,6 +164,7 @@ TestCase {
         compare(r(":smile"), ["unicode", "smile"]);
         compare(r("?screenshot"), ["keys", "screenshot"]);
         compare(r("; hello"), ["clipboard", "hello"]);
+        compare(r("#ff"), ["colors", "ff"]);
         compare(L.byName(ps, "keys").prefix[0], "?");
         compare(L.byName(ps, "nope"), null);
         // Every provider has the registry shape.
@@ -284,6 +285,24 @@ TestCase {
         compare(res.length, 1);
         p.activate(res[0], {}, ctx);
         compare(ctx.log, [["focus", 7]]);
+    }
+
+    function test_colors_provider() {
+        const ctx = fakeCtx({
+            colors: ["#3a7bd5", "#e94e1b", "garbage"]
+        });
+        const p = L.byName(R.list, "colors");
+        const all = p.query("", ctx);
+        compare(all.map(i => i.title), ["#3a7bd5", "#e94e1b"]);
+        compare(all[0].glyphColor, "#3a7bd5");
+        compare(all[0].subtitle, "rgb(58, 123, 213) · hsl(215, 65%, 53%)");
+        compare(p.query("e94", ctx).map(i => i.title), ["#e94e1b"]);
+        p.activate(all[1], {}, ctx);
+        const acts = p.actions(all[0], ctx);
+        compare(acts.map(a => a.title), ["#3a7bd5", "rgb(58, 123, 213)", "hsl(215, 65%, 53%)"]);
+        p.activate(acts[2], {}, ctx);
+        compare(ctx.log, [["copy", "#e94e1b"], ["copy", "hsl(215, 65%, 53%)"]]);
+        compare(p.query("", fakeCtx()), []);
     }
 
     function test_files_provider() {

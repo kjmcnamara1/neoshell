@@ -14,7 +14,7 @@ import "providers/registry.js" as Registry
 
 // Spotlight launcher on the focused output. The query's prefix picks a provider
 // (providers/registry.js); launcher.js holds the tested logic.
-// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|keys|clipboard> | close
+// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|keys|clipboard|colors> | close
 Scope {
     id: root
 
@@ -80,6 +80,7 @@ Scope {
             windows: Niri.windows,
             unicode: root.unicode,
             binds: root.binds,
+            colors: ShellState.get("colorHistory", []),
             frecency: root.frecency,
             now: Date.now(),
             home: Paths.home,
@@ -198,6 +199,14 @@ Scope {
                 root.hide();
             else
                 root.show(root.modeText("clipboard"));
+        }
+    }
+
+    Connections {
+        target: ShellState
+
+        function onLauncherRequested(mode: string): void {
+            root.show(root.modeText(mode));
         }
     }
 
@@ -503,7 +512,7 @@ Scope {
                                     anchors.centerIn: parent
                                     visible: !!row.modelData.glyph
                                     text: row.modelData.glyph ?? ""
-                                    color: Theme.fg
+                                    color: row.modelData.glyphColor ?? Theme.fg
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 22
                                 }

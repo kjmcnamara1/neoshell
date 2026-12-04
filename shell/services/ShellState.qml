@@ -14,6 +14,10 @@ Singleton {
     // Set when state.json exists but cannot be read: saving would clobber it.
     property bool readOnly: false
 
+    // A module asks the launcher to open in a provider mode (e.g. `colors` from
+    // `nsh colorpicker history`) without holding a reference to it.
+    signal launcherRequested(string mode)
+
     function get(key: string, fallback: var): var {
         return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
     }

@@ -8,6 +8,7 @@
 .import "unicode.js" as Unicode
 .import "keys.js" as Keys
 .import "clipboard.js" as Clipboard
+.import "colors.js" as Colors
 
 // The launcher's provider table. Each provider:
 //   name, prefix: [strings] ("" = default), hint (placeholder), debounce (ms, optional),
@@ -16,9 +17,9 @@
 //   actions(item, ctx) -> items  (optional: the `l` sub-list)
 //   copyText(item) -> string     (optional: what `y` copies; default item.title)
 //   remove(item, query, ctx), wipe(query, ctx) -> items|null  (optional: dd/x, X)
-// Items: {id, title, subtitle, icon, glyph?, thumb? (clipboard image), ...provider data}.
+// Items: {id, title, subtitle, icon, glyph?, glyphColor?, thumb? (clipboard image), ...provider data}.
 // ctx (built by Launcher.qml, faked in tests): apps, windows, unicode, binds,
-//   frecency, now, home, shell, terminal (argv prefix), deliver(items),
+//   colors (colour picker history), frecency, now, home, shell, terminal (argv prefix), deliver(items),
 //   run(key, argv, onStdout) (supersedes the previous run with that key),
 //   exec(argv), copy(text), launched(id), focusWindow(id), clip (nsh-clip argv or null).
-const list = [Apps.provider, Run.provider, Calc.provider, Windows.provider, Files.provider, Unicode.provider, Keys.provider, Clipboard.provider];
+const list = [Apps.provider, Run.provider, Calc.provider, Windows.provider, Files.provider, Unicode.provider, Keys.provider, Clipboard.provider, Colors.provider];

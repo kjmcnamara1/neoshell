@@ -13,7 +13,7 @@ import "colorpicker.js" as C
 // (11×11 device px at 12×) follows the mouse; hjkl nudge 1 device px, HJKL 10; Tab
 // cycles hex → rgb → hsl; Enter/click copies (wl-copy) and records the hex in a
 // 20-entry history in state; Esc cancels.
-// nsh colorpicker pick <hex|rgb|hsl> | history
+// nsh colorpicker pick <hex|rgb|hsl> | history (opens the launcher's `#` list)
 Scope {
     id: root
 
@@ -87,8 +87,9 @@ Scope {
             root.pick(format);
         }
 
-        // Recent picks, newest first, one hex per line.
+        // Opens the history in the launcher (`#`); also returns it, newest first.
         function history(): string {
+            ShellState.launcherRequested("colors");
             return ShellState.get("colorHistory", []).join("\n");
         }
     }
