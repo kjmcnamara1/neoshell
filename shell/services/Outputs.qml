@@ -52,12 +52,16 @@ Singleton {
         job.running = true;
     }
 
-    function finished(text: string): void {
+    function finished(text: string, code: int): void {
         const r = running;
         running = null;
         let res = null;
+        const raw = code === 0 && (r.args[0] === "toml" || r.args[0] === "render");
         try {
-            res = JSON.parse(text);
+            res = raw ? {
+                ok: true,
+                text: text
+            } : JSON.parse(text);
         } catch (e) {
             res = {
                 ok: false,
@@ -76,7 +80,7 @@ Singleton {
     }
 
     function refresh(): void {
-        run(["list"], res => {
+        run(["list", "--prefer", active], res => {
             if (res.ok)
                 root.listing = res;
         });
@@ -108,8 +112,20 @@ Singleton {
     }
 
     function remove(name: string): string {
-        run(["delete", name], () => root.refresh());
+        run(["delete", name], res => {
+            if (res.ok && name === root.active)
+                ShellState.set("outputsProfile", null);
+            root.refresh();
+        });
         return "deleting " + name;
+    }
+
+    // Copy a profile's TOML (for config.toml) to the clipboard.
+    function yank(name: string): void {
+        run(["toml", name], res => {
+            if (res.ok)
+                Quickshell.clipboardText = res.text;
+        });
     }
 
     // Free name for "new from current": profile-1, profile-2, ...
@@ -121,7 +137,7 @@ Singleton {
     }
 
     function autoSwitch(): void {
-        run(["match"], res => {
+        run(["match", "--prefer", active], res => {
             if (!res.ok || res.profile === "" || res.profile === root.active)
                 return;
             console.info("outputs: screens changed, applying", res.profile);
@@ -159,7 +175,7 @@ Singleton {
         stdout: StdioCollector {
             id: out
         }
-        onExited: root.finished(out.text)
+        onExited: code => root.finished(out.text, code)
     }
 
     IpcHandler {

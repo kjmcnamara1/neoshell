@@ -260,3 +260,7 @@ play_pause = ["Space"]
 volume_up = ["+", "="]
 volume_down = ["-"]
 refresh = ["r"]
+
+# Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
+[keys.outputs]
+new = ["n"] # save the current layout as a new profile

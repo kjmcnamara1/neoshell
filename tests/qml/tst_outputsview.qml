@@ -1,0 +1,66 @@
+import QtQuick
+import QtTest
+import "../../shell/modules/outputs/outputsview.js" as V
+
+TestCase {
+    name: "OutputsView"
+
+    function test_logicalSize() {
+        compare(V.logicalSize({
+            mode: "3840x2160@59.997",
+            scale: 1.5
+        }, {}), [2560, 1440]);
+        compare(V.logicalSize({
+            mode: "1920x1080@60.000",
+            scale: 1,
+            transform: "flipped-90"
+        }, {}), [1080, 1920]);
+        compare(V.logicalSize({
+            id: "a",
+            mode: ""
+        }, {
+            a: [800, 600]
+        }), [800, 600]);
+        compare(V.logicalSize({
+            id: "b"
+        }, {}), [1920, 1080]);
+    }
+
+    function test_rectsFitAndCentre() {
+        const r = V.rects([
+            {
+                id: "L",
+                mode: "1000x500",
+                scale: 1,
+                position: [0, 0]
+            },
+            {
+                id: "R",
+                mode: "1000x500",
+                scale: 1,
+                position: [1000, 0]
+            },
+            {
+                id: "off",
+                enabled: false,
+                mode: "1000x500",
+                position: [5000, 0]
+            }
+        ], {}, 200, 200);
+        compare(r.length, 2);
+        compare(r[0].x, 0);
+        compare(r[0].w, 100);
+        compare(r[0].y, 75); // 2000×500 into 200×200: k = 0.1, 50 high, centred
+        compare(r[1].x, 100);
+    }
+
+    function test_rectsEmpty() {
+        compare(V.rects([], {}, 100, 100), []);
+        compare(V.rects(null, {}, 100, 100), []);
+    }
+
+    function test_shortName() {
+        compare(V.shortName("Dell Inc. DELL S3221QS ABC"), "DELL S3221QS");
+        compare(V.shortName("HDMI-A-1"), "HDMI-A-1");
+    }
+}

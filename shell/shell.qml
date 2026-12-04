@@ -12,6 +12,7 @@ import qs.modules.dashboard
 import qs.modules.screenshot
 import qs.modules.colorpicker
 import qs.modules.wallpaper
+import qs.modules.outputs
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
@@ -65,6 +66,12 @@ ShellRoot {
 
     // The picker works with or without the wallpaper module (it sets state).
     Carousel {}
+
+    LazyLoader {
+        active: Config.get("modules.outputs.enabled", true)
+
+        OutputsSwitcher {}
+    }
 
     LazyLoader {
         active: Config.get("modules.demo.enabled", false)
