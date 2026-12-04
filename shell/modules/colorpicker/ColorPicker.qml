@@ -10,7 +10,7 @@ import qs.components
 import "colorpicker.js" as C
 
 // Colour picker over the shared frozen frame (components/FreezeOverlay). A loupe
-// (11×11 device px at 12×) follows the mouse; hjkl nudge 1 px, HJKL 10 px; Tab
+// (11×11 device px at 12×) follows the mouse; hjkl nudge 1 device px, HJKL 10; Tab
 // cycles hex → rgb → hsl; Enter/click copies (wl-copy) and records the hex in a
 // 20-entry history in state; Esc cancels.
 // nsh colorpicker pick <hex|rgb|hsl> | history
@@ -21,6 +21,9 @@ Scope {
     property string fmt: "hex"
     // {r, g, b} under the cursor, sampled from the frozen frame; null until known
     property var current: null
+    // output name -> real scale (frame device px / logical px). Not
+    // ShellScreen.devicePixelRatio: that is the integer wl_output scale (2 at 1.5).
+    property var scales: ({})
 
     function pick(f: string): void {
         if (overlay.active)
@@ -40,8 +43,27 @@ Scope {
         const b = overlay.bounds;
         if (!b)
             return;
-        overlay.cursorX = Math.min(Math.max(x, b.x), b.x + b.width - 1);
-        overlay.cursorY = Math.min(Math.max(y, b.y), b.y + b.height - 1);
+        overlay.cursorX = Math.min(Math.max(x, b.x), b.x + b.width - 0.01);
+        overlay.cursorY = Math.min(Math.max(y, b.y), b.y + b.height - 0.01);
+    }
+
+    // Nudges step whole device pixels (on a 1.5-scaled output 1 logical px would
+    // skip every third one), landing on the pixel's centre.
+    function nudge(dx: real, dy: real): void {
+        const cx = overlay.cursorX, cy = overlay.cursorY;
+        let o = {
+            x: 0,
+            y: 0,
+            k: 1
+        };
+        for (const s of Quickshell.screens)
+            if (cx >= s.x && cx < s.x + s.width && cy >= s.y && cy < s.y + s.height)
+                o = {
+                    x: s.x,
+                    y: s.y,
+                    k: scales[s.name] || 1
+                };
+        moveTo(o.x + (Math.floor((cx - o.x) * o.k) + dx + 0.5) / o.k, o.y + (Math.floor((cy - o.y) * o.k) + dy + 0.5) / o.k);
     }
 
     function commit(): void {
@@ -78,10 +100,10 @@ Scope {
         plainStep: 1
         shiftStep: 10
         decoration: loupeComponent
-        onHovered: (x, y) => root.moveTo(Math.floor(x), Math.floor(y))
-        onNudged: (dx, dy) => root.moveTo(overlay.cursorX + dx, overlay.cursorY + dy)
+        onHovered: (x, y) => root.moveTo(x, y)
+        onNudged: (dx, dy) => root.nudge(dx, dy)
         onReleased: (x, y) => {
-            root.moveTo(Math.floor(x), Math.floor(y));
+            root.moveTo(x, y);
             Qt.callLater(root.commit);
         }
         onCancelled: overlay.active = false
@@ -131,6 +153,7 @@ Scope {
                 if (!frame)
                     return;
                 const name = frame.screen.name;
+                root.scales[name] = frame.view.sourceSize.width / frame.screen.width;
                 frame.view.grabToImage(res => {
                     const path = Paths.cacheDir + "/colorpicker-" + name + ".png";
                     if (!res.saveToFile(path)) {
@@ -139,7 +162,7 @@ Scope {
                     }
                     deco.file = "file://" + path + "?" + Date.now();
                     sampler.loadImage(deco.file);
-                }, dev);
+                });
             }
 
             Canvas {
