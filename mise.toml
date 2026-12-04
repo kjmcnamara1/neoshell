@@ -35,6 +35,14 @@ description = "Run the shell inside a nested niri window (safe for lock/idle/pol
 # the nested niri stalls (new clients hang) whenever the host monitors are off.
 run = "vblank_mode=0 niri -c dev/niri-nested.kdl"
 
+[tasks."nested:auth"]
+description = "Nested niri with lock + idle on (dev/config-auth, short timeouts, NEOSHELL_AUTH_MOCK=1: password test)"
+run = "NEOSHELL_AUTH_MOCK=${NEOSHELL_AUTH_MOCK:-1} vblank_mode=0 niri -c dev/niri-auth.kdl"
+
+[tasks."greeter:mock"]
+description = "Greeter in a nested niri, mock mode (password test; launches only logged)"
+run = "helpers/nsh-greeter sync --dir dev/state/greeter/sync && vblank_mode=0 niri -c dev/niri-greeter.kdl"
+
 [tasks.logs]
 description = "Tail the running shell's log"
 run = 'qs -p "$QS_CONFIG_PATH" log -t 200'
@@ -89,4 +97,4 @@ run = "bin/nsh doctor"
 [tasks."install:user"]
 description = "Write the systemd user unit (runs qs under `mise exec`); does not enable it"
 run = "bin/nsh install user"
-# Later milestones add: greeter:mock (M14), gen:unicode (M3), install:greeter (M14).
+# install:greeter is deliberately not a task: greeter/install.sh needs sudo and the owner's OK.

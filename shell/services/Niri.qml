@@ -17,6 +17,8 @@ Singleton {
     // [{id, title, app_id, workspace_id, is_focused, is_urgent}]
     readonly property var windows: state.windows
     readonly property var focusedWindow: N.focusedWindow(state)
+    // Active keyboard layout name ("English (US)"), "" until niri reports it.
+    readonly property string keyboardLayout: N.currentLayout(state)
     property int failures: 0
 
     // The ShellScreen of the focused output, else the first screen.

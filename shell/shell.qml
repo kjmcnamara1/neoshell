@@ -14,12 +14,15 @@ import qs.modules.colorpicker
 import qs.modules.wallpaper
 import qs.modules.outputs
 import qs.modules.notifications
+import qs.modules.lock
+import qs.modules.idle
+import qs.modules.polkit
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
     // brightness, location, weather, ai, clipboard, wallpaper, theme, gamma,
-    // outputs, notifications), so create them even when no module uses them.
-    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs]
+    // outputs, notifications, idle), so create them even when no module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs, Idle]
 
     ShellIpc {}
 
@@ -76,6 +79,28 @@ ShellRoot {
         active: Config.get("modules.outputs.enabled", true)
 
         OutputsSwitcher {}
+    }
+
+    // Off until cutover (DMS locks now); lock/idle/polkit are tested nested.
+    LazyLoader {
+        active: Config.get("modules.lock.enabled", false)
+
+        Lock {}
+    }
+
+    // Idle stages run in the Idle service (gated on the same flag); this is the
+    // dim stage's overlay.
+    LazyLoader {
+        active: Config.get("modules.idle.enabled", false)
+
+        DimOverlay {}
+    }
+
+    // Off by default: DMS is the session's polkit agent (one per session).
+    LazyLoader {
+        active: Config.get("modules.polkit.enabled", false)
+
+        Polkit {}
     }
 
     LazyLoader {

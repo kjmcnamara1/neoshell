@@ -1,0 +1,6 @@
+# Test-only PAM service for nested lockscreen tests (NEOSHELL_PAM_DIR=dev/pam,
+# [lock] pamConfig = "neoshell-unix"): pam_unix checks the current user's own
+# password through the setuid unix_chkpwd helper, so it works unprivileged. No
+# faillock, so wrong test passwords cannot lock the account.
+auth required pam_unix.so
+account required pam_permit.so

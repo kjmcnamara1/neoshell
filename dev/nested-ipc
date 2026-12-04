@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# IPC into a qs instance running inside a nested niri, refusing anything else.
+#   dev/nested-ipc <nested-niri-pid> <qs-pid> <target> <function> [args...]
+# Use it for every call that can lock or act on the session (lock, idle, power):
+# it checks that <nested-niri-pid> is a niri started from this repo's dev/*.kdl
+# as a client of the live compositor, and that the qs instance's WAYLAND_DISPLAY
+# (socket served by that niri) and NIRI_SOCKET are the nested ones (never
+# the live display, $NEOSHELL_LIVE_DISPLAY, default wayland-1).
+set -euo pipefail
+
+die() {
+    echo "nested-ipc: REFUSED: $*" >&2
+    exit 3
+}
+
+[ $# -ge 4 ] || {
+    echo "usage: dev/nested-ipc <nested-niri-pid> <qs-pid> <target> <function> [args...]" >&2
+    exit 2
+}
+niri_pid=$1 qs_pid=$2
+shift 2
+live=${NEOSHELL_LIVE_DISPLAY:-wayland-1}
+repo=$(cd "$(dirname "$0")/.." && pwd)
+
+envof() { tr '\0' '\n' <"/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -n1; }
+
+[[ $niri_pid =~ ^[0-9]+$ && $qs_pid =~ ^[0-9]+$ ]] || die "pids must be numbers"
+[ -r "/proc/$niri_pid/cmdline" ] || die "niri pid $niri_pid not running"
+cmd=$(tr '\0' ' ' <"/proc/$niri_pid/cmdline")
+[[ $cmd == niri\ * || $cmd == */niri\ * ]] || die "pid $niri_pid is not niri: $cmd"
+[[ $cmd == *" -c $repo/dev/"*.kdl* || ($cmd == *" -c dev/"*.kdl* && $(readlink "/proc/$niri_pid/cwd") == "$repo") ]] ||
+    die "niri $niri_pid not started from $repo/dev/*.kdl: $cmd"
+[ "$(envof "$niri_pid" WAYLAND_DISPLAY)" = "$live" ] || die "niri $niri_pid is not nested inside $live"
+
+[ -r "/proc/$qs_pid/environ" ] || die "qs pid $qs_pid not running"
+qs_wd=$(envof "$qs_pid" WAYLAND_DISPLAY)
+qs_ns=$(envof "$qs_pid" NIRI_SOCKET)
+[ -n "$qs_wd" ] && [ "$qs_wd" != "$live" ] || die "qs $qs_pid is on the live display ($qs_wd)"
+[[ $qs_ns == *".$niri_pid.sock" ]] || die "qs $qs_pid NIRI_SOCKET ($qs_ns) is not niri $niri_pid's"
+
+# niri double-forks its spawns, so check socket ownership instead of ancestry.
+owner=$(ss -xlp 2>/dev/null | awk -v s="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$qs_wd" '$5 == s' | grep -o 'pid=[0-9]*' | head -n1)
+[ "$owner" = "pid=$niri_pid" ] || die "$qs_wd is not served by niri $niri_pid (${owner:-no owner})"
+
+exec env WAYLAND_DISPLAY="$qs_wd" NIRI_SOCKET="$qs_ns" qs ipc --pid "$qs_pid" call -- "$@"

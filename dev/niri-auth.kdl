@@ -1,0 +1,28 @@
+// Nested niri for lockscreen / idle / polkit testing (`mise run nested:auth`).
+// Config dev/config-auth (lock + idle on, short timeouts). Set the env before
+// starting niri; spawn-sh-at-startup inherits it:
+//   NEOSHELL_STATE_DIR   scratch state dir (default dev/state-auth)
+//   NEOSHELL_AUTH_MOCK=1 password `test`, power actions only logged
+//   NEOSHELL_PAM_DIR     PAM config dir (dev/pam + pamConfig neoshell-unix)
+//   NEOSHELL_LOGIND_FAKE file of fake gdbus lines instead of real logind
+//   NEOSHELL_NESTED_ENV  file to dump the nested env into (for dev/nested-ipc)
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+    }
+}
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+include "../niri/layer-rules.kdl"
+
+spawn-sh-at-startup "env > ${NEOSHELL_NESTED_ENV:-/dev/null}; NEOSHELL_OUTPUTS_TARGET=$NEOSHELL_ROOT/dev/state-auth/outputs.kdl NEOSHELL_CONFIG_DIR=${NEOSHELL_CONFIG_DIR:-$NEOSHELL_ROOT/dev/config-auth} NEOSHELL_STATE_DIR=${NEOSHELL_STATE_DIR:-$NEOSHELL_ROOT/dev/state-auth} NEOSHELL_CACHE_DIR=$NEOSHELL_ROOT/dev/cache qs -p $NEOSHELL_ROOT/shell/shell.qml"
+
+binds {
+    Mod+Return hotkey-overlay-title="Terminal" { spawn-sh "${TERMINAL:-ghostty}"; }
+    Mod+Shift+E hotkey-overlay-title="Quit nested niri" { quit skip-confirmation=true; }
+}

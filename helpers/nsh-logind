@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""logind events for the lockscreen, one word per line on stdout.
+  nsh-logind watch     sleep | wake | lock | unlock  (this session only)
+  nsh-logind inhibit   hold a sleep delay inhibitor until killed
+
+`watch` runs `gdbus monitor --system --dest org.freedesktop.login1` and maps
+  Manager.PrepareForSleep (true,)  -> sleep
+  Manager.PrepareForSleep (false,) -> wake
+  Session.Lock ()   on our session -> lock    (`loginctl lock-session`)
+  Session.Unlock () on our session -> unlock
+Our session: $XDG_SESSION_ID, else the user's display session.
+
+$NEOSHELL_LOGIND_FAKE=<file> replaces gdbus (dev/tests): `watch` reads
+gdbus-shaped lines from that file (a FIFO works; it is reopened at EOF) with
+session path $NEOSHELL_LOGIND_SESSION (default /fake/session), and `inhibit`
+holds nothing real. Never triggers sleep itself.
+
+Both modes exit with their parent (PR_SET_PDEATHSIG, kept across exec), so a
+crashed shell never leaves a sleep inhibitor behind; `inhibit` also ends when
+its stdin closes.
+"""
+
+import ctypes
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+
+DEST = "org.freedesktop.login1"
+LINE = re.compile(r"^(?P<path>/\S+): org\.freedesktop\.login1\.(?P<iface>Manager|Session)\.(?P<member>\w+) \((?P<args>.*)\)\s*$")
+OBJPATH = re.compile(r"objectpath '([^']+)'")
+
+
+def parse(line, session):
+    """One gdbus monitor line -> event word or None."""
+    m = LINE.match(line.strip())
+    if not m:
+        return None
+    iface, member, args = m["iface"], m["member"], m["args"].strip()
+    if iface == "Manager" and member == "PrepareForSleep":
+        return "sleep" if args.startswith("true") else "wake" if args.startswith("false") else None
+    if iface == "Session" and m["path"] == session and member in ("Lock", "Unlock"):
+        return member.lower()
+    return None
+
+
+def gdbus_call(path, method, *args):
+    out = subprocess.run(
+        ["gdbus", "call", "--system", "--dest", DEST, "--object-path", path, "--method", method, *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return out.stdout if out.returncode == 0 else ""
+
+
+def session_path():
+    sid = os.environ.get("XDG_SESSION_ID", "")
+    out = ""
+    if sid:
+        out = gdbus_call("/org/freedesktop/login1", "org.freedesktop.login1.Manager.GetSession", sid)
+    if not out:
+        out = gdbus_call(
+            "/org/freedesktop/login1/user/self",
+            "org.freedesktop.DBus.Properties.Get",
+            "org.freedesktop.login1.User",
+            "Display",
+        )
+    m = OBJPATH.search(out)
+    return m.group(1) if m else ""
+
+
+def die_with_parent():
+    """SIGTERM this process when the shell that started it dies."""
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+
+
+def emit(word):
+    print(word, flush=True)
+
+
+def fake_lines(path):
+    while True:
+        with open(path, encoding="utf-8") as f:
+            yield from f
+        time.sleep(0.2)
+
+
+def watch():
+    fake = os.environ.get("NEOSHELL_LOGIND_FAKE", "")
+    if fake:
+        session = os.environ.get("NEOSHELL_LOGIND_SESSION", "/fake/session")
+        lines = fake_lines(fake)
+        proc = None
+    else:
+        session = session_path()
+        if not session:
+            print("nsh-logind: no logind session found; Lock/Unlock ignored", file=sys.stderr)
+        proc = subprocess.Popen(
+            ["gdbus", "monitor", "--system", "--dest", DEST],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        lines = proc.stdout
+    try:
+        for line in lines:
+            word = parse(line, session)
+            if word:
+                emit(word)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if proc:
+            proc.terminate()
+    return 0 if proc is None else proc.wait()
+
+
+def inhibit():
+    if os.environ.get("NEOSHELL_LOGIND_FAKE"):
+        emit("inhibit fake")
+        try:
+            # Until the shell closes stdin (or dies); bounded chunks, never all of it.
+            while sys.stdin.buffer.read1(4096):
+                pass
+        except KeyboardInterrupt:
+            pass
+        return 0
+    # `cat` holds the inhibitor until stdin (the shell's pipe) closes.
+    os.execvp(
+        "systemd-inhibit",
+        [
+            "systemd-inhibit",
+            "--what=sleep",
+            "--mode=delay",
+            "--who=neoshell",
+            "--why=Lock the screen before sleep",
+            "cat",
+        ],
+    )
+    return 1
+
+
+def main(argv):
+    die_with_parent()
+    if argv[1:] == ["watch"]:
+        return watch()
+    if argv[1:] == ["inhibit"]:
+        return inhibit()
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

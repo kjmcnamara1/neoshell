@@ -183,8 +183,9 @@ neoshell/
 | `brightness` | `up(step:int)`, `down(step:int)` |
 | `wallpaper` | `toggleCarousel()`, `set(path:string)`, `setFor(output:string, path:string)`, `next()`, `random()` |
 | `theme` | `set(name:string)`, `fromWallpaper(on:bool)`, `list(): string`, `reload()` |
-| `lock` | `lock()`, `isLocked(): bool` |
+| `lock` | `lock(): string` (refuses without the PAM file), `isLocked(): bool` |
 | `idle` | `inhibit(on:bool)`, `toggleInhibit()`, `status(): string` |
+| `polkit` | `isOpen(): bool`, `state(): string`, `mock(): string` (only with `NEOSHELL_POLKIT_MOCK=1`) |
 | `gamma` | `mode(m:string)` (auto, manual, off), `temp(k:int)`, `toggle()` |
 | `outputs` | `toggle()` (switcher UI), `apply(profile:string)`, `cycle()`, `save(name:string)`, `list(): string` |
 | `screenshot` | `region()`, `window()`, `output()`, `all()`, `ocr()`, `qr()` |

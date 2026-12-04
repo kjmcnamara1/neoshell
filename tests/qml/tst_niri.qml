@@ -205,4 +205,23 @@ TestCase {
         });
         compare(JSON.stringify(before), snapshot);
     }
+
+    function test_keyboardLayouts() {
+        let s = N.reduce(N.empty(), {
+            KeyboardLayoutsChanged: {
+                keyboard_layouts: {
+                    names: ["English (US)", "German"],
+                    current_idx: 0
+                }
+            }
+        });
+        compare(N.currentLayout(s), "English (US)");
+        s = N.reduce(s, {
+            KeyboardLayoutSwitched: {
+                idx: 1
+            }
+        });
+        compare(N.currentLayout(s), "German");
+        compare(N.currentLayout(N.empty()), "");
+    }
 }

@@ -1,0 +1,43 @@
+// niri config for the neoshell greeter. greeter/install.sh installs it as
+// /etc/greetd/neoshell/niri.kdl and greetd runs `niri -c` on it as user
+// `greeter`. The greeter quits this niri after greetd launches your session.
+// Monitor layout + theme/wallpaper come from `nsh greeter sync`
+// (/var/lib/neoshell-greeter, created by install.sh).
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+input {
+    keyboard {
+        xkb {
+            // layout "us"
+        }
+        numlock
+    }
+    touchpad {
+        tap
+        natural-scroll
+    }
+}
+
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+layout {
+    background-color "#000000"
+}
+
+// Your neoshell monitor layout (install.sh writes a placeholder until the
+// first `nsh greeter sync`; niri refuses a missing include).
+include "/var/lib/neoshell-greeter/outputs.kdl"
+
+spawn-sh-at-startup "NEOSHELL_CONFIG_DIR=/var/lib/neoshell-greeter NEOSHELL_GREETER_DIR=/var/lib/neoshell-greeter NEOSHELL_STATE_DIR=/var/cache/neoshell-greeter NEOSHELL_CACHE_DIR=/var/cache/neoshell-greeter qs -p /usr/share/neoshell/shell/greeter.qml"
+
+binds {
+    // Restart the greeter (greetd starts it again) if it ever wedges.
+    Ctrl+Alt+Delete { quit skip-confirmation=true; }
+}

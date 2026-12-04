@@ -1,0 +1,4 @@
+#%PAM-1.0
+# /etc/pam.d/neoshell: the neoshell lockscreen (PamContext config "neoshell").
+# Installed by greeter/install.sh. Same password checks as a console login.
+auth       include      login

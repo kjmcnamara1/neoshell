@@ -7,13 +7,18 @@
 //   focusedOutput: "DP-2" | "",
 //   workspaces: [{id, idx, name, output, is_active, is_focused, is_urgent, active_window_id}],
 //   windows:    [{id, title, app_id, workspace_id, is_focused, is_urgent}],
+//   layouts:    {names: ["English (US)"], current: 0},
 // }
 
 function empty() {
     return {
         focusedOutput: "",
         workspaces: [],
-        windows: []
+        windows: [],
+        layouts: {
+            names: [],
+            current: 0
+        }
     };
 }
 
@@ -155,7 +160,31 @@ function reduce(state, ev) {
         });
     }
 
+    if (ev.KeyboardLayoutsChanged) {
+        const k = ev.KeyboardLayoutsChanged.keyboard_layouts || {};
+        return withState(state, {
+            layouts: {
+                names: (k.names || []).map(String),
+                current: k.current_idx ?? 0
+            }
+        });
+    }
+
+    if (ev.KeyboardLayoutSwitched)
+        return withState(state, {
+            layouts: {
+                names: state.layouts.names,
+                current: ev.KeyboardLayoutSwitched.idx ?? 0
+            }
+        });
+
     return state;
+}
+
+// Name of the active keyboard layout, "" before niri reports one.
+function currentLayout(state) {
+    const l = state.layouts;
+    return l && l.names[l.current] !== undefined ? l.names[l.current] : "";
 }
 
 function focusedWindow(state) {

@@ -1,0 +1,26 @@
+// Nested niri running the greeter in mock mode (`mise run greeter:mock`):
+// password `test`, launches and power actions are only logged. Theme and
+// wallpaper come from `nsh greeter sync --dir dev/state/greeter/sync` (the task
+// runs it first); last user/session go to dev/state/greeter/cache.
+// NEOSHELL_NESTED_ENV: file to dump the nested env into (dev/nested-ipc).
+hotkey-overlay {
+    skip-at-startup
+}
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+    }
+}
+
+layout {
+    background-color "#000000"
+}
+
+spawn-sh-at-startup "env > ${NEOSHELL_NESTED_ENV:-/dev/null}; NEOSHELL_GREETER_MOCK=1 NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/state/greeter/sync NEOSHELL_GREETER_DIR=$NEOSHELL_ROOT/dev/state/greeter/sync NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state/greeter/cache NEOSHELL_CACHE_DIR=$NEOSHELL_ROOT/dev/state/greeter/cache qs -p $NEOSHELL_ROOT/shell/greeter.qml"
+
+binds {
+    Mod+Shift+E hotkey-overlay-title="Quit nested niri" { quit skip-confirmation=true; }
+}
