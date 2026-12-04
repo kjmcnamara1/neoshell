@@ -17,6 +17,7 @@ GlassWindow {
 
     readonly property int barHeight: owner.barHeight
     readonly property bool navHere: owner.navOutput === modelData.name && owner.nav.mode !== "idle"
+    readonly property bool keysHere: navHere && owner.keyboard
     // Visible widgets in bar order (left, center, right): barnav indexes these.
     readonly property var widgets: {
         const out = [];
@@ -79,7 +80,7 @@ GlassWindow {
     WlrLayershell.layer: WlrLayer.Top
     // Exclusive while in focus mode: niri does not give keyboard focus to an
     // already-mapped surface that switches to OnDemand. Esc/q releases it.
-    WlrLayershell.keyboardFocus: navHere ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: keysHere ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     BarWidgets {
         id: registry
@@ -127,7 +128,7 @@ GlassWindow {
             focus: true
             Keys.onPressed: event => vimNav.handle(event)
             onWindowActiveChanged: {
-                if (!windowActive && win.navHere)
+                if (!windowActive && win.keysHere)
                     win.owner.release();
             }
         }
@@ -225,7 +226,7 @@ GlassWindow {
 
                     nav: vimNav
                     width: parent.width
-                    visible: win.navHere
+                    visible: win.keysHere
                     items: win.popupContent ? win.popupContent.hints : []
                 }
             }

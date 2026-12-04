@@ -21,6 +21,8 @@ Scope {
 
     property string navOutput: ""
     property var nav: BarNav.idle()
+    // Entered by `nsh bar focus` (takes the keyboard), not by a mouse click.
+    property bool keyboard: false
 
     function windowFor(output: string): var {
         const all = variants.instances;
@@ -38,6 +40,8 @@ Scope {
         }
         const r = BarNav.step(nav, action, w.navCtx());
         nav = r.state;
+        if (nav.mode === "idle")
+            keyboard = false;
         if (r.effect)
             w.apply(r.effect);
     }
@@ -47,8 +51,12 @@ Scope {
         if (index < 0)
             return;
         const from = navOutput === w.modelData.name ? nav : BarNav.idle();
+        if (from !== nav)
+            keyboard = false;
         navOutput = w.modelData.name;
         nav = BarNav.toggle(from, index, w.navCtx());
+        if (nav.mode === "idle")
+            keyboard = false;
     }
 
     function focus(): void {
@@ -57,10 +65,12 @@ Scope {
             return;
         navOutput = w.modelData.name;
         nav = BarNav.focus(w.navCtx());
+        keyboard = nav.mode !== "idle";
     }
 
     function release(): void {
         nav = BarNav.idle();
+        keyboard = false;
     }
 
     function setHidden(h: bool): void {
