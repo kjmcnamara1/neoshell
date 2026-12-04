@@ -110,6 +110,22 @@ Item {
             compare(actions.signalArguments[0][1], 5);
         }
 
+        function test_counts_off_frees_digits_for_bindings() {
+            vimNav.counts = false;
+            vimNav.tables = Object.assign({}, vimNav.tables, {
+                normal: Object.assign({}, vimNav.tables.normal, {
+                    tab_2: ["2"]
+                })
+            });
+            keyClick(Qt.Key_Escape);
+            keyClick("2");
+            keyClick("j");
+            vimNav.counts = true;
+            compare(actions.count, 2);
+            compare(actions.signalArguments[0][0], "tab_2");
+            compare(actions.signalArguments[1][1], 1);
+        }
+
         function test_i_returns_to_insert_and_types() {
             keyClick(Qt.Key_Escape);
             keyClick("i");
