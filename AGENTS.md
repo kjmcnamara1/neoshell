@@ -15,6 +15,13 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Done: M0–M9, M11, most o
 ## Testing in the owner's live session
 - The owner is working in this session. A surface with `WlrKeyboardFocus.Exclusive` steals their keyboard, so never open one there. Test key handling with qmltestrunner `keyClick`, and anything visual or interactive in `mise run nested`.
 - Lock/idle/polkit only in `mise run nested`: a quickshell crash while locked leaves the real session locked.
+  - `mise run nested:auth` (dev/niri-auth.kdl, dev/config-auth: lock + idle on, timeouts in seconds, `NEOSHELL_AUTH_MOCK=1`: password `test`, dpms/suspend/power only logged). Real PAM without root: `NEOSHELL_PAM_DIR=dev/pam` + `[lock] pamConfig = "neoshell-unix"` (pam_unix checks your own password).
+  - Every IPC call that can lock goes through `dev/nested-ipc <nested-niri-pid> <qs-pid> …`: it refuses unless that niri runs a repo dev/*.kdl nested in the live display and serves the qs instance's socket.
+  - Editing QML while the nested lock is up hot-reloads the lock away: qs exits and niri keeps the dead lock. Unlock first. On restart `[lock] relockOnStart` locks again (that is the crash-recovery path).
+  - Fake logind: `NEOSHELL_LOGIND_FAKE=<fifo>` and write gdbus-shaped lines (`/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)`). Never trigger real sleep.
+  - Polkit: `NEOSHELL_POLKIT_MOCK=1` (or `NEOSHELL_AUTH_MOCK=1`) never creates a `PolkitAgent`; `polkit mock` opens a fake request. A nested qs shares the system bus, so a real agent there would register for the live session.
+  - Greeter: `mise run greeter:mock`. `greeter/install.sh` needs root and the owner's OK (`--dry-run` is safe).
+  - Never feed `/dev/zero` (or any endless stream) to something that reads to EOF: one test did and OOM-killed the owner's browser.
 - Non-interactive checks go through IPC: `nsh shell configGet glass.alpha`, `nsh shell themeGet name`, `nsh shell configError`.
 - `qs list --all` shows DMS's quickshell too. Only ever kill neoshell with `mise run stop` or `qs -p <path> kill`.
 - quickshell logs a Qt 6.12.0-vs-6.12.1 build mismatch warning. It's harmless unless crashes appear (then rebuild quickshell).
