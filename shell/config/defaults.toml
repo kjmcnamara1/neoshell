@@ -149,6 +149,25 @@ lon = 0.0 # manual only
 # is the fallback.
 provider = "https://ipapi.co/json/"
 
+# Screen temperature: runs wlsunset (pacman -S wlsunset; without it the service
+# reports "unavailable" and the bar's `nightlight` widget hides). Mode and manual
+# temperature chosen at runtime (`nsh gamma mode|temp|toggle`, bar popup) are
+# kept in the state file and override `mode`/`temp` here.
+[modules.gamma]
+enabled = true
+
+[gamma]
+mode = "auto" # "auto" (night at sunset) | "manual" (fixed temp) | "off"
+temp = 4500 # K, manual mode (1000–6500)
+dayTemp = 6500 # K, auto mode by day
+nightTemp = 4000 # K, auto mode by night
+# Fixed times for auto mode ("HH:MM", both or neither). "" follows the sun at
+# [location]; until the location is known 07:00/19:00 is used.
+sunrise = ""
+sunset = ""
+transition = 1800 # s, fade length with fixed times (wlsunset -d)
+command = "wlsunset" # program name or path
+
 # Open-Meteo forecast (no API key; only lat/lon is sent).
 [weather]
 units = "metric" # "metric" (°C, km/h) | "imperial" (°F, mph)
