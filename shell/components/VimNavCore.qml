@@ -9,6 +9,8 @@ QtObject {
     id: root
 
     property bool hasInput: false
+    // NORMAL-mode digits build a count; false frees them for bindings (dashboard tab_1…).
+    property bool counts: true
     property string mode: "normal"
     property var tables: ({})
     readonly property var normalMatcher: compileSafe(tables.normal)
@@ -41,7 +43,7 @@ QtObject {
 
     function handle(event: var): void {
         const insert = mode === "insert";
-        const r = VK.feed(insert ? insertMatcher : normalMatcher, keyState, event, !insert);
+        const r = VK.feed(insert ? insertMatcher : normalMatcher, keyState, event, !insert && counts);
         // Pending sequences time out; counts persist until used or cleared.
         if (keyState.pending.length > 0)
             sequenceTimer.restart();
