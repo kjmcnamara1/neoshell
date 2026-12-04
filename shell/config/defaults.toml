@@ -78,10 +78,11 @@ height = 30
 # Qt date format (https://doc.qt.io/qt-6/qdatetime.html#toString).
 clock = "ddd MMM d  HH:mm"
 # Widget ids per section, in order. Available: workspaces, title, clock, media,
-# idle, tray, ai, cpu, mem, network, bluetooth, audio, weather, nightlight.
+# idle, tray, ai, cpu, mem, network, bluetooth, audio, weather, nightlight,
+# notifications.
 left = ["workspaces", "title"]
 center = ["clock", "weather", "media", "idle"]
-right = ["tray", "ai", "cpu", "mem", "network", "bluetooth", "nightlight", "audio"]
+right = ["tray", "ai", "cpu", "mem", "network", "bluetooth", "nightlight", "audio", "notifications"]
 
 # Spotlight launcher (`nsh launcher toggle | open <q> | mode <name>`). Prefixes:
 # none apps · > run (Ctrl+Enter: in $TERMINAL) · = calc (also bare math) ·
@@ -127,6 +128,24 @@ dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
 # mouse; hjkl 1 px, HJKL 10 px, Tab format, Enter/click copies, Esc cancels.
 [modules.colorpicker]
 enabled = true
+
+# Notification daemon (org.freedesktop.Notifications): popups top-right under
+# the bar, history panel (`nsh notifications toggleHistory`; j/k, Enter default
+# action, a action picker, x dismiss, X clear the app, D do-not-disturb, Esc/q),
+# `nsh notifications focus` = the same keys on the popups. Off by default: only
+# one daemon can own the D-Bus name and DMS owns it now; enable after turning
+# DMS's notifications off. History and DND work without the daemon.
+[modules.notifications]
+enabled = false
+
+[notifications]
+timeout = 5000 # ms a normal/low popup stays (hover pauses); critical stays until dismissed
+historyLimit = 200 # entries kept in <state>/notifications.json (text only, no images)
+maxPopups = 5 # popups visible at once
+width = 380 # popup width in px; the history panel is 40 px wider
+# niri `block-out-from "screencast"` for popups and history; the shipped
+# niri/layer-rules.kdl has the rule (delete it there to show them in screencasts).
+hideFromScreencast = true
 
 # Clipboard history recording (wl-paste --watch → cliphist). Browsing history in
 # the launcher (`;`, `nsh clipboard toggle`) works without it. Off by default:
@@ -239,6 +258,12 @@ prev_section = ["Shift+Tab"]
 delete_word = ["Ctrl+w"]
 delete_line = ["Ctrl+u"]
 
+# Notification popups and history, on top of [keys.normal] (X = wipe clears
+# the selected app's group).
+[keys.notifications]
+actions = ["a"] # action picker
+dnd = ["D"] # toggle do-not-disturb
+
 # Carousel extras on top of [keys.normal] (same action names win here).
 [keys.carousel]
 activate_alt = ["Shift+Return", "Ctrl+Return"] # set on the focused output only
@@ -252,6 +277,7 @@ tab_2 = ["2"]
 tab_3 = ["3"]
 tab_4 = ["4"]
 tab_5 = ["5"]
+tab_6 = ["6"]
 prev_page = ["H", "["] # calendar: month; media: seek -10 s
 next_page = ["L", "]"]
 today = ["t"]

@@ -13,12 +13,13 @@ import qs.modules.screenshot
 import qs.modules.colorpicker
 import qs.modules.wallpaper
 import qs.modules.outputs
+import qs.modules.notifications
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
     // brightness, location, weather, ai, clipboard, wallpaper, theme, gamma,
-    // outputs), so create them even when no module uses them.
-    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs]
+    // outputs, notifications), so create them even when no module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs]
 
     ShellIpc {}
 
@@ -57,6 +58,10 @@ ShellRoot {
 
         ColorPicker {}
     }
+
+    // Always loaded: history and DND work without the daemon; the D-Bus server
+    // itself is gated on [modules.notifications] enabled (Notifs).
+    Notifications {}
 
     LazyLoader {
         active: Config.get("modules.wallpaper.enabled", false)
