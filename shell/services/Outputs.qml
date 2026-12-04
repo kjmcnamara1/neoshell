@@ -98,10 +98,16 @@ Singleton {
         return "applying " + name;
     }
 
+    // Profiles whose outputs are all connected, for cycle().
+    readonly property var validNames: {
+        const ids = listing.current.map(o => o.id);
+        return listing.profiles.filter(p => p.outputs.length > 0 && p.outputs.every(o => ids.indexOf(o.id) >= 0)).map(p => p.name);
+    }
+
     function cycle(): string {
-        if (names.length === 0)
-            return "error: no profiles";
-        return apply(names[(names.indexOf(active) + 1) % names.length]);
+        if (validNames.length === 0)
+            return "error: no profile fits the connected outputs";
+        return apply(validNames[(validNames.indexOf(active) + 1) % validNames.length]);
     }
 
     function save(name: string): string {
