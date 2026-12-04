@@ -103,6 +103,23 @@ height = 460
 [modules.screenshot]
 enabled = true
 
+# Dashboard (`nsh dashboard toggle | open <overview|calendar|weather|media|ai>`;
+# clicking/Enter on the bar's clock, weather or AI widget opens it). Keys: 1-5 or
+# h/l pick a tab, j/Enter enter its content, Esc back to the tabs, Esc again closes.
+# Calendar: hjkl day/week, H/L or [ ] month, t today, w week numbers (ISO; weeks
+# start on the locale's first day). Media: j/k player, h/l track, Space play/pause,
+# H/L seek 10 s, +/- volume. AI: Tab quotas/usage, r refresh. See [keys.dashboard].
+[modules.dashboard]
+enabled = true
+
+[dashboard]
+width = 960 # px (capped to the screen width - 40)
+height = 600 # px
+gap = 8 # px below the bar
+clock = "HH:mm" # overview clock, Qt date format
+date = "dddd, d MMMM yyyy" # overview date line
+weekNumbers = false # calendar starts with ISO week numbers shown (w toggles)
+
 [screenshot]
 dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
 
@@ -189,3 +206,19 @@ delete_line = ["Ctrl+u"]
 activate_alt = ["Shift+Return", "Ctrl+Return"] # set on the focused output only
 from_wallpaper = ["t"] # toggle theme colours from the wallpaper
 random = ["r"]
+
+# Dashboard extras on top of [keys.normal] (digits are tab numbers here, not counts).
+[keys.dashboard]
+tab_1 = ["1"]
+tab_2 = ["2"]
+tab_3 = ["3"]
+tab_4 = ["4"]
+tab_5 = ["5"]
+prev_page = ["H", "["] # calendar: month; media: seek -10 s
+next_page = ["L", "]"]
+today = ["t"]
+week_numbers = ["w"]
+play_pause = ["Space"]
+volume_up = ["+", "="]
+volume_down = ["-"]
+refresh = ["r"]

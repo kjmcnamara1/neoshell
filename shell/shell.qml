@@ -8,6 +8,7 @@ import qs.modules.demo
 import qs.modules.osd
 import qs.modules.bar
 import qs.modules.launcher
+import qs.modules.dashboard
 import qs.modules.screenshot
 import qs.modules.colorpicker
 import qs.modules.wallpaper
@@ -36,6 +37,12 @@ ShellRoot {
         active: Config.get("modules.launcher.enabled", true)
 
         Launcher {}
+    }
+
+    LazyLoader {
+        active: Config.get("modules.dashboard.enabled", true)
+
+        Dashboard {}
     }
 
     LazyLoader {
