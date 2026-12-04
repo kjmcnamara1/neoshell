@@ -28,11 +28,13 @@ Status: design drafted and awaiting owner approval; no implementation yet. Targe
 - niri applies no background effects to session-lock surfaces, and the greeter has no desktop behind it. Lock and greeter fake the blur in QML (`GlassPanel { fakeBlur: true }`); everything else uses `BackgroundEffect.blurRegion`.
 - Layer namespaces are `neoshell:<module>`, and niri rules match on them (`neoshell:backdrop` uses `place-within-backdrop`). Don't rename them.
 - niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only. Screenshot and colour picker share `components/FreezeOverlay` instead.
-- AI stats: `~/.claude/projects` is about 536 MB, so parse incrementally (byte offsets cached). Open `opencode.db` read-only and check its schema at runtime.
+- AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally (byte offsets cached).
 - `helpers/aiquotas/` is vendored MIT code. Keep `LICENSE` and `VENDORED.md`, and patch only the cache path.
 - Root-touching steps (`mise run install:greeter`, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 
 ## Conventions
 - All surface backgrounds go through `components/GlassPanel`; all keyboard handling goes through `components/VimNav` (vim modal: text surfaces open in INSERT, `Esc` → NORMAL, `Esc` again closes). Key-hint text is generated from the same binding table.
 - No compiled code. Helpers in `helpers/` are bash or stdlib-only python3, prefixed `nsh-`, and run through `Process`.
-- Config: `~/.config/neoshell/config.json` (live-reloaded through `JsonAdapter`). State: `~/.local/state/neoshell/`. Cache: `~/.cache/neoshell/`. Themes: `themes/<name>/theme.json` + `backgrounds/`; user themes in `~/.config/neoshell/themes/` override built-ins.
+- Every user option goes in `~/.config/neoshell/config.toml`, with defaults and docs in `shell/config/defaults.toml`. A new option means adding it there, commented. QML can't parse TOML, so `helpers/nsh-config` (python `tomllib`) merges, validates and emits JSON for the `Config` singleton.
+- The shell never writes `config.toml`. Runtime choices (theme, wallpaper, DND, …) go to `~/.local/state/neoshell/state.json`. Cache: `~/.cache/neoshell/`.
+- Themes: `themes/<name>/theme.toml` + `backgrounds/`; user themes in `~/.config/neoshell/themes/` override built-ins.

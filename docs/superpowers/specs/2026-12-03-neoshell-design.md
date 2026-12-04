@@ -22,6 +22,8 @@ piece by piece.
 | Tooling | **mise** (`mise.toml` at the repo root) owns dev tools, user-space runtime binaries, env vars and tasks. System libraries and anything the greeter needs stay as pacman deps. |
 | Extra v1 features | **Clipboard history** (cliphist from mise), **colour picker**, **dashboard** (calendar, clock, weather, notifications, media), **AI quotas + local usage stats**. |
 | AI quotas | **Vendor** the MIT `dms-ai-quotas` fetch scripts (agneswd) with their licence; write our own QML. Stats also include local token/cost totals. |
+| Config | **One TOML file**, `~/.config/neoshell/config.toml`, for every option (§3.2). Themes are TOML too. The shell never writes it; runtime choices go to state. |
+| AI scope (v1) | **Claude only**: Claude quota provider + Claude Code local stats. Other providers/OpenCode later. |
 | Location | **IP geolocation** on start, cached, with a config override (`location.lat/long`) that wins when set. Shared by weather and auto gamma. |
 
 ## 2. Environment facts the design relies on (verified 2026-12-03)
@@ -74,12 +76,10 @@ piece by piece.
 - AI stats sources: Claude Code logs `~/.claude/projects/*/*.jsonl` (about 536 MB,
   257 files; `message.usage` has `input_tokens output_tokens
   cache_read_input_tokens cache_creation_input_tokens`, `message.model`,
-  `timestamp`); OpenCode `~/.local/share/opencode/opencode.db` (sqlite;
-  `session_v2` has `tokens_*` columns and `time_created`). Open the DB read-only and
-  parse the logs incrementally.
+  `timestamp`). Parse incrementally. (OpenCode's `opencode.db` `session_v2` has
+  `tokens_*` columns: a later stats source, not v1.)
 - The DMS AI Quotas plugin lives at `~/.config/DankMaterialShell/plugins/aiQuotas/`
-  (`fetch-usage.sh` + `providers/*.sh`, MIT, prints one JSON object). The owner
-  also runs a DMS `aiOverviewControl` widget; its purpose is not yet defined (§11).
+  (`fetch-usage.sh` + `providers/*.sh`, MIT, prints one JSON object).
 - hyprlock and stasis are configured but **not installed**. Lock and idle currently come
   from DMS. greetd runs `dms-greeter` under niri with `/etc/greetd/niri/config.kdl`,
   which includes `/etc/greetd/niri/dms.kdl` (outputs).
@@ -95,7 +95,7 @@ neoshell/
   shell/                 quickshell config root (symlinked to ~/.config/quickshell/neoshell)
     shell.qml            user-session entrypoint  (qs -c neoshell)
     greeter.qml          greeter entrypoint       (qs -p /usr/share/neoshell/greeter.qml)
-    config/              Config singleton (JsonAdapter over ~/.config/neoshell/config.json)
+    config/              Config singleton (runs helpers/nsh-config on config.toml), defaults.toml
     theme/               Theme singleton (tokens), ThemeLoader
     services/            singletons, no UI: Niri, Audio, Brightness, Notifs, Idle, Gamma,
                          Outputs, Wallpapers, Media, Network, Bt, Battery, Logind, Apps,
@@ -116,7 +116,7 @@ neoshell/
   niri/                  include templates (layer rules, binds) installed into
                          ~/.config/niri/neoshell/
   greeter/               greetd niri config template, pam file, install script
-  themes/                built-in themes (each: theme.json + backgrounds/)
+  themes/                built-in themes (each: theme.toml + backgrounds/)
   templates/             app templates (niri colors, ghostty, gtk css, …)
 ```
 
@@ -136,15 +136,28 @@ neoshell/
   the greeter quits niri (`niri msg action quit --skip-confirmation`).
 
 ### 3.2 Config
-- `~/.config/neoshell/config.json` is read through `FileView { watchChanges: true }` +
-  `JsonAdapter`, so edits apply live. The settings UI and `nsh config set` write back
-  to the same file.
-- Sections: `modules.<name>.enabled`, `bar`, `launcher`, `notifications`, `idle`,
-  `gamma`, `screenshot`, `wallpaper`, `theme`, `keys`.
-- Missing keys fall back to defaults in `config/Defaults.qml`. Never crash on an
-  invalid file: keep the last good config and show a notification.
-- State (not config) goes to `~/.local/state/neoshell/`: notification history,
-  current wallpaper per output, last theme, launcher frecency.
+- **Every user option lives in one file, `~/.config/neoshell/config.toml`.** No
+  other config files and no JSON config. Defaults ship as `shell/config/defaults.toml`
+  (fully commented, doubling as the reference), and the user file overrides it key
+  by key (deep merge; arrays replace).
+- QML has no TOML parser. `helpers/nsh-config` (python3 `tomllib`, stdlib) merges
+  the defaults with the user file, validates against the defaults' types, and prints
+  one JSON object (`{"ok":true,"config":{…}}` or `{"ok":false,"error":"file:line:
+  msg"}`). The `Config` singleton watches the file (`FileView { watchChanges: true
+  }`), re-runs the helper on change, and exposes the result as plain properties.
+- **The shell never writes `toml`** (that would destroy the user's comments
+  and ordering). Runtime choices made through IPC or the UI (current theme,
+  wallpaper per output, DND, gamma mode override, idle inhibit, bar hidden) are
+  **state**, written to `~/.local/state/neoshell/state.json`. State wins over config
+  until reset with `nsh shell resetState`. `nsh config edit` opens the file in
+  `$EDITOR`, and `nsh config check` runs the validator.
+- Sections: `modules.<name>.enabled`, `location`, `bar`, `launcher`,
+  `notifications`, `clipboard`, `osd`, `idle`, `gamma`, `screenshot`, `colorpicker`,
+  `wallpaper`, `weather`, `ai`, `theme`, `outputs`, `keys`.
+- Never crash on an invalid file: keep the last good config and notify with the
+  `file:line` error.
+- Other state in `~/.local/state/neoshell/`: notification history, launcher
+  frecency, colour history, location cache.
 
 ### 3.3 IPC + CLI
 - Each module owns `IpcHandler { target: "<module>" }`.
@@ -192,7 +205,8 @@ neoshell/
 - Shipped include `~/.config/niri/neoshell/layer-rules.kdl` contains:
   `place-within-backdrop` for `neoshell:backdrop`, `focus-on-type-in-overview`
   for `neoshell:launcher`, fallback `background-effect { blur true }` rules, and
-  `block-out-from "screencast"` for notifications (configurable).
+  `block-out-from "screencast"` for notifications and the clipboard panel (on by
+  default; `notifications.hideFromScreencast`).
 
 ## 4. Visual system — frosted glass
 
@@ -216,7 +230,7 @@ neoshell/
 
 - **Theme = directory** `themes/<name>/` (built-in) or
   `~/.config/neoshell/themes/<name>/` (user; overrides built-ins with the same name):
-  - `theme.json`: tokens `bg surface overlay fg muted accent accent2 ok warn
+  - `theme.toml`: tokens `bg surface overlay fg muted accent accent2 ok warn
     urgent border`, plus `glass {alpha, border, highlight}`, `radius`, `font`,
     `monoFont`, `iconTheme`, `mode: dark|light`.
   - `backgrounds/`: wallpapers that ship with the theme. The carousel shows them first.
@@ -230,7 +244,7 @@ neoshell/
   targets (`~/.config/niri/neoshell/colors.kdl`, ghostty theme, GTK
   `gtk.css`, qt6ct colours…). For niri targets, write to a temp file, run
   `niri validate`, and only then move it into place. Each template is opt-in through
-  `config.theme.apply`.
+  `theme.apply`.
 - Starter themes: `onenord` (the owner's nvim palette, in `~/.config/neo/themes/onenord.toml`),
   plus one light theme and one high-contrast theme.
 
@@ -253,8 +267,8 @@ module stays disabled until DMS's copy is off:
   give one up, that module joins the final cutover instead.
 - Binds: `nsh binds install` writes `~/.config/niri/neoshell/binds.kdl`, which
   mirrors the `Mod+…` binds from `dms/binds.kdl` with `nsh …` commands. The owner
-  swaps the `include` lines in `config.kdl` one by one. **neoshell never edits
-  `config.kdl` itself.**
+  swaps the `include` lines in `kdl` one by one. **neoshell never edits
+  `kdl` itself.**
 - Suggested order: OSD → bar (DMS bar off) → launcher → wallpaper/backdrop →
   screenshot → gamma → outputs → notifications → polkit → idle+lock → tray →
   greeter.
@@ -262,7 +276,7 @@ module stays disabled until DMS's copy is off:
 ## 7. Keyboard model (applies to every surface)
 
 `components/VimNav` is a single key-handling attached object/mixin that every
-surface uses. Bindings are defined once in `config.keys` (with defaults), so
+surface uses. Bindings are defined once in `keys` (with defaults), so
 they can be remapped.
 
 **NORMAL (lists/grids/menus):**
@@ -301,7 +315,7 @@ Each one is independently enabled.
 - **Right:** tray · AI quota (most-used provider %, colour by threshold; opens
   the dashboard AI tab) · CPU/mem · network · bluetooth · audio · battery (when
   present) · notifications (count + DND) · power.
-- Widgets are configured per section in `config.bar.{left,center,right}` as an ordered list
+- Widgets are configured per section in `bar.{left,center,right}` as an ordered list
   of ids (DMS-style), so adding a widget means adding one file plus one registry entry.
 - Each widget popup is a separate glass `PopupWindow` (see §4).
 
@@ -346,7 +360,7 @@ Each one is independently enabled.
 - **Carousel** (`nsh wallpaper toggleCarousel`): a glass strip of thumbnails
   (`Image` with `sourceSize`, asynchronous).
   - Order: the current theme's backgrounds, then the user directories
-    (`config.wallpaper.dirs`).
+    (`wallpaper.dirs`, default `["~/Pictures/walls"]`, recursive).
   - Keys: `h/l` move, `Enter` set on all outputs, `Shift+Enter` set on the focused
     output only, `t` toggles "theme from this wallpaper", `r` random.
 - Changing the wallpaper in from-wallpaper mode re-runs theming.
@@ -378,7 +392,10 @@ Each one is independently enabled.
 - Reuses `AuthCard` (§8.10).
 
 ### 8.8 Monitor profiles (`neoshell:outputs`)
-- Profiles live in `~/.config/neoshell/outputs/<name>.json`. Each output is matched
+- Profiles are TOML. Hand-written ones go in `toml` (`[outputs.profiles.<name>]`);
+  ones saved from the UI go to `~/.local/state/neoshell/outputs.toml` (the shell never
+  writes config). A config profile wins over a state one with the same name, and `y`
+  in the switcher yanks a profile as a TOML snippet to paste into config. Each output is matched
   by niri's `"make model serial"` name, not the connector, and stores `enabled
   mode scale position transform vrr`.
 - **Apply:** render `~/.config/niri/neoshell/outputs.kdl` → `niri validate` →
@@ -409,7 +426,7 @@ Each one is independently enabled.
 - **Window:** `niri msg action screenshot-window --id <id> --path <file>`, with the id
   picked in a window list like the launcher's `!` provider.
 - **Output / all:** `grim -o <output>` / `grim`.
-- **Post:** save to `config.screenshot.dir`
+- **Post:** save to `screenshot.dir`
   (`~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png`), copy with `wl-copy`, and
   notify with actions: Edit (`satty`, if installed), Open, Copy path, Delete.
 - **OCR / QR modes:** region → `tesseract` / `zbarimg` → clipboard. These replace
@@ -422,7 +439,7 @@ Each one is independently enabled.
   timeouts.
 - **Extra inhibitors** (stasis parity, from the owner's stasis config):
   - MPRIS player playing (`ignoreRemote` option)
-  - niri window `app_id` matching `config.idle.inhibitApps` regexes (defaults:
+  - niri window `app_id` matching `idle.inhibitApps` regexes (defaults:
     `gamescope`, `steam_app_.*`, `pyrogenesis`, `ELDEN RING`)
   - manual toggle
 - **logind:** `helpers/nsh-logind` (bash on `gdbus monitor --system`) emits
@@ -489,7 +506,7 @@ Each one is independently enabled.
 - Don't store entries whose MIME offers include `x-kde-passwordManagerHint`
   (password managers set it). Do this with a tiny filter helper between wl-paste and
   cliphist, then verify with Proton Pass.
-- Store: cliphist's default db (`~/.cache/cliphist/db`). `config.clipboard.maxItems`
+- Store: cliphist's default db (`~/.cache/cliphist/db`). `clipboard.maxItems`
   maps to `-max-items`.
 - **UI:** a glass panel like the launcher, also available as the launcher prefix `;`.
   - Search field (INSERT on open) and a list from `cliphist list`. Image entries show
@@ -506,7 +523,8 @@ Each one is independently enabled.
 - Reuses the screenshot module's frozen `ScreencopyView` overlay (§8.9). Shared
   code lives in `components/FreezeOverlay`.
 - A magnifier loupe (about 11×11 px grid at 12× zoom) follows the cursor, with a live
-  swatch and value labels. Mouse works.
+  swatch and value labels. **Moving the mouse moves the loupe** (it tracks the
+  pointer continuously); keyboard nudges move the same cursor, so both can mix.
 - Keyboard: `hjkl` moves 1 px, `HJKL` 10 px, `Tab` cycles the format (hex → rgb →
   hsl). `Enter`/click picks and copies in the current format, `Esc` cancels.
 - Sample the pixel from the frozen frame (`grabToImage` on the view, then
@@ -527,7 +545,7 @@ Each one is independently enabled.
     `t` goes to today, and `w` toggles week numbers (DMS had `showWeekNumber`). No
     events in v1; leave a provider hook for khal/ICS later.
   - **Weather:** current conditions, hourly (24 h) strip and 7-day list. Units come
-    from `config.weather.units` (DMS had `useFahrenheit`; import it).
+    from `weather.units` (DMS had `useFahrenheit`; import it).
   - **Notifications:** the same component as the history panel (§8.3), embedded.
   - **Media:** all MPRIS players (`j/k` picks the player). Keys: `Space`
     play/pause, `h/l` prev/next track, `H/L` seek ±10 s, `+/-` volume. Shows art,
@@ -539,16 +557,17 @@ Each one is independently enabled.
 
 ### 8.16 AI quotas & stats (`ai` service + dashboard tab + bar widget)
 - **Quotas:** `helpers/aiquotas/` is a vendored copy of the plugin's
-  `fetch-usage.sh` + `providers/` + `LICENSE`. `VENDORED.md` records the upstream
+  `fetch-usage.sh` + `providers/lib.sh` + `providers/claude.sh` + `LICENSE` (Claude
+  only in v1; `ai.providers = ["claude"]`). `VENDORED.md` records the upstream
   URL and commit and lists any local patches.
   - Patch only the cache path (`~/.cache/neoshell/ai-quotas/usage.json`) and
     nothing else, so updates stay a re-copy.
   - The plugin's credential lookup (CLI auth files, env vars) is reused as is.
-    neoshell never stores API keys. Any extra provider settings go in
-    `config.ai.providers` and are passed as env vars.
+    neoshell never stores API keys. Any extra provider settings go in the
+    `[ai]` table and are passed as env vars.
   - Refresh every 5 min, plus on `nsh ai refresh`. Per provider, show %
     used/remaining (follow DMS `displayMode: used`), reset countdown and balance.
-- **Local stats:** `helpers/nsh-ai-stats` (stdlib python) prints JSON with per-tool
+- **Local stats (Claude Code only in v1):** `helpers/nsh-ai-stats` (stdlib python) prints JSON with
   totals for today, 7 days and 30 days: input, output, cache read/write tokens, an
   estimated cost, and a per-model breakdown.
   - Claude Code: parse `~/.claude/projects/*/*.jsonl` **incrementally**. Keep
@@ -557,10 +576,6 @@ Each one is independently enabled.
     of about 536 MB is not acceptable on a timer. Deduplicate by `message.id` +
     `requestId`, because streamed messages repeat usage lines. Skip
     `model == "<synthetic>"`.
-  - OpenCode: `sqlite3` read-only (`file:…?mode=ro`, Python `sqlite3` URI) on
-    `opencode.db` `session_v2` token columns, grouped by `time_created` day. The
-    schema changes between OpenCode versions, so check the columns at runtime and
-    degrade to "unavailable" rather than crash.
   - Cost: a per-model price table in `helpers/ai-prices.json` (committed and
     editable). Unknown models count tokens but show cost as "—".
   - Runs every 10 min and when the AI tab opens.
@@ -572,9 +587,9 @@ Each one is independently enabled.
   at 70/90%. A notification fires once per threshold crossing.
 
 ### 8.17 Location service
-- On start (and every 6 h): if `config.location.{lat,long}` is set, use it and
+- On start (and every 6 h): if `location.{lat,long}` is set, use it and
   stop there. Otherwise query an IP geolocation endpoint
-  (`config.location.provider`, default `https://ipapi.co/json/`, fallback
+  (`location.provider`, default `https://ipapi.co/json/`, fallback
   `http://ip-api.com/json/`) with `curl --max-time 5`.
 - Cache `{lat, long, city, fetchedAt}` in state and use the cache when offline.
   Round to 2 decimals before storing or passing on.
@@ -594,7 +609,7 @@ manual check of the listed acceptance items.
    paths). `VimNav` + `ModeBadge` + `KeyHints`. `bin/nsh` with `doctor` and
    `install user` (systemd unit via `mise exec`). `dev/niri-nested.kdl`. The
    `onenord` theme.
-   *Accept:* a demo glass panel blurs on niri; editing `config.json` re-themes
+   *Accept:* a demo glass panel blurs on niri; editing `toml` re-themes
    live; `nsh shell version` works from a niri bind using the absolute path; `mise
    run doctor` reports missing `wlsunset`.
 1. **OSD + audio/brightness services.** *Accept:* volume keys bound to `nsh audio up 5`
@@ -632,20 +647,22 @@ manual check of the listed acceptance items.
     binaries; the real greetd login into niri and Hyprland works; rollback is
     tested.
 15. **Cutover + parity sweep:** go through every line in `dms/binds.kdl` again, disable
-    `dms.service`, update `config.kdl` includes, and remove the `dms/*` includes.
+    `dms.service`, update `kdl` includes, and remove the `dms/*` includes.
 
 ## 10. Parity backlog (not in v1 unless promoted)
 
 DMS features the owner binds or shows today that are still outside v1: notepad,
 task manager, workspace rename, window-rule creator, dock, system-update widget,
-running-apps widget, KDE Connect, the `aiOverviewControl` widget. Until
+running-apps widget, KDE Connect. Non-Claude AI quota providers and OpenCode
+usage stats. Until
 neoshell implements them, keep their `dms` binds (or the DMS process) as they are.
 Calendar events (khal/ICS) are a later dashboard provider.
 
-## 11. Open questions for the owner (non-blocking)
-- Wallpaper directories other than the themes' `backgrounds/`?
-- Should notifications be blocked out of screencasts by default?
-- What does the DMS `aiOverviewControl` widget do for you, and is it needed in v1
-  (it is separate from the AI Quotas plugin)?
-- Which AI providers does the quota widget track (the vendored scripts support
-  several; only the configured ones get polled)?
+## 11. Resolved owner answers (2026-12-03)
+- Wallpapers: `~/Pictures/walls` plus each theme's `backgrounds/`.
+- Notifications are blocked out of screencasts by default.
+- No `aiOverviewControl`. AI is Claude only for now.
+- Colour picker loupe follows the mouse.
+- All options in `toml`.
+
+Notation: `x.y` in this document means key `y` in table `[x]` of `toml`.
