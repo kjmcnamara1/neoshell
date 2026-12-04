@@ -18,6 +18,11 @@ Singleton {
     property var theme: ({})
     // Runtime theme choice (nsh theme set) beats theme.name from config.
     readonly property string themeOverride: ShellState.get("theme", "")
+    // From-wallpaper mode (nsh theme fromWallpaper): colours from the generated
+    // `wallpaper` theme over the named one.
+    readonly property bool fromWallpaper: ShellState.get("themeFromWallpaper", false) === true
+    // Every theme name nsh-config can find (nsh theme list).
+    property var themes: []
     property bool reloadQueued: false
 
     // Dot-path lookup: get("glass.alpha", 0.5).
@@ -50,6 +55,7 @@ Singleton {
         if (out.ok) {
             data = out.config;
             theme = out.theme;
+            themes = out.themes || [];
             warnings = out.warnings;
             error = "";
             for (const w of out.warnings)
@@ -60,13 +66,15 @@ Singleton {
         }
     }
 
-    onThemeOverrideChanged: reload()
+    // Deferred: the handler runs before proc's command binding sees the new value.
+    onThemeOverrideChanged: Qt.callLater(reload)
+    onFromWallpaperChanged: Qt.callLater(reload)
     Component.onCompleted: reload()
 
     Process {
         id: proc
 
-        command: [Paths.helper("nsh-config"), "--theme", root.themeOverride]
+        command: [Paths.helper("nsh-config"), "--theme", root.themeOverride].concat(root.fromWallpaper ? ["--from-wallpaper"] : [])
         stdout: StdioCollector {
             onStreamFinished: root.apply(this.text)
         }

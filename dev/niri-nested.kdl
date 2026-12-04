@@ -14,11 +14,15 @@ hotkey-overlay {
     skip-at-startup
 }
 
-spawn-sh-at-startup "NIRI_CONFIG=$NEOSHELL_ROOT/dev/niri-nested.kdl NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/config NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state qs -p $NEOSHELL_ROOT/shell/shell.qml"
+// neoshell's own layer rules (overview backdrop), as they would be installed.
+include "../niri/layer-rules.kdl"
+
+spawn-sh-at-startup "NIRI_CONFIG=$NEOSHELL_ROOT/dev/niri-nested.kdl NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/config NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state NEOSHELL_CACHE_DIR=$NEOSHELL_ROOT/dev/cache qs -p $NEOSHELL_ROOT/shell/shell.qml"
 
 binds {
     Mod+D hotkey-overlay-title="Demo surface" { spawn-sh "$NEOSHELL_ROOT/bin/nsh demo toggle"; }
     Mod+Space hotkey-overlay-title="Launcher" { spawn-sh "$NEOSHELL_ROOT/bin/nsh launcher toggle"; }
+    Mod+W hotkey-overlay-title="Wallpaper carousel" { spawn-sh "$NEOSHELL_ROOT/bin/nsh wallpaper toggleCarousel"; }
     Mod+Return hotkey-overlay-title="Terminal" { spawn-sh "${TERMINAL:-ghostty}"; }
     Mod+Shift+E hotkey-overlay-title="Quit nested niri" { quit skip-confirmation=true; }
 }

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Render neoshell app templates (templates/*) with the resolved theme tokens.
+
+  nsh-theme-render [--theme NAME] [--from-wallpaper] [--input FILE|-]
+
+Renders only the templates named in config `theme.apply` (default empty: nothing
+outside neoshell is themed unless the owner opts in). `{{token}}` takes the theme
+colours (#rrggbb, alpha dropped), `name` and `mode`; an unknown token fails that
+template. A theme's `overrides/<template file>` replaces the shipped template.
+Targets default to TEMPLATES below; `[theme.targets] <name> = "path"` overrides.
+`.kdl` targets are written to a temp file, checked with `niri validate` and only
+then moved into place, so a bad result never replaces a working file.
+Unchanged targets are not rewritten. Exit 1 if any template failed.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+# name -> (template file, default target)
+TEMPLATES = {
+    "niri": ("colors.kdl", "~/.config/niri/neoshell/colors.kdl"),
+    "ghostty": ("ghostty", "~/.config/ghostty/themes/neoshell"),
+    "gtk3": ("gtk.css", "~/.config/gtk-3.0/gtk.css"),
+    "gtk4": ("gtk.css", "~/.config/gtk-4.0/gtk.css"),
+}
+TOKENS = ("bg", "surface", "overlay", "fg", "muted", "accent", "accent2", "ok", "warn", "urgent", "border")
+PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
+
+
+class RenderError(Exception):
+    pass
+
+
+def tokens_of(theme: dict) -> dict:
+    out = {t: str(theme[t])[:7] for t in TOKENS if t in theme}
+    out["name"] = str(theme.get("name", ""))
+    out["mode"] = str(theme.get("mode", "dark"))
+    return out
+
+
+def render(text: str, tokens: dict) -> str:
+    """Pure: substitute {{token}}; unknown tokens raise RenderError."""
+    unknown = sorted({m.group(1) for m in PLACEHOLDER.finditer(text) if m.group(1) not in tokens})
+    if unknown:
+        raise RenderError(f"unknown token(s): {', '.join(unknown)}")
+    return PLACEHOLDER.sub(lambda m: tokens[m.group(1)], text)
+
+
+def niri_validate(path: Path) -> None:
+    try:
+        proc = subprocess.run(["niri", "validate", "-c", str(path)], capture_output=True, text=True, timeout=30, check=False)
+    except FileNotFoundError:
+        raise RenderError("niri not found; refusing to install an unvalidated .kdl")
+    if proc.returncode != 0:
+        msg = (proc.stderr or proc.stdout).strip().splitlines()
+        raise RenderError("niri validate failed: " + (msg[-1] if msg else f"exit {proc.returncode}"))
+
+
+def install(target: Path, text: str) -> bool:
+    """Write text to target atomically (validated first for .kdl). False if unchanged."""
+    try:
+        if target.read_text(encoding="utf-8") == text:
+            return False
+    except (FileNotFoundError, UnicodeDecodeError):
+        pass
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".nsh-", suffix=target.suffix)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        if target.suffix == ".kdl":
+            niri_validate(Path(tmp))
+        os.replace(tmp, target)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+    return True
+
+
+def load_input(args) -> dict:
+    if args.input:
+        text = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
+    else:
+        cmd = [str(REPO / "helpers" / "nsh-config"), "--theme", args.theme]
+        if args.from_wallpaper:
+            cmd.append("--from-wallpaper")
+        text = subprocess.run(cmd, capture_output=True, text=True, check=False).stdout
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        raise RenderError("config input is not JSON")
+    if not data.get("ok"):
+        raise RenderError(f"config error: {data.get('error')}")
+    return data
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--theme", default="", help="theme name override (as nsh-config --theme)")
+    ap.add_argument("--from-wallpaper", action="store_true")
+    ap.add_argument("--input", help="nsh-config JSON output to use instead of running it ('-' = stdin)")
+    ap.add_argument("--templates-dir", default=str(REPO / "templates"))
+    args = ap.parse_args()
+    try:
+        data = load_input(args)
+    except RenderError as e:
+        print(f"nsh-theme-render: {e}", file=sys.stderr)
+        return 1
+    theme_cfg = data["config"].get("theme", {})
+    tokens = tokens_of(data["theme"])
+    overrides = Path(data["theme"].get("dir", "/nonexistent")) / "overrides"
+    targets = theme_cfg.get("targets", {}) or {}
+    failed = False
+    for name in theme_cfg.get("apply", []) or []:
+        if name not in TEMPLATES:
+            print(f"FAIL {name}: unknown template (known: {', '.join(TEMPLATES)})")
+            failed = True
+            continue
+        file, default_target = TEMPLATES[name]
+        target = Path(os.path.expanduser(str(targets.get(name, default_target))))
+        src = overrides / file if (overrides / file).is_file() else Path(args.templates_dir) / file
+        try:
+            changed = install(target, render(src.read_text(encoding="utf-8"), tokens))
+            print(f"{'ok  ' if changed else 'same'} {name} -> {target}")
+        except (RenderError, OSError) as e:
+            print(f"FAIL {name}: {e}")
+            failed = True
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

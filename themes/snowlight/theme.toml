@@ -1,0 +1,19 @@
+# snowlight — light theme on the Nord "snow storm" palette.
+mode = "light"
+
+bg = "#ECEFF4"
+surface = "#E5E9F0"
+overlay = "#D8DEE9"
+fg = "#2E3440"
+muted = "#5E6A80"
+accent = "#3B7A99"
+accent2 = "#8A5A82"
+ok = "#4F7A3A"
+warn = "#9A6A00"
+urgent = "#B0434F"
+border = "#C2CAD8"
+
+[glass]
+# Light glass needs more tint to keep text legible over a busy wallpaper.
+alpha = 0.7
+border = 0.18

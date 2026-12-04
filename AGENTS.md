@@ -39,6 +39,9 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). M0 (skeleton) and M1 (OSD 
 - niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
 - Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries (cliphist/satty come from mise).
 - AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.
+- matugen 4.2 refuses a config without `[config]` and `[templates]` tables; `helpers/nsh-theme-wallpaper` passes a private empty one plus `--dry-run --source-color-index 0`, so it never reads the owner's matugen config or writes files. Generated theme: `<cache>/themes/wallpaper/theme.toml`.
+- App templates (`templates/`, `helpers/nsh-theme-render`) only touch targets in `[theme] apply` (default empty). Verify with `[theme.targets]` pointing at a scratch dir, never the owner's ghostty/gtk/niri files.
+- QML's JS ignores `localeCompare` options (no numeric sort); a ListView's `highlightRangeMode` does nothing without a `highlight` item.
 - Root-touching steps (greeter install, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 
 ## Conventions

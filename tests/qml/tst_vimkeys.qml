@@ -49,6 +49,18 @@ TestCase {
         compare(r.count, 1);
         verify(r.consumed);
     }
+    function test_carousel_shift_return_beats_plain_return() {
+        // [keys.carousel] merged over [keys.normal], as Carousel.qml does.
+        const t = Object.assign({}, normalTable, {
+            activate: ["Return"],
+            activate_alt: ["Shift+Return", "Ctrl+Return"],
+            random: ["r"]
+        });
+        compare(run(t, [ev(Qt.Key_Return, "\r")]).action, "activate");
+        compare(run(t, [ev(Qt.Key_Return, "\r", Qt.ShiftModifier)]).action, "activate_alt");
+        compare(run(t, [ev(Qt.Key_Return, "\r", Qt.ControlModifier)]).action, "activate_alt");
+        compare(run(t, [ch("r")]).action, "random");
+    }
     function test_named_key() {
         compare(run(normalTable, [ev(Qt.Key_Down)]).action, "down");
     }
