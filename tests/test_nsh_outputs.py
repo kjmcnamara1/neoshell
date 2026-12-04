@@ -1,0 +1,133 @@
+"""Tests for helpers/nsh-outputs (monitor profiles)."""
+
+import importlib.machinery
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+HELPER = REPO / "helpers" / "nsh-outputs"
+
+loader = importlib.machinery.SourceFileLoader("nsh_outputs", str(HELPER))
+spec = importlib.util.spec_from_loader("nsh_outputs", loader)
+out = importlib.util.module_from_spec(spec)
+loader.exec_module(out)
+
+NIRI = {
+    "DP-1": {"name": "DP-1", "make": "Dell Inc.", "model": "DELL S3221QS", "serial": "AAA111",
+             "modes": [{"width": 3840, "height": 2160, "refresh_rate": 59997, "is_preferred": True}],
+             "current_mode": 0, "vrr_supported": True, "vrr_enabled": True,
+             "logical": {"x": 0, "y": 1080, "width": 2560, "height": 1440, "scale": 1.5, "transform": "Normal"}},
+    "DP-3": {"name": "DP-3", "make": "Acer Technologies", "model": "S241HL", "serial": None,
+             "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000, "is_preferred": True}],
+             "current_mode": None, "vrr_supported": False, "vrr_enabled": False, "logical": None},
+    "HDMI-A-1": {"name": "HDMI-A-1", "make": "Unknown", "model": "Unknown", "serial": None,
+                 "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000, "is_preferred": True}],
+                 "current_mode": 0, "vrr_supported": False, "vrr_enabled": False,
+                 "logical": {"x": 2560, "y": 0, "width": 1080, "height": 1920, "scale": 1.0, "transform": "Flipped90"}},
+}
+
+
+class Pure(unittest.TestCase):
+    def test_from_niri(self):
+        o = {x["id"]: x for x in out.from_niri(NIRI)}
+        dell = o["Dell Inc. DELL S3221QS AAA111"]
+        self.assertEqual(dell["mode"], "3840x2160@59.997")
+        self.assertEqual(dell["position"], [0, 1080])
+        self.assertEqual(dell["scale"], 1.5)
+        self.assertTrue(dell["vrr"])
+        self.assertEqual(dell["connector"], "DP-1")
+        acer = o["Acer Technologies S241HL Unknown"]
+        self.assertFalse(acer["enabled"])
+        self.assertEqual(acer["mode"], "")
+        self.assertEqual(o["HDMI-A-1"]["transform"], "flipped-90")
+
+    def test_render(self):
+        kdl = out.render(out.from_niri(NIRI))
+        self.assertIn('output "Dell Inc. DELL S3221QS AAA111" {\n    mode "3840x2160@59.997"\n    scale 1.5\n'
+                      '    transform "normal"\n    position x=0 y=1080\n    variable-refresh-rate\n}', kdl)
+        self.assertIn('output "Acer Technologies S241HL Unknown" {\n    off\n}', kdl)
+        self.assertIn('transform "flipped-90"', kdl)
+
+    def test_kdl_escapes_quotes(self):
+        self.assertEqual(out.kdl_str('a "b"\\'), '"a \\"b\\"\\\\"')
+
+    def test_toml_roundtrip(self):
+        profiles = {"desk 2": [out.clean(o) for o in out.from_niri(NIRI)]}
+        data = tomllib.loads(out.toml_profiles(profiles, "profiles"))
+        self.assertEqual(data["profiles"], {"desk 2": {"outputs": profiles["desk 2"]}})
+
+    def test_match(self):
+        p = {"b": [{"id": "x"}, {"id": "y"}], "a": [{"id": "x"}], "c": [{"id": "y"}, {"id": "x"}]}
+        self.assertEqual(out.match(p, ["y", "x"]), "b")
+        self.assertEqual(out.match(p, ["x"]), "a")
+        self.assertEqual(out.match(p, ["z"]), "")
+
+    def test_check_output(self):
+        with self.assertRaises(out.OutputsError):
+            out.check_output({"id": "x", "transform": "sideways"}, "t")
+        with self.assertRaises(out.OutputsError):
+            out.check_output({"id": "x", "position": [0]}, "t")
+        with self.assertRaises(out.OutputsError):
+            out.check_output({"enabled": True}, "t")
+
+
+@unittest.skipUnless(shutil.which("niri"), "niri not installed")
+class Cli(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "cfg").mkdir()
+        self.niri = self.tmp / "niri.json"
+        self.niri.write_text(json.dumps(NIRI))
+        self.target = self.tmp / "out" / "outputs.kdl"
+        self.env = dict(os.environ, NEOSHELL_CONFIG_DIR=str(self.tmp / "cfg"),
+                        NEOSHELL_STATE_DIR=str(self.tmp / "state"),
+                        NEOSHELL_OUTPUTS_TARGET=str(self.target))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def nsh(self, *args, ok=True):
+        p = subprocess.run([str(HELPER), *args, "--niri-json", str(self.niri)], capture_output=True, text=True,
+                           env=self.env, check=False)
+        self.assertEqual(p.returncode, 0 if ok else 1, p.stdout + p.stderr)
+        return p.stdout
+
+    def test_save_list_apply_delete(self):
+        self.assertEqual(json.loads(self.nsh("match"))["profile"], "")
+        self.nsh("save", "desk")
+        listed = json.loads(self.nsh("list"))
+        self.assertEqual(listed["match"], "desk")
+        self.assertEqual([(p["name"], p["source"]) for p in listed["profiles"]], [("desk", "state")])
+        res = json.loads(self.nsh("apply", "desk"))
+        self.assertTrue(res["changed"])
+        self.assertIn('output "HDMI-A-1"', self.target.read_text())
+        self.assertFalse(json.loads(self.nsh("apply", "desk"))["changed"])
+        self.assertIn('[[outputs.profiles."desk".outputs]]', self.nsh("toml", "desk"))
+        self.nsh("delete", "desk")
+        self.assertEqual(json.loads(self.nsh("list"))["profiles"], [])
+        self.assertIn("no saved profile", self.nsh("delete", "desk", ok=False))
+
+    def test_config_profile_wins_and_is_protected(self):
+        (self.tmp / "cfg" / "config.toml").write_text(
+            '[outputs.profiles.desk]\noutputs = [{ id = "HDMI-A-1", scale = 2.0 }]\n')
+        self.assertIn("defined in config.toml", self.nsh("save", "desk", ok=False))
+        self.assertIn("defined in config.toml", self.nsh("delete", "desk", ok=False))
+        self.assertIn("scale 2", self.nsh("render", "desk"))
+
+    def test_invalid_kdl_is_not_installed(self):
+        (self.tmp / "cfg" / "config.toml").write_text(
+            '[outputs.profiles.bad]\noutputs = [{ id = "X", mode = "not-a-mode" }]\n')
+        self.assertIn("niri validate failed", self.nsh("apply", "bad", ok=False))
+        self.assertFalse(self.target.exists())
+        self.assertEqual(list(self.target.parent.iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

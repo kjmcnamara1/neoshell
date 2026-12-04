@@ -168,6 +168,25 @@ sunset = ""
 transition = 1800 # s, fade length with fixed times (wlsunset -d)
 command = "wlsunset" # program name or path
 
+# Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-outputs).
+# Outputs are matched by niri's "make model serial" name, not the connector.
+# Applying writes `target` (validated with `niri validate` first); include it
+# from niri's config.kdl to take effect. Profiles saved from the switcher live in
+# <state>/outputs.toml; a config profile of the same name wins.
+[modules.outputs]
+enabled = true
+autoSwitch = true # apply the profile whose outputs equal the connected set
+
+[outputs]
+target = "" # "" = ~/.config/niri/neoshell/outputs.kdl
+
+# [outputs.profiles.desk]
+# outputs = [
+#   { id = "Dell Inc. DELL S3221QS ABC123", mode = "3840x2160@59.997", scale = 1.5,
+#     position = [0, 0], transform = "normal", vrr = false, enabled = true },
+# ]
+[outputs.profiles]
+
 # Open-Meteo forecast (no API key; only lat/lon is sent).
 [weather]
 units = "metric" # "metric" (°C, km/h) | "imperial" (°F, mph)
