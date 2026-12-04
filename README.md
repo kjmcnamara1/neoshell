@@ -1,0 +1,18 @@
+# neoshell
+
+A [Quickshell](https://quickshell.org) desktop shell for the [niri](https://github.com/YaLTeR/niri)
+compositor: frosted-glass bar, launcher, dashboard, notifications, OSD, wallpaper/theming,
+screenshot + colour picker, monitor profiles, idle/lock and a greetd greeter. Every surface is
+callable as `nsh <target> <fn>` and fully keyboard-driven (vim keys).
+
+Status: personal project, built against niri 26.04 / quickshell 0.3.2 on Arch. Lock, idle,
+polkit, notifications, clipboard and wallpaper modules ship **disabled** (they conflict with
+another shell owning those services). The greeter is not installed by default.
+
+- Design and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`
+- Contributor/agent notes: `AGENTS.md`
+- Dev: `mise trust && mise install`, then `mise run check`, `mise run run`
+- Config: `~/.config/neoshell/config.toml` (every option documented in `shell/config/defaults.toml`)
+
+`helpers/aiquotas/` is vendored MIT code from agneswd/dms-ai-quotas (see its `VENDORED.md`).
+Licensed MIT, see `LICENSE`.
