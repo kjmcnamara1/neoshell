@@ -15,9 +15,9 @@ import qs.modules.wallpaper
 
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
-    // brightness, location, weather, ai, clipboard, wallpaper, theme, gamma), so
-    // create them even when no module uses them.
-    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma]
+    // brightness, location, weather, ai, clipboard, wallpaper, theme, gamma,
+    // outputs), so create them even when no module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs]
 
     ShellIpc {}
 

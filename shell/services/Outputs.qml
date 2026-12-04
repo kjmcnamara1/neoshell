@@ -1,0 +1,197 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+
+// Monitor profiles through helpers/nsh-outputs (one helper run at a time,
+// queued). `listing` is the helper's `list` JSON: {current, match, target,
+// profiles: [{name, source, outputs}]}. The last applied profile is ShellState
+// `outputsProfile`. When the set of screens changes and [modules.outputs]
+// autoSwitch is on, the profile whose outputs equal the connected set is applied.
+// nsh outputs toggle | apply <name> | cycle | save <name> | list
+Singleton {
+    id: root
+
+    readonly property bool enabled: Config.get("modules.outputs.enabled", true)
+    property var listing: ({
+            current: [],
+            match: "",
+            target: "",
+            profiles: []
+        })
+    property string lastError: ""
+    property bool switcherOpen: false
+    readonly property string active: ShellState.get("outputsProfile", "")
+    readonly property var names: listing.profiles.map(p => p.name)
+    readonly property string screenKey: Quickshell.screens.map(s => s.name).sort().join(",")
+    property string lastScreenKey: ""
+    property var queue: []
+    property var running: null
+
+    signal applied(string name)
+
+    // args: helper argv; done(result) gets the parsed JSON (or {ok:false}).
+    function run(args: var, done: var): void {
+        queue = queue.concat([
+            {
+                args: args,
+                done: done
+            }
+        ]);
+        next();
+    }
+
+    function next(): void {
+        if (running !== null || queue.length === 0)
+            return;
+        running = queue[0];
+        queue = queue.slice(1);
+        job.command = [Paths.helper("nsh-outputs")].concat(running.args);
+        job.running = true;
+    }
+
+    function finished(text: string): void {
+        const r = running;
+        running = null;
+        let res = null;
+        try {
+            res = JSON.parse(text);
+        } catch (e) {
+            res = {
+                ok: false,
+                error: "nsh-outputs: " + (text.trim() || "no output")
+            };
+        }
+        if (res && res.ok === false) {
+            lastError = res.error;
+            console.warn("outputs:", res.error);
+        } else if (r.args[0] !== "list") {
+            lastError = "";
+        }
+        if (r.done)
+            r.done(res || {});
+        next();
+    }
+
+    function refresh(): void {
+        run(["list"], res => {
+            if (res.ok)
+                root.listing = res;
+        });
+    }
+
+    function apply(name: string): string {
+        if (names.indexOf(name) < 0)
+            return "error: no profile '" + name + "' (" + names.join(", ") + ")";
+        run(["apply", name], res => {
+            if (!res.ok)
+                return;
+            ShellState.set("outputsProfile", name);
+            root.applied(name);
+        });
+        return "applying " + name;
+    }
+
+    function cycle(): string {
+        if (names.length === 0)
+            return "error: no profiles";
+        return apply(names[(names.indexOf(active) + 1) % names.length]);
+    }
+
+    function save(name: string): string {
+        if (!/^[A-Za-z0-9_-]+$/.test(name))
+            return "error: profile names are letters, digits, - and _";
+        run(["save", name], () => root.refresh());
+        return "saving " + name;
+    }
+
+    function remove(name: string): string {
+        run(["delete", name], () => root.refresh());
+        return "deleting " + name;
+    }
+
+    // Free name for "new from current": profile-1, profile-2, ...
+    function freshName(): string {
+        for (let i = 1;; i++) {
+            if (names.indexOf("profile-" + i) < 0)
+                return "profile-" + i;
+        }
+    }
+
+    function autoSwitch(): void {
+        run(["match"], res => {
+            if (!res.ok || res.profile === "" || res.profile === root.active)
+                return;
+            console.info("outputs: screens changed, applying", res.profile);
+            root.apply(res.profile);
+            Quickshell.execDetached(["sh", "-c", "command -v notify-send >/dev/null && notify-send -a neoshell 'Monitor profile' \"$1\"", "sh", res.profile]);
+        });
+        refresh();
+    }
+
+    onScreenKeyChanged: screenTimer.restart()
+    Component.onCompleted: {
+        lastScreenKey = screenKey;
+        if (enabled)
+            refresh();
+    }
+
+    Timer {
+        id: screenTimer
+
+        interval: 1500
+        onTriggered: {
+            if (root.screenKey === root.lastScreenKey)
+                return;
+            root.lastScreenKey = root.screenKey;
+            if (root.enabled && Config.get("modules.outputs.autoSwitch", true))
+                root.autoSwitch();
+            else
+                root.refresh();
+        }
+    }
+
+    Process {
+        id: job
+
+        stdout: StdioCollector {
+            id: out
+        }
+        onExited: root.finished(out.text)
+    }
+
+    IpcHandler {
+        target: "outputs"
+
+        function toggle(): void {
+            root.switcherOpen = !root.switcherOpen;
+            if (root.switcherOpen)
+                root.refresh();
+        }
+
+        function apply(profile: string): string {
+            return root.apply(profile);
+        }
+
+        function cycle(): string {
+            return root.cycle();
+        }
+
+        function save(name: string): string {
+            return root.save(name);
+        }
+
+        function list(): string {
+            root.refresh();
+            return JSON.stringify({
+                active: root.active,
+                match: root.listing.match,
+                target: root.listing.target,
+                profiles: root.names,
+                error: root.lastError
+            });
+        }
+    }
+}
