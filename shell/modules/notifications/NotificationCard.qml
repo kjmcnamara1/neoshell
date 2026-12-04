@@ -7,17 +7,16 @@ import qs.services
 import "../../services/notifs.js" as N
 
 // One notification: icon/image, app · age, summary, body, action buttons, and
-// the action picker when open. Popups time out here (hover pauses).
+// the action picker when open. Popup expiry lives in Notifs.
 Item {
     id: root
 
     required property var rec
     property bool selected: false
     property bool showHeader: false // first card of its app group (history)
+    property bool showApp: false // app name next to the age (popups)
     property int groupSize: 1
     property real now: Date.now()
-    property bool timed: false // popup: expire after Notifs.timeoutOf()
-    property bool paused: false
     property int pickerIndex: -1 // >= 0: action picker open on this card
     readonly property bool isLive: Notifs.hasLive(rec.key)
     readonly property var liveObj: isLive ? Notifs.live[rec.key] : null
@@ -40,16 +39,6 @@ Item {
     signal actionClicked(string id)
 
     implicitHeight: col.implicitHeight + 4
-
-    Timer {
-        interval: Math.max(1, Notifs.timeoutOf(root.rec.key))
-        running: root.timed && Notifs.timeoutOf(root.rec.key) > 0 && !root.paused && !hover.hovered
-        onTriggered: Notifs.hidePopup(root.rec.key)
-    }
-
-    HoverHandler {
-        id: hover
-    }
 
     Column {
         id: col
@@ -152,7 +141,7 @@ Item {
                         Text {
                             id: age
 
-                            text: N.ago(root.rec.time, root.now)
+                            text: (root.showApp ? root.rec.app + " · " : "") + N.ago(root.rec.time, root.now)
                             color: Theme.muted
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 3

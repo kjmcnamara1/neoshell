@@ -31,7 +31,14 @@ ListView {
             Notifs.hidePopup(rec.key); // nothing to run: clicking just clears it
     }
 
+    // Removing a row resets the model (and currentIndex); keep the position.
+    function keepIndex(): void {
+        const i = currentIndex;
+        Qt.callLater(() => root.select(i));
+    }
+
     function dismiss(rec: var): void {
+        keepIndex();
         if (mode === "history")
             Notifs.forget(rec.key);
         else
@@ -87,6 +94,7 @@ ListView {
         else if (name === "dismiss")
             dismiss(rec);
         else if (name === "wipe") {
+            keepIndex();
             if (mode === "history")
                 Notifs.forgetApp(rec.app);
             else
@@ -120,9 +128,8 @@ ListView {
         now: root.now
         selected: root.keyboard && index === root.currentIndex
         pickerIndex: selected ? root.pickerIndex : -1
-        timed: root.mode === "popup"
-        paused: root.keyboard
-        showHeader: root.mode === "history" && (index === 0 || root.rows[index - 1].app !== modelData.app)
+        showApp: root.mode === "popup"
+        showHeader: root.mode === "history" && (index === 0 || (root.rows[index - 1] || {}).app !== modelData.app)
         groupSize: showHeader ? N.groupCount(root.rows, modelData.app) : 1
         onClicked: root.invoke(modelData, N.defaultAction(modelData))
         onDismissed: root.dismiss(modelData)

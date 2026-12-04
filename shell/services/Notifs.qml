@@ -31,6 +31,8 @@ Singleton {
     property var popups: [] // records currently shown as popups, newest first
     property bool historyOpen: false
     property bool popupFocus: false // `nsh notifications focus`: keys on the popups
+    property bool popupHovered: false // set by the popup window; pauses expiry
+    property var countdown: [] // [{key, left}] ms until each popup hides; 0 = sticky
     // Live Notification objects by record key, mutated in place; `liveRev`
     // bumps on change so bindings can re-read it.
     readonly property var live: ({})
@@ -56,6 +58,7 @@ Singleton {
 
     function hidePopup(key: string): void {
         popups = popups.filter(r => r.key !== key);
+        countdown = countdown.filter(p => p.key !== key);
         if (popups.length === 0)
             popupFocus = false;
     }
@@ -104,18 +107,30 @@ Singleton {
         });
         history = N.add(history, rec, historyLimit);
         save();
-        if (N.shouldPopup(rec.urgency, dnd))
+        if (N.shouldPopup(rec.urgency, dnd)) {
             popups = [rec].concat(popups);
-    }
-
-    function timeoutOf(key: string): int {
-        const n = live[key];
-        const rec = popups.find(r => r.key === key);
-        return rec ? N.timeoutFor(rec.urgency, n ? n.expireTimeout : -1, timeouts) : 0;
+            countdown = countdown.concat([{
+                    key: rec.key,
+                    left: N.timeoutFor(rec.urgency, n.expireTimeout, timeouts)
+                }]);
+        }
     }
 
     function save(): void {
         saveTimer.restart();
+    }
+
+    Timer {
+        interval: 250
+        repeat: true
+        running: root.countdown.length > 0
+        onTriggered: {
+            const r = N.tick(root.countdown, interval, root.popupHovered || root.popupFocus);
+            if (r.left !== root.countdown)
+                root.countdown = r.left;
+            for (const key of r.expired)
+                root.hidePopup(key);
+        }
     }
 
     LazyLoader {
@@ -177,11 +192,12 @@ Singleton {
             root.setDnd(!root.dnd);
         }
 
-        // Diagnostics: JSON {enabled, dnd, history, popups}.
+        // Diagnostics: JSON {enabled, dnd, historyOpen, history, popups}.
         function status(): string {
             return JSON.stringify({
                 enabled: root.enabled,
                 dnd: root.dnd,
+                historyOpen: root.historyOpen,
                 history: root.history.length,
                 popups: root.popups.length
             });

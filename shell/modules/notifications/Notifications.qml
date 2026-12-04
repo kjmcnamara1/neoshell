@@ -86,12 +86,18 @@ Scope {
                 onAction: (name, count) => name === "help" ? popHints.expanded = !popHints.expanded : popList.act(name, count)
             }
 
+            Component.onDestruction: Notifs.popupHovered = false
+
             GlassPanel {
                 id: popPanel
 
                 width: parent.width
                 height: Math.min(popList.contentHeight, 900) + 20 + (popHints.visible ? popHints.height + 8 : 0)
                 padding: 10
+
+                HoverHandler {
+                    onHoveredChanged: Notifs.popupHovered = hovered
+                }
 
                 Item {
                     focus: true

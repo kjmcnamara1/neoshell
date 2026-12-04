@@ -129,6 +129,31 @@ TestCase {
         compare(N.timeoutFor("critical", -1, cfg), 0);
     }
 
+    function test_tick() {
+        const p = [{
+                key: "a",
+                left: 300
+            }, {
+                key: "b",
+                left: 0
+            }, {
+                key: "c",
+                left: 100
+            }];
+        let r = N.tick(p, 250, true);
+        compare(r.left, p);
+        compare(r.expired, []);
+        r = N.tick(p, 250, false);
+        compare(r.left, [{
+                key: "a",
+                left: 50
+            }, {
+                key: "b",
+                left: 0
+            }]);
+        compare(r.expired, ["c"]);
+    }
+
     function test_dnd() {
         verify(N.shouldPopup(1, false));
         verify(!N.shouldPopup(1, true));

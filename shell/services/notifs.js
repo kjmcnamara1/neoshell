@@ -134,6 +134,33 @@ function timeoutFor(urgency, expireTimeout, cfg) {
     return u === "low" ? cfg.low : cfg.normal;
 }
 
+// One expiry tick: popups = [{key, left}] (left ms; 0 = sticky). Returns
+// {left: [...], expired: [keys]}; nothing counts down while paused.
+function tick(popups, elapsed, paused) {
+    if (paused)
+        return {
+            left: popups,
+            expired: []
+        };
+    const left = [];
+    const expired = [];
+    for (const p of popups) {
+        if (p.left <= 0)
+            left.push(p);
+        else if (p.left - elapsed <= 0)
+            expired.push(p.key);
+        else
+            left.push({
+                key: p.key,
+                left: p.left - elapsed
+            });
+    }
+    return {
+        left: left,
+        expired: expired
+    };
+}
+
 function shouldPopup(urgency, dnd) {
     return !dnd || urgencyName(urgency) === "critical";
 }
