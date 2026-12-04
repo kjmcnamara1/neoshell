@@ -31,7 +31,9 @@ run = 'qs -p "$QS_CONFIG_PATH" kill || true'
 
 [tasks.nested]
 description = "Run the shell inside a nested niri window (safe for lock/idle/polkit testing)"
-run = "niri -c dev/niri-nested.kdl"
+# vblank_mode=0: Mesa's EGL swap otherwise blocks on host frame callbacks, so
+# the nested niri stalls (new clients hang) whenever the host monitors are off.
+run = "vblank_mode=0 niri -c dev/niri-nested.kdl"
 
 [tasks.logs]
 description = "Tail the running shell's log"

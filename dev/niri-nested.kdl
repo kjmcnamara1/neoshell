@@ -10,6 +10,10 @@ input {
     }
 }
 
+hotkey-overlay {
+    skip-at-startup
+}
+
 spawn-sh-at-startup "NIRI_CONFIG=$NEOSHELL_ROOT/dev/niri-nested.kdl NEOSHELL_CONFIG_DIR=$NEOSHELL_ROOT/dev/config NEOSHELL_STATE_DIR=$NEOSHELL_ROOT/dev/state qs -p $NEOSHELL_ROOT/shell/shell.qml"
 
 binds {
