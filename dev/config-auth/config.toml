@@ -12,3 +12,6 @@ lock = 12
 dpms = 8
 suspend = 0 # never suspend from a test
 
+
+[modules.wallpaper]
+enabled = true

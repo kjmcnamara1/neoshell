@@ -124,6 +124,14 @@ Scope {
     Component.onDestruction: Logind.enabled = false
 
     Connections {
+        target: Idle
+
+        function onLockRequested(): void {
+            root.lock();
+        }
+    }
+
+    Connections {
         target: Logind
 
         function onSleepRequested(): void {
