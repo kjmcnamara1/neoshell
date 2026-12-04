@@ -127,19 +127,19 @@ Scope {
                             color: Qt.alpha(Theme.bg, 0.4)
                             border.color: field.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.1)
 
-                            TextInput {
+                            VimTextField {
                                 id: field
 
                                 anchors.fill: parent
                                 anchors.leftMargin: 10
                                 anchors.rightMargin: 10
                                 verticalAlignment: TextInput.AlignVCenter
+                                nav: vimNav
                                 focus: vimNav.mode === "insert"
                                 color: Theme.fg
                                 selectionColor: Theme.accent
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
-                                Keys.onPressed: event => vimNav.handle(event)
                                 onTextChanged: list.currentIndex = 0
                             }
 
