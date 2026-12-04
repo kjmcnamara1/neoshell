@@ -8,7 +8,7 @@ Item {
     id: root
 
     property real radius: Theme.radius
-    property color tint: Theme.surface
+    property color tint: Theme.bg
     property real tintAlpha: Theme.glassAlpha
     property real padding: 0
     default property alias content: body.data

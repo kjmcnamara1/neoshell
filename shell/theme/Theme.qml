@@ -19,7 +19,7 @@ Singleton {
     readonly property color surface: t.surface || "#3B4252"
     readonly property color overlay: t.overlay || "#4C566A"
     readonly property color fg: t.fg || "#C8D0E0"
-    readonly property color muted: t.muted || "#6C7A96"
+    readonly property color muted: t.muted || "#919CB4"
     readonly property color accent: t.accent || "#88C0D0"
     readonly property color accent2: t.accent2 || "#B48EAD"
     readonly property color ok: t.ok || "#A3BE8C"
@@ -27,7 +27,7 @@ Singleton {
     readonly property color urgent: t.urgent || "#D57780"
     readonly property color border: t.border || "#4C566A"
 
-    readonly property real glassAlpha: glass.alpha ?? 0.55
+    readonly property real glassAlpha: glass.alpha ?? 0.87
     readonly property real glassBorder: glass.border ?? 0.12
     readonly property real glassHighlight: glass.highlight ?? 0.06
     readonly property real radius: glass.radius ?? 14
