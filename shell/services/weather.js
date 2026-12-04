@@ -1,0 +1,213 @@
+.pragma library
+
+// Pure logic for the Location and Weather services (tests/qml/tst_weather.qml).
+// Parsers never throw: they return { error: "<reason>" } on bad input.
+
+function round2(x) {
+    return Math.round(x * 100) / 100;
+}
+
+// A finite number from a JSON number or numeric string, else NaN.
+function num(v) {
+    if (typeof v === "number")
+        return isFinite(v) ? v : NaN;
+    if (typeof v === "string" && v.trim() !== "")
+        return isFinite(+v) ? +v : NaN;
+    return NaN;
+}
+
+function parseJson(text) {
+    if (typeof text !== "string" || text.trim() === "")
+        return {
+            error: "no response"
+        };
+    try {
+        const j = JSON.parse(text);
+        if (j === null || typeof j !== "object" || Array.isArray(j))
+            return {
+                error: "response is not a JSON object"
+            };
+        return {
+            json: j
+        };
+    } catch (e) {
+        return {
+            error: "invalid JSON: " + text.trim().slice(0, 80)
+        };
+    }
+}
+
+// IP geolocation response -> { lat, lon, city } (2-decimal lat/lon) or { error }.
+// ipapi.co: { latitude, longitude, city } or { error: true, reason }.
+// ip-api.com: { status: "success", lat, lon, city } or { status: "fail", message }.
+function parseLocation(text) {
+    const p = parseJson(text);
+    if (p.error)
+        return p;
+    const j = p.json;
+    if (j.error)
+        return {
+            error: String(j.reason || j.message || "provider error")
+        };
+    if (j.status === "fail")
+        return {
+            error: String(j.message || "provider error")
+        };
+    const lat = num(j.latitude !== undefined ? j.latitude : j.lat);
+    const lon = num(j.longitude !== undefined ? j.longitude : j.lon);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180))
+        return {
+            error: "no coordinates in response"
+        };
+    return {
+        lat: round2(lat),
+        lon: round2(lon),
+        city: typeof j.city === "string" ? j.city : ""
+    };
+}
+
+function forecastUrl(lat, lon, units) {
+    let url = "https://api.open-meteo.com/v1/forecast" + "?latitude=" + round2(lat) + "&longitude=" + round2(lon) + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m" + "&hourly=temperature_2m,weather_code,precipitation_probability" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" + "&forecast_days=7&timezone=auto";
+    if (units === "imperial")
+        url += "&temperature_unit=fahrenheit&wind_speed_unit=mph";
+    return url;
+}
+
+// Open-Meteo forecast response -> { current, hourly, daily } or { error }.
+// hourly: the 24 hours from the current hour on (times are local, timezone=auto).
+// A missing precipitation probability reads as 0.
+function parseForecast(text) {
+    const p = parseJson(text);
+    if (p.error)
+        return p;
+    const j = p.json;
+    if (j.error)
+        return {
+            error: String(j.reason || "forecast error")
+        };
+    const c = j.current, h = j.hourly, d = j.daily;
+    if (!c || !h || !d || !Array.isArray(h.time) || !Array.isArray(d.time) || typeof c.time !== "string" || isNaN(num(c.temperature_2m)) || isNaN(num(c.weather_code)))
+        return {
+            error: "unexpected forecast response"
+        };
+    const at = (arr, i) => (Array.isArray(arr) ? arr[i] : undefined);
+    const prob = v => (isNaN(num(v)) ? 0 : num(v));
+
+    const current = {
+        temp: num(c.temperature_2m),
+        apparent: num(c.apparent_temperature),
+        code: num(c.weather_code),
+        isDay: num(c.is_day) === 1,
+        wind: num(c.wind_speed_10m),
+        humidity: num(c.relative_humidity_2m)
+    };
+
+    const hour = c.time.slice(0, 13) + ":00";
+    let start = h.time.findIndex(t => typeof t === "string" && t >= hour);
+    if (start < 0)
+        start = h.time.length;
+    const hourly = [];
+    for (let i = start; i < h.time.length && hourly.length < 24; i++)
+        hourly.push({
+            time: h.time[i],
+            temp: num(at(h.temperature_2m, i)),
+            code: num(at(h.weather_code, i)),
+            precipProb: prob(at(h.precipitation_probability, i))
+        });
+
+    const daily = [];
+    for (let i = 0; i < d.time.length && daily.length < 7; i++)
+        daily.push({
+            date: d.time[i],
+            min: num(at(d.temperature_2m_min, i)),
+            max: num(at(d.temperature_2m_max, i)),
+            code: num(at(d.weather_code, i)),
+            precipProb: prob(at(d.precipitation_probability_max, i))
+        });
+
+    return {
+        current: current,
+        hourly: hourly,
+        daily: daily
+    };
+}
+
+// Delay before retry number `failures` (1, 2, ...): base doubling, capped.
+function backoff(failures, baseMs, capMs) {
+    return Math.min(capMs, baseMs * Math.pow(2, Math.max(0, failures - 1)));
+}
+
+const descriptions = {
+    0: "Clear sky",
+    1: "Mainly clear",
+    2: "Partly cloudy",
+    3: "Overcast",
+    45: "Fog",
+    48: "Rime fog",
+    51: "Light drizzle",
+    53: "Drizzle",
+    55: "Dense drizzle",
+    56: "Light freezing drizzle",
+    57: "Freezing drizzle",
+    61: "Light rain",
+    63: "Rain",
+    65: "Heavy rain",
+    66: "Light freezing rain",
+    67: "Freezing rain",
+    71: "Light snow",
+    73: "Snow",
+    75: "Heavy snow",
+    77: "Snow grains",
+    80: "Light showers",
+    81: "Showers",
+    82: "Violent showers",
+    85: "Light snow showers",
+    86: "Snow showers",
+    95: "Thunderstorm",
+    96: "Thunderstorm, light hail",
+    99: "Thunderstorm, heavy hail"
+};
+
+// WMO weather interpretation code (Open-Meteo weather_code) -> text.
+function describe(code) {
+    return descriptions[code] || "Unknown";
+}
+
+// WMO code -> Nerd Font (Weather Icons) glyph; [day, night] where they differ.
+const icons = {
+    0: ["", ""],
+    1: ["", ""],
+    2: ["", ""],
+    3: [""],
+    45: ["", ""],
+    48: ["", ""],
+    51: [""],
+    53: [""],
+    55: [""],
+    56: [""],
+    57: [""],
+    61: [""],
+    63: [""],
+    65: [""],
+    66: [""],
+    67: [""],
+    71: [""],
+    73: [""],
+    75: [""],
+    77: [""],
+    80: ["", ""],
+    81: ["", ""],
+    82: ["", ""],
+    85: ["", ""],
+    86: ["", ""],
+    95: [""],
+    96: [""],
+    99: [""]
+};
+
+function icon(code, isDay) {
+    const pair = icons[code];
+    if (!pair)
+        return "";
+    return !isDay && pair.length > 1 ? pair[1] : pair[0];
+}
