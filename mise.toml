@@ -59,6 +59,10 @@ py=$(grep -rlE '^#!/usr/bin/env python3' bin helpers 2>/dev/null || true)
 ruff format $py tests
 '''
 
+[tasks."gen:unicode"]
+description = "Regenerate shell/data/unicode.json (launcher `:` provider) from unicode.org"
+run = "helpers/gen-unicode.py"
+
 [tasks."check:niri"]
 description = "Render every niri template to a temp dir and `niri validate` it"
 run = "helpers/nsh-check-niri"
