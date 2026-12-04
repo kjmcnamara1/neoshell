@@ -17,3 +17,11 @@ layer-rule {
     match namespace="^neoshell:backdrop$"
     place-within-backdrop true
 }
+
+// Notification popups and history stay out of screencasts (the screen-share
+// stream shows a black box instead); [notifications] hideFromScreencast
+// documents this rule. Delete it to show them.
+layer-rule {
+    match namespace="^neoshell:(notifications|notification-center)$"
+    block-out-from "screencast"
+}
