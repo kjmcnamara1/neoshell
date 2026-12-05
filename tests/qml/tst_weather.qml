@@ -165,4 +165,16 @@ TestCase {
         compare(W.icon(3, false), ""); // no night variant
         compare(W.icon(42, true), "");
     }
+
+    function test_tone() {
+        compare(W.tone(0, true), "sun");
+        compare(W.tone(1, false), "moon");
+        compare(W.tone(3, true), "cloud");
+        compare(W.tone(48, true), "fog");
+        compare(W.tone(61, true), "rain");
+        compare(W.tone(81, true), "rain");
+        compare(W.tone(75, true), "snow");
+        compare(W.tone(86, true), "snow");
+        compare(W.tone(95, true), "storm");
+    }
 }

@@ -1,46 +1,62 @@
 import QtQuick
 import qs.theme
 
-// Base of every bar widget: padding, the bar-focus ring, and mouse input.
-// A widget with a `popup` opens it on click/Enter; otherwise click/Enter emit
-// `triggered`. `scrolled(+1|-1)` fires per wheel notch.
+// Base of every bar widget: padding, hover/open highlight, pointer cursor, mouse.
+// A widget with a `popup` opens it on click; otherwise click emits `triggered`.
+// `idle` widgets (the indicators left of the clock) are invisible until the
+// pointer is over their group, then drawn in `tint` (muted). `scrolled(+1|-1)`
+// fires per wheel notch; right click emits `rightClicked`.
 Item {
     id: root
 
     property var bar: null // the BarWindow this widget lives in
+    property string widgetId: "" // its [bar] id, set by the bar
     property bool shown: true
     property Component popup: null
-    readonly property bool selected: bar !== null && bar.selectedWidget === root
+    property bool clickPopup: true // false: click emits `triggered` even with a popup
+    property bool idle: false
+    readonly property bool revealed: !idle || (bar !== null && bar.revealHover)
+    readonly property bool open: bar !== null && bar.popupWidget === root
+    readonly property color tint: idle ? Theme.muted : Theme.fg
+    readonly property alias hovered: mouse.containsMouse
     default property alias content: row.data
     property alias spacing: row.spacing
     property real wheelAcc: 0
 
     signal triggered
+    signal rightClicked
     signal scrolled(int steps)
 
-    // Enter in bar focus mode on a widget without popup (barnav "activate").
-    function activate(): void {
-        triggered();
+    function togglePopup(): void {
+        if (bar)
+            bar.togglePopup(root);
     }
 
     implicitWidth: row.implicitWidth + 16
-    implicitHeight: bar ? bar.barHeight : 30
+    implicitHeight: bar ? bar.barHeight : 40
     visible: shown
 
     Rectangle {
         anchors.fill: parent
-        anchors.margins: 3
-        radius: 6
-        color: root.selected ? Qt.alpha(Theme.accent, 0.18) : "transparent"
-        border.width: root.selected ? 1 : 0
-        border.color: Theme.accent
+        anchors.topMargin: 5
+        anchors.bottomMargin: 5
+        radius: height / 2
+        visible: root.revealed
+        color: root.open ? Qt.alpha(Theme.accent, 0.18) : mouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
     }
 
     MouseArea {
+        id: mouse
+
         anchors.fill: parent
-        onClicked: {
-            if (root.popup && root.bar)
-                root.bar.togglePopup(root);
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: m => {
+            if (m.button === Qt.RightButton)
+                root.rightClicked();
+            else if (root.popup && root.clickPopup)
+                root.togglePopup();
             else
                 root.triggered();
         }
@@ -59,5 +75,12 @@ Item {
 
         anchors.centerIn: parent
         spacing: 6
+        opacity: root.revealed ? 1 : 0
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.dur(120)
+            }
+        }
     }
 }

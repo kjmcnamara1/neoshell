@@ -5,20 +5,26 @@ import qs.services
 import qs.theme
 
 // City, current conditions, the next 24 hours and 7 days, in Weather's units.
-// No inner selection (dashnav: not enterable).
-DashTab {
+BarPopup {
     id: root
 
     readonly property bool imperial: Weather.units === "imperial"
     readonly property string deg: imperial ? "°F" : "°C"
+
+    width: 560
+    hints: [
+        {
+            action: "close",
+            label: "close"
+        }
+    ]
 
     function day(date: string): string {
         const p = date.split("-").map(Number);
         return Qt.locale().dayName(new Date(p[0], p[1] - 1, p[2]).getDay(), Locale.ShortFormat);
     }
 
-    DashText {
-        anchors.centerIn: parent
+    PopupText {
         visible: !Weather.ready
         text: Weather.configured ? (Weather.error || "Weather loading…") : "Weather not configured ([weather] in config.toml)"
         color: Theme.muted
@@ -26,17 +32,17 @@ DashTab {
     }
 
     Column {
-        anchors.fill: parent
+        width: parent.width
         spacing: 14
         visible: Weather.ready
 
         Row {
             spacing: 18
 
-            DashText {
+            PopupText {
                 text: Weather.ready ? Weather.icon(Weather.current.code, Weather.current.isDay) : ""
                 size: 40
-                color: Theme.accent
+                color: Weather.ready ? Weather.color(Weather.current.code, Weather.current.isDay) : Theme.accent
                 anchors.verticalCenter: parent.verticalCenter
             }
 
@@ -44,19 +50,19 @@ DashTab {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
 
-                DashText {
+                PopupText {
                     text: Location.city || "Unknown location"
                     color: Theme.muted
                     size: 1
                 }
 
-                DashText {
+                PopupText {
                     text: Weather.ready ? Math.round(Weather.current.temp) + root.deg + "  " + Weather.describe(Weather.current.code) : ""
                     size: 12
                     font.bold: true
                 }
 
-                DashText {
+                PopupText {
                     text: Weather.ready ? "Feels " + Math.round(Weather.current.apparent) + "°  ·  Humidity " + Math.round(Weather.current.humidity) + "%  ·  Wind " + Math.round(Weather.current.wind) + (root.imperial ? " mph" : " km/h") : ""
                     color: Theme.muted
                 }
@@ -82,26 +88,27 @@ DashTab {
                         width: parent.width / Math.max(1, Weather.hourly.length)
                         spacing: 4
 
-                        DashText {
+                        PopupText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: hour.modelData.time.slice(11, 13)
                             color: Theme.muted
                             size: -3
                         }
 
-                        DashText {
+                        PopupText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: Weather.icon(hour.modelData.code, true)
                             size: 2
+                            color: Weather.color(hour.modelData.code, true)
                         }
 
-                        DashText {
+                        PopupText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: Math.round(hour.modelData.temp) + "°"
                             size: -2
                         }
 
-                        DashText {
+                        PopupText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: hour.modelData.precipProb > 0 ? Math.round(hour.modelData.precipProb) + "%" : ""
                             color: Theme.accent
@@ -128,7 +135,7 @@ DashTab {
                     width: parent.width
                     height: 30
 
-                    DashText {
+                    PopupText {
                         x: 4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 70
@@ -136,14 +143,15 @@ DashTab {
                         font.bold: dayRow.index === 0
                     }
 
-                    DashText {
+                    PopupText {
                         x: 80
                         anchors.verticalCenter: parent.verticalCenter
                         text: Weather.icon(dayRow.modelData.code, true)
                         size: 3
+                        color: Weather.color(dayRow.modelData.code, true)
                     }
 
-                    DashText {
+                    PopupText {
                         x: 120
                         width: 220
                         anchors.verticalCenter: parent.verticalCenter
@@ -151,7 +159,7 @@ DashTab {
                         color: Theme.muted
                     }
 
-                    DashText {
+                    PopupText {
                         x: 350
                         width: 60
                         anchors.verticalCenter: parent.verticalCenter
@@ -159,7 +167,7 @@ DashTab {
                         color: Theme.accent
                     }
 
-                    DashText {
+                    PopupText {
                         anchors.right: parent.right
                         anchors.rightMargin: 4
                         anchors.verticalCenter: parent.verticalCenter

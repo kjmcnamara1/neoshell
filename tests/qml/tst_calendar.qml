@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../../shell/modules/dashboard/calendar.js" as C
+import "../../shell/modules/bar/widgets/calendar.js" as C
 
 TestCase {
     name: "Calendar"
@@ -93,6 +93,8 @@ TestCase {
         compare(C.step(sel, "next_page", today), day(2027, 0, 31));
         compare(C.step(sel, "prev_page", today), day(2026, 10, 30));
         compare(C.step(sel, "today", today), today);
+        compare(C.step(sel, "next_year", today), day(2027, 11, 31));
+        compare(C.step(sel, "prev_year", today), day(2025, 11, 31));
         compare(C.step(sel, "activate", today), null);
     }
 

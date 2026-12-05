@@ -1,20 +1,23 @@
 import QtQuick
 import qs.services
 
-// Current conditions from Weather (code → glyph via Weather.icon).
+// Current conditions: coloured glyph + temperature; click opens the forecast.
 BarWidget {
     id: root
 
-    onTriggered: ShellState.dashboardRequested("weather")
-
     shown: Weather.ready
+
+    popup: Component {
+        WeatherPopup {}
+    }
 
     BarText {
         glyph: true
         text: Weather.ready ? Weather.icon(Weather.current.code, Weather.current.isDay) : ""
+        color: Weather.ready ? Weather.color(Weather.current.code, Weather.current.isDay) : root.tint
     }
 
     BarText {
-        text: Weather.ready ? Math.round(Weather.current.temp) + (Weather.units === "imperial" ? "°F" : "°C") : ""
+        text: Weather.ready ? Math.round(Weather.current.temp) + "°" : ""
     }
 }

@@ -5,24 +5,23 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
-import "barnav.js" as BarNav
 
-// Top bar on every screen. Sole owner of bar focus mode (barnav.js): which
-// output's bar has it and the {idle | bar | popup} state.
-// nsh bar toggle | show | hide | focus
+// Top bar on every screen. Owns which popup is open (one at a time, any output).
+// The bar itself never takes the keyboard; an open popup does.
+// nsh bar toggle | show | hide | popup <widget id> | close
 Scope {
     id: root
 
-    readonly property int barHeight: Config.get("bar.height", 30)
+    readonly property int barHeight: Config.get("bar.height", 40)
     readonly property var left: Config.get("bar.left", [])
+    readonly property var centerLeft: Config.get("bar.centerLeft", [])
     readonly property var center: Config.get("bar.center", [])
+    readonly property var centerRight: Config.get("bar.centerRight", [])
     readonly property var right: Config.get("bar.right", [])
     readonly property bool hidden: ShellState.get("barHidden", false)
 
-    property string navOutput: ""
-    property var nav: BarNav.idle()
-    // Entered by `nsh bar focus` (takes the keyboard), not by a mouse click.
-    property bool keyboard: false
+    // The BarWidget whose popup is open (null = none).
+    property var openWidget: null
 
     function windowFor(output: string): var {
         const all = variants.instances;
@@ -32,59 +31,30 @@ Scope {
         return all.length > 0 ? all[0] : null;
     }
 
-    function step(action: string): void {
-        const w = windowFor(navOutput);
-        if (!w) {
-            release();
-            return;
-        }
-        const r = BarNav.step(nav, action, w.navCtx());
-        nav = r.state;
-        if (nav.mode === "idle")
-            keyboard = false;
-        if (r.effect)
-            w.apply(r.effect);
+    function togglePopup(w: var): void {
+        openWidget = openWidget === w || !w || !w.popup ? null : w;
     }
 
-    // Mouse: open/close a widget's popup (enters focus mode on that bar).
-    function togglePopup(w: var, index: int): void {
-        if (index < 0)
-            return;
-        const from = navOutput === w.modelData.name ? nav : BarNav.idle();
-        if (from !== nav)
-            keyboard = false;
-        navOutput = w.modelData.name;
-        nav = BarNav.toggle(from, index, w.navCtx());
-        if (nav.mode === "idle")
-            keyboard = false;
+    function close(): void {
+        openWidget = null;
     }
 
-    function focus(): void {
-        const w = hidden ? null : windowFor(Niri.focusedOutput);
+    // `nsh bar popup <id>`: toggle that widget's popup on the focused output.
+    function popup(id: string): string {
+        const win = hidden ? null : windowFor(Niri.focusedOutput);
+        const w = win ? win.widgetById(id) : null;
         if (!w)
-            return;
-        navOutput = w.modelData.name;
-        nav = BarNav.focus(w.navCtx());
-        keyboard = nav.mode !== "idle";
-    }
-
-    function release(): void {
-        nav = BarNav.idle();
-        keyboard = false;
+            return "no bar widget '" + id + "' on " + Niri.focusedOutput;
+        if (w.popup)
+            togglePopup(w);
+        else
+            w.triggered();
+        return "ok";
     }
 
     function setHidden(h: bool): void {
-        release();
+        close();
         ShellState.set("barHidden", h ? true : null);
-    }
-
-    // The dashboard takes the keyboard: leave bar focus mode (and any popup).
-    Connections {
-        function onDashboardRequested(tab: string): void {
-            root.release();
-        }
-
-        target: ShellState
     }
 
     IpcHandler {
@@ -99,8 +69,11 @@ Scope {
         function hide(): void {
             root.setHidden(true);
         }
-        function focus(): void {
-            root.focus();
+        function popup(id: string): string {
+            return root.popup(id);
+        }
+        function close(): void {
+            root.close();
         }
     }
 

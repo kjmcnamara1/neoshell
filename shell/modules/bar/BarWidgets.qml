@@ -3,13 +3,16 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.modules.bar.widgets
 
-// Widget registry: `[bar] left/center/right` ids → components. Adding a widget
+// Widget registry: `[bar]` section ids → components. Adding a widget
 // is one file in widgets/ plus one line here.
 QtObject {
     id: registry
 
     property var bar: null
 
+    property Component logo: LogoWidget {
+        bar: registry.bar
+    }
     property Component workspaces: WorkspacesWidget {
         bar: registry.bar
     }

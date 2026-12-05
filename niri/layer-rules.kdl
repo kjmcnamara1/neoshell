@@ -1,4 +1,14 @@
-// neoshell layer rules (template for ~/.config/niri/neoshell/; not installed yet).
+// neoshell layer rules (included from niri's config.kdl).
+//
+// Glass surfaces blur what is really behind them (windows included), not just
+// the wallpaper: niri defaults top/overlay layers to the cheaper xray blur.
+layer-rule {
+    match namespace="^neoshell:"
+
+    background-effect {
+        xray false
+    }
+}
 //
 // Launcher: `focus-on-type-in-overview true` makes typing in the overview go to
 // the launcher. niri 26.04 rejects it (the docs mark it "since: next release"),

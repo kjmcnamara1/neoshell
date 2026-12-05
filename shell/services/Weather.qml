@@ -54,6 +54,20 @@ Singleton {
         return W.describe(code);
     }
 
+    readonly property var tones: ({
+            sun: "#F6C177",
+            moon: "#C4B5FD",
+            cloud: "#AEB7C7",
+            fog: "#9AA3B2",
+            rain: "#7AB8F5",
+            snow: "#E6F0FF",
+            storm: "#C792EA"
+        })
+
+    function color(code: int, isDay: bool): color {
+        return tones[W.tone(code, isDay)];
+    }
+
     function show(text: string, units: string, lat: real, lon: real, at: real): bool {
         if (units !== root.units || lat !== Location.lat || lon !== Location.lon)
             return false;

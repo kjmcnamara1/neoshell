@@ -70,21 +70,39 @@ enabled = true
 [osd]
 timeout = 1200 # ms the OSD stays up after the last change
 
-# Top bar on every screen (`nsh bar toggle|show|hide`; `nsh bar focus` drives it
-# from the keyboard: h/l widgets, Enter/j popup, j/k items, h/l sliders, Esc back).
+# Top bar on every screen, full width (`nsh bar toggle|show|hide|close`,
+# `nsh bar popup <widget id>` toggles that widget's popup on the focused output).
+# The bar never takes the keyboard; an open popup does: j/k items, h/l adjust,
+# Enter select, Tab next popup, ? all keys, Esc/q or a click outside closes.
 [modules.bar]
 enabled = true
 
 [bar]
-height = 30
+height = 40 # px (DMS's default bar thickness)
 # Qt date format (https://doc.qt.io/qt-6/qdatetime.html#toString).
-clock = "ddd MMM d  HH:mm"
-# Widget ids per section, in order. Available: workspaces, title, clock, media,
-# idle, tray, ai, cpu, mem, network, bluetooth, audio, weather, nightlight,
-# notifications.
-left = ["workspaces", "title"]
-center = ["clock", "weather", "media", "idle"]
-right = ["tray", "ai", "cpu", "mem", "network", "bluetooth", "nightlight", "audio", "notifications"]
+clock = "ddd d • HH:mm"
+# Nerd Font glyph of the `logo` widget (Arch).
+logo = "\uf303"
+# Widget ids per section, in order. The center section always sits at the
+# exact middle; centerLeft/centerRight hug it. Available: logo, workspaces,
+# title, clock (opens the calendar), weather, media, updates, privacy, idle,
+# notifications, nightlight, tray, ai, cpu, mem, network, bluetooth,
+# tailscale, vpn, battery, audio, power.
+# Widgets in centerLeft are hidden until hovered (muted) unless active.
+left = ["logo", "workspaces", "title"]
+centerLeft = ["privacy", "idle", "notifications", "nightlight"]
+center = ["clock"]
+centerRight = ["weather", "updates", "media"]
+right = ["tray", "ai", "cpu", "mem", "vpn", "tailscale", "network", "bluetooth", "battery", "audio"]
+workspaceLabels = false # print workspace names/indices inside the pills
+calendarWeekNumbers = false # calendar opens with ISO week numbers (w toggles)
+# CPU / RAM colour thresholds (fraction of total): warn = yellow, urgent = red.
+cpuWarn = 0.7
+cpuUrgent = 0.9
+memWarn = 0.75
+memUrgent = 0.9
+mediaTitle = 10 # characters of the track title shown next to the visualiser
+updatesInterval = 60 # minutes between update checks (pacman/AUR via yay, mise tools)
 
 # Spotlight launcher (`nsh launcher toggle | open <q> | mode <name>`). Prefixes:
 # none apps · > run (Ctrl+Enter: in $TERMINAL) · = calc (also bare math) ·
@@ -105,23 +123,6 @@ height = 460
 # mouse, then Enter/click. window = focused window, output = focused output.
 [modules.screenshot]
 enabled = true
-
-# Dashboard (`nsh dashboard toggle | open <overview|calendar|weather|media|ai>`;
-# clicking/Enter on the bar's clock, weather or AI widget opens it). Keys: 1-5 or
-# h/l pick a tab, j/Enter enter its content, Esc back to the tabs, Esc again closes.
-# Calendar: hjkl day/week, H/L or [ ] month, t today, w week numbers (ISO; weeks
-# start on the locale's first day). Media: j/k player, h/l track, Space play/pause,
-# H/L seek 10 s, +/- volume. AI: Tab quotas/usage, r refresh. See [keys.dashboard].
-[modules.dashboard]
-enabled = true
-
-[dashboard]
-width = 960 # px (capped to the screen width - 40)
-height = 600 # px
-gap = 8 # px below the bar
-clock = "HH:mm" # overview clock, Qt date format
-date = "dddd, d MMMM yyyy" # overview date line
-weekNumbers = false # calendar starts with ISO week numbers shown (w toggles)
 
 [screenshot]
 dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
@@ -325,22 +326,24 @@ activate_alt = ["Shift+Return", "Ctrl+Return"] # set on the focused output only
 from_wallpaper = ["t"] # toggle theme colours from the wallpaper
 random = ["r"]
 
-# Dashboard extras on top of [keys.normal] (digits are tab numbers here, not counts).
-[keys.dashboard]
-tab_1 = ["1"]
-tab_2 = ["2"]
-tab_3 = ["3"]
-tab_4 = ["4"]
-tab_5 = ["5"]
-tab_6 = ["6"]
-prev_page = ["H", "["] # calendar: month; media: seek -10 s
+# Bar popup extras on top of [keys.normal] (x / dd = dismiss: process
+# popups send SIGTERM, X = kill sends SIGKILL; y copies).
+[keys.popup]
+prev_page = ["H", "["] # calendar: month; media: seek -30 s
 next_page = ["L", "]"]
+next_year = ["J"] # calendar
+prev_year = ["K"]
 today = ["t"]
 week_numbers = ["w"]
 play_pause = ["Space"]
 volume_up = ["+", "="]
 volume_down = ["-"]
-refresh = ["r"]
+refresh = ["r"] # ai: refresh; network/bluetooth: rescan
+kill = ["X"]
+toggle = ["T"] # network: Wi-Fi radio; bluetooth/tailscale/vpn: power
+speedtest = ["s"]
+qr = ["Q"]
+pin = ["p"] # vpn: pin/unpin a server
 
 # Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
 [keys.outputs]

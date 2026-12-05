@@ -4,11 +4,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs.components
+import qs.config
 import qs.modules.bar.widgets
-import "barnav.js" as BarNav
 
-// One screen's bar strip plus its popup surface. Focus-mode state lives in the
-// owner (Bar); this window renders it, feeds it keys and applies its effects.
+// One screen's full-width bar strip, its popup surface and a click catcher that
+// closes the popup. Sections: left · centerLeft | center | centerRight · right;
+// the center group sits at the exact middle whatever its neighbours hold.
 GlassWindow {
     id: win
 
@@ -16,12 +17,15 @@ GlassWindow {
     required property var owner
 
     readonly property int barHeight: owner.barHeight
-    readonly property bool navHere: modelData !== null && owner.navOutput === modelData.name && owner.nav.mode !== "idle"
-    readonly property bool keysHere: navHere && owner.keyboard
-    // Visible widgets in bar order (left, center, right): barnav indexes these.
-    readonly property var widgets: {
+    readonly property var popupWidget: owner.openWidget && owner.openWidget.bar === win ? owner.openWidget : null
+    readonly property BarPopup popupContent: popupLoader.item as BarPopup
+    // Pointer over the centerLeft group: its idle indicators show (muted).
+    readonly property bool revealHover: revealArea.hovered
+
+    // Visible widgets in bar order.
+    function widgets(): var {
         const out = [];
-        for (const rep of [leftRep, centerRep, rightRep])
+        for (const rep of [leftRep, centerLeftRep, centerRep, centerRightRep, rightRep])
             for (let i = 0; i < rep.count; i++) {
                 const w = (rep.itemAt(i) as Loader)?.item as BarWidget;
                 if (w && w.shown)
@@ -29,47 +33,50 @@ GlassWindow {
             }
         return out;
     }
-    readonly property var popups: widgets.map(w => w.popup !== null)
-    readonly property var navState: navHere ? BarNav.normalize(owner.nav, {
-        popups: popups,
-        items: 1e9
-    }) : BarNav.idle()
-    readonly property var selectedWidget: navState.mode === "idle" ? null : widgets[navState.widget] ?? null
-    readonly property var popupWidget: navState.mode === "popup" ? selectedWidget : null
-    readonly property BarPopup popupContent: popupLoader.item as BarPopup
-    readonly property int selectedItem: popupContent && navState.mode === "popup" ? Math.max(0, Math.min(navState.item, popupContent.count - 1)) : -1
 
-    function navCtx(): var {
-        return {
-            popups: popups,
-            items: popupContent ? popupContent.count : 0
-        };
+    function widgetById(id: string): var {
+        return widgets().find(w => w.widgetId === id) ?? null;
     }
 
     function togglePopup(widget: var): void {
-        owner.togglePopup(win, widgets.indexOf(widget));
+        owner.togglePopup(widget);
     }
 
-    function closePopup(): void {
-        owner.release();
+    // Tab / Shift+Tab: the next popup-bearing widget's popup.
+    function cyclePopup(dir: int): void {
+        const ws = widgets().filter(w => w.popup !== null);
+        const i = ws.indexOf(popupWidget);
+        if (ws.length > 0)
+            owner.togglePopup(ws[(i + dir + ws.length) % ws.length]);
     }
 
-    function apply(effect: var): void {
-        if (effect.item === undefined) {
-            widgets[effect.widget]?.activate();
+    function popupKey(name: string, count: int): void {
+        const p = popupContent;
+        if (!p)
+            return;
+        if (name === "help") {
+            hints.expanded = !hints.expanded;
             return;
         }
-        if (!popupContent)
+        if (p.key(name, count))
             return;
-        if (effect.type === "activate")
-            popupContent.activate(effect.item);
-        else if (effect.type === "adjust")
-            popupContent.adjust(effect.item, effect.delta);
+        if (name === "down" || name === "up")
+            p.current = Math.max(0, Math.min(p.count - 1, p.current + (name === "down" ? count : -count)));
+        else if (name === "first")
+            p.current = 0;
+        else if (name === "last")
+            p.current = p.count - 1;
+        else if (name === "activate")
+            p.activate(p.current);
+        else if (name === "left" || name === "right")
+            p.adjust(p.current, name === "left" ? -count : count);
+        else if (name === "next_section" || name === "prev_section")
+            cyclePopup(name === "next_section" ? 1 : -1);
     }
 
-    screen: modelData
     module: "bar"
     glass: panel
+    screen: modelData
     visible: !owner.hidden
     anchors.top: true
     anchors.left: true
@@ -78,28 +85,12 @@ GlassWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: barHeight
     WlrLayershell.layer: WlrLayer.Top
-    // Exclusive while in focus mode: niri does not give keyboard focus to an
-    // already-mapped surface that switches to OnDemand. Esc/q releases it.
-    WlrLayershell.keyboardFocus: keysHere ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     BarWidgets {
         id: registry
 
         bar: win
-    }
-
-    VimNav {
-        id: vimNav
-
-        onAction: (name, count) => {
-            if (name === "help") {
-                hints.expanded = !hints.expanded;
-                return;
-            }
-            for (let i = 0; i < Math.max(1, count); i++)
-                win.owner.step(name);
-        }
-        onCloseRequested: win.owner.step("close")
     }
 
     Component {
@@ -110,6 +101,7 @@ GlassWindow {
 
             sourceComponent: registry.get(modelData)
             visible: (item as BarWidget)?.shown ?? false
+            onLoaded: (item as BarWidget).widgetId = modelData
         }
     }
 
@@ -118,20 +110,6 @@ GlassWindow {
 
         anchors.fill: parent
         radius: 0
-
-        Item {
-            id: keySink
-
-            // Dropping keyboard focus (click elsewhere) leaves focus mode.
-            readonly property bool windowActive: Window.active
-
-            focus: true
-            Keys.onPressed: event => vimNav.handle(event)
-            onWindowActiveChanged: {
-                if (!windowActive && win.keysHere)
-                    win.owner.release();
-            }
-        }
 
         Row {
             anchors.left: parent.left
@@ -147,6 +125,8 @@ GlassWindow {
         }
 
         Row {
+            id: centerRow
+
             anchors.centerIn: parent
             height: parent.height
 
@@ -154,6 +134,34 @@ GlassWindow {
                 id: centerRep
 
                 model: win.owner.center
+                delegate: slot
+            }
+        }
+
+        Row {
+            anchors.right: centerRow.left
+            height: parent.height
+
+            HoverHandler {
+                id: revealArea
+            }
+
+            Repeater {
+                id: centerLeftRep
+
+                model: win.owner.centerLeft
+                delegate: slot
+            }
+        }
+
+        Row {
+            anchors.left: centerRow.right
+            height: parent.height
+
+            Repeater {
+                id: centerRightRep
+
+                model: win.owner.centerRight
                 delegate: slot
             }
         }
@@ -172,8 +180,30 @@ GlassWindow {
         }
     }
 
-    // Popups are their own glass surface (never drawn inside the bar), placed
-    // under the widget. Keyboard stays on the bar; this surface takes none.
+    // Below the bar (respects its exclusive zone), above windows: a click
+    // anywhere else closes the open popup.
+    PanelWindow {
+        screen: win.modelData
+        visible: win.visible && win.owner.openWidget !== null
+        anchors.top: true
+        anchors.bottom: true
+        anchors.left: true
+        anchors.right: true
+        color: "transparent"
+        exclusionMode: ExclusionMode.Normal
+        WlrLayershell.namespace: "neoshell:bar-dismiss"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: win.owner.close()
+        }
+    }
+
+    // Popups are their own glass surface under the widget; it takes the
+    // keyboard while open (Esc/q closes, Tab moves to the next popup).
     GlassWindow {
         id: popupWin
 
@@ -198,8 +228,26 @@ GlassWindow {
         implicitHeight: popupPanel.height
         exclusionMode: ExclusionMode.Normal
         exclusiveZone: 0
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+        onVisibleChanged: {
+            hints.expanded = false;
+            vimNav.reset();
+        }
+
+        VimNav {
+            id: vimNav
+
+            hasInput: win.popupContent ? win.popupContent.hasInput : false
+            tables: {
+                const k = Config.get("keys", ({}));
+                return Object.assign({}, k, {
+                    normal: Object.assign({}, k.normal, k.popup)
+                });
+            }
+            onAction: (name, count) => win.popupKey(name, Math.max(1, count))
+            onCloseRequested: win.owner.close()
+        }
 
         GlassPanel {
             id: popupPanel
@@ -207,6 +255,11 @@ GlassWindow {
             padding: 12
             width: column.width + 2 * padding
             height: column.implicitHeight + 2 * padding
+
+            Item {
+                focus: vimNav.mode === "normal"
+                Keys.onPressed: event => vimNav.handle(event)
+            }
 
             Column {
                 id: column
@@ -219,6 +272,12 @@ GlassWindow {
 
                     active: popupWin.visible
                     sourceComponent: win.popupWidget ? win.popupWidget.popup : null
+                    onLoaded: {
+                        const p = item as BarPopup;
+                        p.widget = win.popupWidget;
+                        p.nav = vimNav;
+                        vimNav.reset();
+                    }
                 }
 
                 KeyHints {
@@ -226,17 +285,9 @@ GlassWindow {
 
                     nav: vimNav
                     width: parent.width
-                    visible: win.keysHere
                     items: win.popupContent ? win.popupContent.hints : []
                 }
             }
-        }
-
-        Binding {
-            target: popupLoader.item
-            property: "current"
-            value: win.selectedItem
-            when: popupLoader.item !== null
         }
     }
 }

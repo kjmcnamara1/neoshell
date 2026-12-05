@@ -1,15 +1,16 @@
 import QtQuick
 import Quickshell
 import qs.config
-import qs.services
 
-// Date/time in `[bar] clock` (Qt date format).
+// Date/time in `[bar] clock` (Qt date format); click opens the calendar.
 BarWidget {
     id: root
 
-    onTriggered: ShellState.dashboardRequested("overview")
+    readonly property string format: Config.get("bar.clock", "ddd d • HH:mm")
 
-    readonly property string format: Config.get("bar.clock", "ddd MMM d  HH:mm")
+    popup: Component {
+        CalendarPopup {}
+    }
 
     SystemClock {
         id: clock
@@ -19,5 +20,6 @@ BarWidget {
 
     BarText {
         text: Qt.formatDateTime(clock.date, root.format)
+        font.bold: true
     }
 }

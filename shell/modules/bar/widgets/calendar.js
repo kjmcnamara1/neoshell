@@ -108,8 +108,8 @@ function columns(firstDow) {
     return out;
 }
 
-// Selected day after a dashboard calendar action, or null when the action
-// does not move the selection. h/l day, j/k week, H/L ([/]) month, t today.
+// Selected day after a calendar action, or null when the action does not move
+// the selection. h/l day, j/k week, H/L ([/]) month, J/K year, t today.
 function step(day, action, today) {
     switch (action) {
     case "left":
@@ -124,6 +124,10 @@ function step(day, action, today) {
         return addMonths(day, -1);
     case "next_page":
         return addMonths(day, 1);
+    case "next_year":
+        return addMonths(day, 12);
+    case "prev_year":
+        return addMonths(day, -12);
     case "today":
         return {
             y: today.y,

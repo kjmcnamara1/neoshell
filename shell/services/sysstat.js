@@ -38,3 +38,35 @@ function memUsage(text) {
         return 0;
     return Math.max(0, Math.min(1, (total - avail) / total));
 }
+
+// /proc/meminfo -> {total, used, swapTotal, swapUsed} in bytes (0s when unknown).
+function memInfo(text) {
+    const field = name => {
+        const m = new RegExp("^" + name + ":\\s+(\\d+)", "m").exec(text || "");
+        return m ? Number(m[1]) * 1024 : 0;
+    };
+    const total = field("MemTotal");
+    const swapTotal = field("SwapTotal");
+    return {
+        total: total,
+        used: total > 0 ? total - field("MemAvailable") : 0,
+        swapTotal: swapTotal,
+        swapUsed: swapTotal > 0 ? swapTotal - field("SwapFree") : 0
+    };
+}
+
+// Bytes -> "11.2" GiB string with one decimal.
+function gib(bytes) {
+    return (bytes / 1073741824).toFixed(1);
+}
+
+// Usage 0-1 -> "ok" | "warn" | "urgent" at the given thresholds.
+function level(v, warn, urgent) {
+    return v >= urgent ? "urgent" : v >= warn ? "warn" : "ok";
+}
+
+// Append v to a ring of at most n samples (new array).
+function push(list, v, n) {
+    const out = (list || []).concat([v]);
+    return out.length > n ? out.slice(out.length - n) : out;
+}

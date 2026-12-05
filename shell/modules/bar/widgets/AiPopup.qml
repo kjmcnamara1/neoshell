@@ -3,15 +3,14 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.services
 import qs.theme
-import "../../services/ai.js" as A
+import "../../../services/ai.js" as A
 
-// AI quotas (j/k select a card) and local Claude Code usage (today/7d/30d,
-// 30-day cost sparkline, per-model table). Tab switches view, r refreshes.
-DashTab {
+// AI quotas and local Claude Code usage (today/7d/30d, 30-day cost
+// sparkline, per-model table). Tab switches view, r refreshes.
+BarPopup {
     id: root
 
     property string view: "quotas"
-    property int sel: 0
     readonly property var stats: Ai.stats
 
     function tint(percent: real): color {
@@ -30,16 +29,19 @@ DashTab {
         return "resets in " + (mins >= 1440 ? Math.floor(mins / 1440) + "d " : "") + (mins >= 60 ? Math.floor(mins % 1440 / 60) + "h " : "") + mins % 60 + "m";
     }
 
-    function key(action: string, inner: bool): void {
-        if (action === "refresh")
+    function key(name: string, count: int): bool {
+        if (name === "refresh")
             Ai.refresh();
-        else if (action === "next_section" || action === "prev_section")
+        else if (name === "next_section" || name === "prev_section")
             view = view === "quotas" ? "usage" : "quotas";
-        else if (inner && view === "quotas" && action === "down")
-            sel = Math.min(Ai.quotas.length - 1, sel + 1);
-        else if (inner && view === "quotas" && action === "up")
-            sel = Math.max(0, sel - 1);
+        else
+            return false;
+        return true;
     }
+
+    width: 460
+    spacing: 0
+    count: view === "quotas" ? Ai.quotas.length : 0
 
     hints: [
         {
@@ -49,45 +51,52 @@ DashTab {
         {
             action: "refresh",
             label: "refresh"
+        },
+        {
+            action: "close",
+            label: "close"
         }
     ]
 
-    Row {
-        id: switcher
+    Item {
+        width: parent.width
+        height: switcher.height + 14
 
-        spacing: 16
+        Row {
+            id: switcher
 
-        Repeater {
-            model: ["quotas", "usage"]
+            spacing: 16
 
-            DashText {
-                required property string modelData
+            Repeater {
+                model: ["quotas", "usage"]
 
-                text: modelData === "quotas" ? "Quotas" : "Usage"
-                size: 2
-                font.bold: root.view === modelData
-                color: root.view === modelData ? Theme.accent : Theme.muted
+                PopupText {
+                    required property string modelData
+
+                    text: modelData === "quotas" ? "Quotas" : "Usage"
+                    size: 2
+                    font.bold: root.view === modelData
+                    color: root.view === modelData ? Theme.accent : Theme.muted
+                }
             }
+        }
+
+        PopupText {
+            anchors.right: parent.right
+            text: Ai.error
+            color: Theme.urgent
+            size: -1
+            width: parent.width / 2
+            horizontalAlignment: Text.AlignRight
         }
     }
 
-    DashText {
-        anchors.right: parent.right
-        text: Ai.error
-        color: Theme.urgent
-        size: -1
-        width: parent.width / 2
-        horizontalAlignment: Text.AlignRight
-    }
-
     Column {
-        anchors.top: switcher.bottom
-        anchors.topMargin: 14
         width: parent.width
         spacing: 12
         visible: root.view === "quotas"
 
-        DashText {
+        PopupText {
             visible: Ai.quotas.length === 0
             text: "No quota data yet"
             color: Theme.muted
@@ -104,13 +113,13 @@ DashTab {
 
                 width: parent.width
                 height: 44 + modelData.windows.length * 42
-                selected: root.inner && root.sel === index
+                selected: root.current === index
 
                 Column {
                     anchors.fill: parent
                     spacing: 8
 
-                    DashText {
+                    PopupText {
                         text: prov.modelData.label + (prov.modelData.plan ? "  ·  " + prov.modelData.plan : "") + (prov.modelData.stale ? "  (stale)" : "") + (prov.modelData.ok ? "" : "  — " + (prov.modelData.message || prov.modelData.status))
                         font.bold: true
                         size: 1
@@ -131,11 +140,11 @@ DashTab {
                                 width: parent.width
                                 height: 18
 
-                                DashText {
+                                PopupText {
                                     text: win.modelData.name + "  " + Math.round(win.modelData.percent) + "%"
                                 }
 
-                                DashText {
+                                PopupText {
                                     anchors.right: parent.right
                                     text: root.reset(win.modelData.resetAt)
                                     color: Theme.muted
@@ -143,7 +152,7 @@ DashTab {
                                 }
                             }
 
-                            Bars {
+                            MeterBar {
                                 width: parent.width
                                 height: 8
                                 value: win.modelData.percent / 100
@@ -157,13 +166,11 @@ DashTab {
     }
 
     Column {
-        anchors.top: switcher.bottom
-        anchors.topMargin: 14
         width: parent.width
         spacing: 14
         visible: root.view === "usage"
 
-        DashText {
+        PopupText {
             visible: !root.stats
             text: "No usage stats yet"
             color: Theme.muted
@@ -189,18 +196,18 @@ DashTab {
                     Column {
                         spacing: 4
 
-                        DashText {
+                        PopupText {
                             text: total.modelData[0]
                             color: Theme.muted
                         }
 
-                        DashText {
+                        PopupText {
                             text: total.t ? root.cost(total.t.cost) : ""
                             size: 8
                             font.bold: true
                         }
 
-                        DashText {
+                        PopupText {
                             text: total.t ? A.compact(total.t.tokens.total) + " tokens · " + total.t.messages + " msgs" : ""
                             color: Theme.muted
                             size: -1
@@ -215,7 +222,7 @@ DashTab {
             width: parent.width
             height: 110
 
-            DashText {
+            PopupText {
                 text: "Cost per day, 30 days"
                 color: Theme.muted
                 size: -1
@@ -271,34 +278,34 @@ DashTab {
 
                     width: parent.width
 
-                    DashText {
+                    PopupText {
                         width: parent.width * 0.4
                         text: mrow.head ? "Model (30 days)" : mrow.modelData.model
                         color: mrow.head ? Theme.muted : Theme.fg
                     }
 
-                    DashText {
+                    PopupText {
                         width: parent.width * 0.15
                         horizontalAlignment: Text.AlignRight
                         text: mrow.head ? "input" : A.compact(mrow.modelData.tokens.input)
                         color: Theme.muted
                     }
 
-                    DashText {
+                    PopupText {
                         width: parent.width * 0.15
                         horizontalAlignment: Text.AlignRight
                         text: mrow.head ? "output" : A.compact(mrow.modelData.tokens.output)
                         color: Theme.muted
                     }
 
-                    DashText {
+                    PopupText {
                         width: parent.width * 0.15
                         horizontalAlignment: Text.AlignRight
                         text: mrow.head ? "cache" : A.compact(mrow.modelData.tokens.cache_read + mrow.modelData.tokens.cache_write)
                         color: Theme.muted
                     }
 
-                    DashText {
+                    PopupText {
                         width: parent.width * 0.15
                         horizontalAlignment: Text.AlignRight
                         text: mrow.head ? "cost" : root.cost(mrow.modelData.cost)

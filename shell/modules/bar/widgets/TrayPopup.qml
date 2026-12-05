@@ -32,7 +32,7 @@ BarPopup {
                 widget.menuItem = it;
             } else {
                 it.activate();
-                widget.bar.closePopup();
+                widget.bar.owner.close();
             }
             return;
         }
@@ -43,7 +43,7 @@ BarPopup {
             stack = stack.concat([e]);
         } else {
             e.triggered();
-            widget.bar.closePopup();
+            widget.bar.owner.close();
         }
     }
 

@@ -30,6 +30,7 @@ Singleton {
     property var history: [] // records (notifs.js), newest first
     property var popups: [] // records currently shown as popups, newest first
     property bool historyOpen: false
+    property int unread: 0 // arrived since the centre was last open (bar badge)
     property bool popupFocus: false // `nsh notifications focus`: keys on the popups
     property bool popupHovered: false // set by the popup window; pauses expiry
     property var countdown: [] // [{key, left}] ms until each popup hides; 0 = sticky
@@ -106,6 +107,8 @@ Singleton {
             root.hidePopup(rec.key);
         });
         history = N.add(history, rec, historyLimit);
+        if (!historyOpen)
+            unread++;
         save();
         if (N.shouldPopup(rec.urgency, dnd)) {
             popups = [rec].concat(popups);
@@ -114,6 +117,11 @@ Singleton {
                     left: N.timeoutFor(rec.urgency, n.expireTimeout, timeouts)
                 }]);
         }
+    }
+
+    onHistoryOpenChanged: {
+        if (historyOpen)
+            unread = 0;
     }
 
     function save(): void {

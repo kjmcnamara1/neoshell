@@ -32,4 +32,23 @@ TestCase {
         compare(S.memUsage("MemTotal:       1000 kB\nMemFree:  10 kB\nMemAvailable:    250 kB\n"), 0.75);
         compare(S.memUsage("garbage"), 0);
     }
+
+    function test_memInfo() {
+        compare(S.memInfo("MemTotal: 1000 kB\nMemAvailable: 250 kB\nSwapTotal: 100 kB\nSwapFree: 40 kB\n"), {
+            total: 1024000,
+            used: 768000,
+            swapTotal: 102400,
+            swapUsed: 61440
+        });
+        compare(S.memInfo("").total, 0);
+    }
+
+    function test_gib_level_push() {
+        compare(S.gib(1610612736), "1.5");
+        compare(S.level(0.5, 0.7, 0.9), "ok");
+        compare(S.level(0.7, 0.7, 0.9), "warn");
+        compare(S.level(0.95, 0.7, 0.9), "urgent");
+        compare(S.push([1, 2, 3], 4, 3), [2, 3, 4]);
+        compare(S.push(null, 1, 3), [1]);
+    }
 }

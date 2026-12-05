@@ -1,7 +1,7 @@
 import QtQuick
 import qs.theme
 
-// Rounded sub-panel inside the dashboard glass; accent ring when selected.
+// Rounded sub-panel inside popup glass; accent ring when selected.
 Rectangle {
     id: root
 

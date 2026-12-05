@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Process list for the bar's CPU/RAM popups: one JSON line per sample.
+  nsh-procs watch [--interval S] [--limit N]   (until stdin closes / killed)
+  nsh-procs once [--limit N]
+Each line: {"mem": {"total","used","swapTotal","swapUsed"} (bytes),
+  "cpu": 0-1 total, "procs": [{"pid","name","cmd","cpu","mem"}]}
+`cpu` per process is a share of all cores (0-1) since the previous sample
+(0 on the first); `mem` is RSS bytes. Sorted by mem; the popup re-sorts.
+Kernel threads and processes that vanish mid-read are skipped.
+"""
+
+import json
+import os
+import sys
+import time
+
+PAGE = os.sysconf("SC_PAGE_SIZE")
+TICKS = os.sysconf("SC_CLK_TCK")
+
+
+def meminfo(text):
+    f = {}
+    for line in text.splitlines():
+        k, _, v = line.partition(":")
+        parts = v.split()
+        if parts:
+            f[k] = int(parts[0]) * 1024
+    total = f.get("MemTotal", 0)
+    return {
+        "total": total,
+        "used": total - f.get("MemAvailable", 0),
+        "swapTotal": f.get("SwapTotal", 0),
+        "swapUsed": f.get("SwapTotal", 0) - f.get("SwapFree", 0),
+    }
+
+
+def cpu_jiffies(text):
+    """Aggregate `cpu` line -> (busy, total)."""
+    for line in text.splitlines():
+        if line.startswith("cpu "):
+            f = [int(x) for x in line.split()[1:9]]
+            total = sum(f)
+            return total - f[3] - f[4], total
+    return 0, 0
+
+
+def parse_stat(text):
+    """/proc/<pid>/stat -> (comm, utime+stime ticks, rss pages, is_kthread)."""
+    lp, rp = text.index("("), text.rindex(")")
+    comm = text[lp + 1 : rp]
+    rest = text[rp + 2 :].split()
+    flags = int(rest[6])
+    ticks = int(rest[11]) + int(rest[12])
+    rss = int(rest[21])
+    return comm, ticks, rss, bool(flags & 0x00200000)  # PF_KTHREAD
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8", "replace")
+
+
+def sample(prev, prev_total, limit):
+    busy, total = cpu_jiffies(read("/proc/stat"))
+    dt = total - prev_total if prev_total else 0
+    cur = {}
+    procs = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            comm, ticks, rss, kthread = parse_stat(read(f"/proc/{d}/stat"))
+            if kthread:
+                continue
+            cmd = read(f"/proc/{d}/cmdline").replace("\0", " ").strip()
+        except (OSError, ValueError, IndexError):
+            continue
+        pid = int(d)
+        cur[pid] = ticks
+        cpu = (ticks - prev[pid]) / dt if dt > 0 and pid in prev else 0.0
+        exe = cmd.split(" ", 1)[0].rsplit("/", 1)[-1] if cmd else ""
+        # comm is cut to 15 chars; prefer the executable name when it extends it.
+        name = exe if exe.startswith(comm) else comm
+        procs.append({"pid": pid, "name": name, "cmd": cmd[:200], "cpu": round(min(1.0, cpu), 4), "mem": rss * PAGE})
+    procs.sort(key=lambda p: p["mem"], reverse=True)
+    by_cpu = sorted(procs, key=lambda p: p["cpu"], reverse=True)[:limit]
+    keep = {p["pid"] for p in procs[:limit]} | {p["pid"] for p in by_cpu}
+    out = {
+        "mem": meminfo(read("/proc/meminfo")),
+        "cpu": round((busy - sample.busy) / dt, 4) if dt > 0 else 0.0,
+        "procs": [p for p in procs if p["pid"] in keep],
+    }
+    sample.busy = busy
+    return out, cur, total
+
+
+sample.busy = 0
+
+
+def main(argv):
+    if not argv or argv[0] not in ("watch", "once"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    interval, limit = 2.0, 60
+    args = argv[1:]
+    while args:
+        a = args.pop(0)
+        if a == "--interval":
+            interval = max(0.5, float(args.pop(0)))
+        elif a == "--limit":
+            limit = max(1, int(args.pop(0)))
+    prev, prev_total = {}, 0
+    if argv[0] == "once":
+        _, prev, prev_total = sample(prev, prev_total, limit)
+        time.sleep(0.3)
+        print(json.dumps(sample(prev, prev_total, limit)[0]), flush=True)
+        return 0
+    try:
+        while True:
+            out, prev, prev_total = sample(prev, prev_total, limit)
+            print(json.dumps(out), flush=True)
+            time.sleep(interval)
+    except (BrokenPipeError, KeyboardInterrupt):
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

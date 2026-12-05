@@ -211,3 +211,20 @@ function icon(code, isDay) {
         return "";
     return !isDay && pair.length > 1 ? pair[1] : pair[0];
 }
+
+// WMO code -> colour family for the coloured bar/popup glyph.
+function tone(code, isDay) {
+    if (code === 0 || code === 1)
+        return isDay ? "sun" : "moon";
+    if (code === 2 || code === 3)
+        return "cloud";
+    if (code === 45 || code === 48)
+        return "fog";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+        return "snow";
+    if (code >= 95)
+        return "storm";
+    if (code >= 51)
+        return "rain";
+    return "cloud";
+}

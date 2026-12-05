@@ -17,8 +17,6 @@ Singleton {
     // A module asks the launcher to open in a provider mode (e.g. `colors` from
     // `nsh colorpicker history`) without holding a reference to it.
     signal launcherRequested(string mode)
-    // Open the dashboard on a tab ("" = the last one); the bar releases its focus.
-    signal dashboardRequested(string tab)
 
     function get(key: string, fallback: var): var {
         return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
