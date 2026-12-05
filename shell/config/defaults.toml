@@ -11,7 +11,7 @@
 name = "onenord"
 # UI density of popups, launchers and menus: "compact" | "cozy" (more padding,
 # bigger text) | "spacious" (more again). The bar height is [bar] height.
-size = "compact"
+size = "cozy"
 # Set false to disable all shell animations.
 animations = true
 # Colours from the wallpaper (matugen; `nsh theme fromWallpaper true` or `t` in

@@ -38,7 +38,7 @@ Singleton {
     readonly property real shadowAlpha: glass.shadowAlpha ?? 0.35
     readonly property string fontFamily: font.family || "JetBrainsMono NF"
     // [theme] size: spacing factor and font step per density.
-    readonly property string size: Config.get("theme.size", "compact")
+    readonly property string size: Config.get("theme.size", "cozy")
     readonly property real ui: size === "spacious" ? 1.5 : size === "cozy" ? 1.25 : 1
     readonly property int fontSize: (font.size || 13) + (size === "spacious" ? 2 : size === "cozy" ? 1 : 0)
     readonly property int popupPadding: s(12)
