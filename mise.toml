@@ -73,6 +73,10 @@ ruff format $py tests
 description = "Regenerate shell/data/unicode.json (launcher `:` provider) from unicode.org"
 run = "helpers/gen-unicode.py"
 
+[tasks."gen:config-docs"]
+description = "Regenerate docs/config.md from shell/config/defaults.toml"
+run = "helpers/gen-config-docs.py"
+
 [tasks."check:niri"]
 description = "Render every niri template to a temp dir and `niri validate` it"
 run = "helpers/nsh-check-niri"

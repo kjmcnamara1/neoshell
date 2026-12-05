@@ -37,11 +37,11 @@ border = 0.12     # border opacity (fg colour)
 highlight = 0.06  # opacity of the 1 px top highlight
 radius = 14.0     # corner radius in logical px
 shadow = 18.0     # drop shadow size of popups and launchers in px (0 = none)
-shadowAlpha = 0.35
+shadowAlpha = 0.35 # drop shadow opacity
 
 [font]
-family = "JetBrainsMono NF"
-size = 13
+family = "JetBrainsMono NF" # every surface; a Nerd Font, for the icons
+size = 13 # base px size; [theme] size adds 1 (cozy) or 2 (spacious)
 
 # Every module can be switched off; DMS keeps owning what neoshell doesn't run.
 # M0 demo surface (dev only; dev/config enables it).
@@ -199,7 +199,7 @@ enabled = false
 # Shared by lockscreen, greeter and polkit: an empty password field is never
 # sent (it would only burn an attempt) unless this is true.
 [auth]
-allowEmptyPassword = false
+allowEmptyPassword = false # send an empty password field
 
 [lock]
 pamConfig = "neoshell" # PAM service name, a file in pamDir
@@ -334,12 +334,12 @@ urgent = 90 # % used: urgent colour
 # then `protonvpn signin`). Connected = an active NetworkManager connection
 # whose name matches `match`. Pins are runtime state (P in the popup).
 [vpn]
-match = "^ProtonVPN"
+match = "^ProtonVPN" # regex on NetworkManager connection names
 
 # Update checks (`updates` bar widget; `nsh updates check|run|status`; interval
 # is [bar] updatesInterval). `command` runs in a terminal from the popup.
 [updates]
-command = ["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"]
+command = ["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"] # argv, run in a terminal
 
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).
