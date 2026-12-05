@@ -49,7 +49,7 @@ BarWidget {
 
             required property SystemTrayItem modelData
 
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             implicitSize: 18
             source: modelData.icon
 

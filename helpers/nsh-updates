@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Pending updates as one JSON line:
+  {"ok": true, "repo": [...], "aur": [...], "mise": [...], "errors": [...]}
+Each item is {"name", "from", "to"}. Repo updates come from checkupdates
+(pacman-contrib; syncs a private db copy, no root), AUR from `yay -Qua`, mise
+from `mise outdated --json` run in $HOME (global tools; not-installed ones are
+skipped). A missing tool is skipped; a failing one adds to "errors".
+  nsh-updates check
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+
+def parse_arrow(text):
+    """`name 1.0-1 -> 1.1-1` lines -> items (checkupdates / yay -Qua)."""
+    out = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[2] == "->":
+            out.append({"name": parts[0], "from": parts[1], "to": parts[3]})
+    return out
+
+
+def parse_mise(text):
+    data = json.loads(text or "{}")
+    out = []
+    for name, t in sorted(data.items()):
+        cur, latest = t.get("current"), t.get("latest")
+        if cur and latest and cur != latest:
+            out.append({"name": name, "from": cur, "to": latest})
+    return out
+
+
+def run(argv, ok_codes=(0,), cwd=None):
+    p = subprocess.run(argv, check=False, capture_output=True, text=True, timeout=300, cwd=cwd)
+    if p.returncode not in ok_codes:
+        raise RuntimeError(f"{argv[0]} exited {p.returncode}: {p.stderr.strip()[:200]}")
+    return p.stdout
+
+
+def main(argv):
+    if argv != ["check"]:
+        print(__doc__, file=sys.stderr)
+        return 2
+    res = {"ok": True, "repo": [], "aur": [], "mise": [], "errors": []}
+    # checkupdates exits 2 when nothing is pending; yay -Qua exits 1.
+    jobs = [
+        ("repo", ["checkupdates"], (0, 2), parse_arrow, None),
+        ("aur", ["yay", "-Qua"], (0, 1), parse_arrow, None),
+        ("mise", ["mise", "outdated", "--json"], (0,), parse_mise, os.path.expanduser("~")),
+    ]
+    for key, cmd, codes, parse, cwd in jobs:
+        if not shutil.which(cmd[0]):
+            continue
+        try:
+            res[key] = parse(run(cmd, codes, cwd))
+        except (RuntimeError, subprocess.TimeoutExpired, ValueError) as e:
+            res["errors"].append(f"{key}: {e}")
+    print(json.dumps(res))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

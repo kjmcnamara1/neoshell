@@ -10,6 +10,12 @@ QtObject {
 
     property var bar: null
 
+    property Component updates: UpdatesWidget {
+        bar: registry.bar
+    }
+    property Component privacy: PrivacyWidget {
+        bar: registry.bar
+    }
     property Component logo: LogoWidget {
         bar: registry.bar
     }

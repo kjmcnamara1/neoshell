@@ -63,6 +63,7 @@ Rectangle {
         id: mouse
 
         anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
         hoverEnabled: true
         onClicked: root.clicked()
     }

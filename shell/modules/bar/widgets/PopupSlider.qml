@@ -35,6 +35,7 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
             onClicked: root.clicked()
         }
     }
@@ -60,6 +61,7 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
             anchors.margins: -8
             onPressed: mouse => root.moved(Math.max(0, Math.min(1, (mouse.x - 8) / track.width)))
             onPositionChanged: mouse => root.moved(Math.max(0, Math.min(1, (mouse.x - 8) / track.width)))

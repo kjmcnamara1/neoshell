@@ -290,6 +290,20 @@ statsInterval = 10 # minutes between rescans of ~/.claude/projects (incremental)
 warn = 70 # % of a quota window used: bar widget turns warn colour
 urgent = 90 # % used: urgent colour
 
+# Mic/camera indicator (`privacy` bar widget; `nsh privacy toggle|block <bool>|status`).
+# Blocking mutes every audio source until unblocked (sources already muted stay
+# muted after) and, with blockCamera, switches WirePlumber's camera monitors off
+# via ~/.config/wireplumber/wireplumber.conf.d/90-neoshell-privacy.conf plus a
+# WirePlumber restart (audio drops for a moment). Apps that open /dev/video*
+# directly are not stopped without root.
+[privacy]
+blockCamera = true
+
+# Update checks (`updates` bar widget; `nsh updates check|run|status`; interval
+# is [bar] updatesInterval). `command` runs in a terminal from the popup.
+[updates]
+command = ["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"]
+
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).
 # Printable keys match the typed character, so `G` means Shift+g.

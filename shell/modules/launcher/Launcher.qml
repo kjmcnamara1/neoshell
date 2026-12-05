@@ -42,16 +42,7 @@ Scope {
     // Row to restore after a delete replaces the list.
     property int keepIndex: -1
 
-    // argv prefix that runs a command in a terminal: `[launcher] terminal`,
-    // else $TERMINAL -e, else the first installed of a known list (the systemd
-    // unit usually has no $TERMINAL).
-    readonly property var terminal: {
-        const c = Config.get("launcher.terminal", []);
-        if (c.length > 0)
-            return c;
-        const t = Paths.env("TERMINAL", "");
-        return t ? [t, "-e"] : ["sh", "-c", 'for t in xdg-terminal-exec ghostty kitty foot alacritty wezterm konsole gnome-terminal; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" "$@";; wezterm) exec "$t" start -- "$@";; gnome-terminal) exec "$t" -- "$@";; *) exec "$t" -e "$@";; esac; done; echo "neoshell: no terminal found" >&2', "sh"];
-    }
+    readonly property var terminal: Terminal.argv
 
     signal restarted
 
