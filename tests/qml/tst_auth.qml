@@ -37,20 +37,22 @@ TestCase {
         let s = A.submit(A.prompt(A.begin(A.initial()), "", false));
         s = A.fail(s, "");
         compare(s.phase, "failed");
-        compare(s.message, "Authentication failed");
+        compare(s.message, "Wrong password, try again");
         verify(s.isError);
         compare(s.failures, 1);
         verify(!A.canSubmit(s));
         s = A.prompt(s, "Password:", false);
         compare(s.phase, "prompting");
-        compare(s.message, "Authentication failed");
+        compare(s.message, "Wrong password, try again");
         verify(s.isError);
         // the next submit clears it
         s = A.submit(s);
         compare(s.message, "");
         s = A.fail(s, "Wrong password");
         compare(s.failures, 2);
-        compare(s.message, "Wrong password");
+        compare(s.message, "Wrong password (2 failed)");
+        s = A.fail(A.submit(A.prompt(s, "", false)), "");
+        compare(s.message, "Wrong password, try again (3 failed)");
     }
 
     function test_infoVsError() {
@@ -137,10 +139,29 @@ TestCase {
         compare(r.nav.confirm, "");
     }
 
-    function test_navActivateEntersPassword() {
-        const r = N.activate(N.initial(greeterRows, "user"), greeterRows, actions);
+    function test_navActivateRows() {
+        compare(N.activate(N.initial(greeterRows, "user"), greeterRows, actions).effect, {
+            type: "edit",
+            row: "user"
+        });
+        compare(N.activate(N.initial(greeterRows, "session"), greeterRows, actions).effect.type, "menu");
+        compare(N.activate(N.initial(greeterRows, "password"), greeterRows, actions).effect.type, "submit");
+        const r = N.activate(N.initial(["x", "password"], "x"), ["x", "password"], actions);
         compare(r.effect.type, "insert");
-        compare(r.nav.row, 2);
+        compare(r.nav.row, 1);
+    }
+
+    function test_navPoint() {
+        let n = N.initial(greeterRows, "password");
+        n = N.point(n, greeterRows, "user");
+        compare(n.row, 0);
+        n = N.point(n, greeterRows, "power", 1);
+        compare([n.row, n.power], [3, 1]);
+        n = N.activate(n, greeterRows, actions).nav;
+        compare(n.confirm, "reboot");
+        compare(N.point(n, greeterRows, "power", 1).confirm, "reboot", "same pill keeps its confirm");
+        compare(N.point(n, greeterRows, "power", 2).confirm, "");
+        compare(N.point(n, greeterRows, "nope"), n);
     }
 
     function test_powerArgv() {
@@ -148,5 +169,16 @@ TestCase {
         compare(N.powerArgv("poweroff"), ["systemctl", "poweroff"]);
         compare(N.powerArgv("rm"), []);
         compare(N.powerLabel("poweroff"), "Power off");
+    }
+
+    function test_failMessage() {
+        compare(A.failMessage("", 1), "Wrong password, try again");
+        compare(A.failMessage("Authentication failure", 3), "Wrong password, try again (3 failed)");
+        compare(A.failMessage("Too many attempts", 4), "Too many failed attempts: the account is locked for a while");
+        verify(A.failMessage("Your password has expired", 1).indexOf("expired") > 0);
+        compare(A.failMessage("No session selected", 1), "No session selected");
+        verify(A.emptyBlocked("", false));
+        verify(!A.emptyBlocked("", true));
+        verify(!A.emptyBlocked("x", false));
     }
 }

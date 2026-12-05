@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
+import qs.config
 import qs.theme
 import "auth.js" as A
 
@@ -9,8 +10,11 @@ import "auth.js" as A
 // avatar, user name, extra rows (greeter pickers, polkit details), the password
 // field, the message line, caps-lock + layout + mode indicators. It only draws an
 // auth.js state (`auth`); the surface's adapter (PamAuth, GreetdAuth, PolkitAuth) owns
-// the conversation. Enter in INSERT emits submitted(text). The field clears and
-// the card shakes whenever `auth.failures` grows.
+// the conversation. Enter in INSERT (or the click-only submit button) emits
+// submitted(text); an empty field is refused unless [auth] allowEmptyPassword.
+// The field clears and the card shakes whenever `auth.failures` grows. The
+// keyboard glyph inside the field opens the on-screen keyboard (`oskOpen`,
+// drawn by AuthScreen). Hovering the field looks like selecting it.
 // Lint rule (tests/test_auth_lint.sh): no Process / mise-provided binaries here.
 GlassPanel {
     id: root
@@ -31,18 +35,42 @@ GlassPanel {
     property bool capsLock: false
     // Extra rows above the field: `rows: [UserPicker {}, …]`.
     property alias rows: extra.data
+    // false while another field (the greeter's user name) has the keyboard.
+    property bool inputEnabled: true
+    property string submitLabel: "Log in"
+    property bool oskOpen: false
+    property bool oskAvailable: false // set by AuthScreen, which draws the keyboard
+    // What the on-screen keyboard types into (the surface may point it elsewhere).
+    property var oskTarget: field
+    property string hint: "" // local message (empty field), cleared by typing
+    readonly property bool fieldHovered: fieldHover.hovered
 
     readonly property alias input: field
     readonly property bool busy: auth.phase === "submitting" || auth.phase === "succeeded"
 
     signal submitted(string text)
+    signal fieldClicked
+    signal oskRequested
+    // On-screen ⏎ while it types into something other than the password field.
+    signal oskEntered
 
     onAvatarsChanged: avatarIndex = 0
 
     function submit(): void {
         if (!A.canSubmit(auth))
             return;
+        if (A.emptyBlocked(field.text, Config.get("auth.allowEmptyPassword", false))) {
+            hint = "Type your password first";
+            return;
+        }
         submitted(field.text);
+    }
+
+    function oskEnter(): void {
+        if (oskTarget === field)
+            submit();
+        else
+            oskEntered();
     }
 
     implicitWidth: 380
@@ -51,6 +79,7 @@ GlassPanel {
     radius: Theme.radius + 6
 
     onAuthChanged: {
+        hint = "";
         if (auth.failures > shake.seen) {
             shake.seen = auth.failures;
             field.text = "";
@@ -105,9 +134,19 @@ GlassPanel {
     Connections {
         target: root.nav
 
+        // Enter logs in only from the password field (typing in it, or its row
+        // selected in NORMAL; an empty field there starts typing instead).
         function onAction(name: string, count: int): void {
-            if (name === "activate" && root.nav.mode === "insert" && field.activeFocus)
+            if (name !== "activate" || !root.active)
+                return;
+            if (root.nav.mode === "insert" && field.activeFocus && root.inputEnabled)
                 root.submit();
+            else if (root.nav.mode === "normal" && root.fieldSelected) {
+                if (field.text === "")
+                    root.nav.mode = "insert";
+                else
+                    root.submit();
+            }
         }
     }
 
@@ -197,22 +236,69 @@ GlassPanel {
         }
 
         Rectangle {
+            readonly property bool hot: root.fieldSelected || fieldHover.hovered
+
             width: parent.width
             height: 40
             radius: height / 2
-            color: Qt.alpha(Theme.bg, 0.45)
-            border.width: field.activeFocus || root.fieldSelected ? 2 : 1
-            border.color: root.auth.isError && field.text === "" ? Theme.urgent : (field.activeFocus || root.fieldSelected ? Theme.accent : Qt.alpha(Theme.fg, 0.12))
+            color: hot && !field.activeFocus ? Qt.alpha(Theme.fg, 0.12) : Qt.alpha(Theme.bg, 0.45)
+            border.width: field.activeFocus || hot ? 2 : 1
+            border.color: root.auth.isError && field.text === "" ? Theme.urgent : (field.activeFocus || hot ? Theme.accent : Qt.alpha(Theme.fg, 0.12))
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.dur(120)
+                }
+            }
+
+            HoverHandler {
+                id: fieldHover
+
+                cursorShape: Qt.IBeamCursor
+            }
+
+            TapHandler {
+                onTapped: root.fieldClicked()
+            }
+
+            // On-screen keyboard toggle (mouse/touch only).
+            Text {
+                id: oskButton
+
+                visible: root.oskAvailable
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u{F030C}" // keyboard
+                color: root.oskOpen ? Theme.accent : oskMouse.containsMouse ? Theme.fg : Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + 4
+
+                MouseArea {
+                    id: oskMouse
+
+                    anchors.fill: parent
+                    anchors.margins: -6
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.oskOpen = !root.oskOpen;
+                        if (root.oskOpen)
+                            root.oskRequested();
+                    }
+                }
+            }
 
             VimTextField {
                 id: field
 
                 anchors.fill: parent
                 anchors.leftMargin: 20
-                anchors.rightMargin: 20
+                anchors.rightMargin: oskButton.visible ? 20 + oskButton.width + 8 : 20
                 verticalAlignment: TextInput.AlignVCenter
                 nav: root.nav
-                focus: root.active && root.nav.mode === "insert"
+                focus: root.active && root.nav.mode === "insert" && root.inputEnabled
+                onTextChanged: root.hint = ""
                 readOnly: root.busy
                 echoMode: root.auth.echo ? TextInput.Normal : TextInput.Password
                 passwordCharacter: "●"
@@ -247,10 +333,60 @@ GlassPanel {
             height: Math.max(implicitHeight, Theme.fontSize + 4)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: root.auth.message
-            color: root.auth.isError ? Theme.urgent : Theme.muted
+            text: root.hint !== "" ? root.hint : root.auth.message
+            color: root.hint !== "" ? Theme.warn : root.auth.isError ? Theme.urgent : Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize - 1
+        }
+
+        // Click/touch-only submit; the keyboard path is Enter in the field.
+        Rectangle {
+            id: submitButton
+
+            readonly property bool can: A.canSubmit(root.auth)
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(140, submitText.implicitWidth + 48)
+            height: 36
+            radius: height / 2
+            opacity: can ? 1 : 0.5
+            color: Qt.alpha(Theme.accent, submitMouse.pressed ? 0.55 : submitMouse.containsMouse && can ? 0.4 : 0.22)
+            border.width: 1
+            border.color: Qt.alpha(Theme.accent, submitMouse.containsMouse && can ? 0.9 : 0.5)
+            scale: submitMouse.containsMouse && can ? 1.04 : 1
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.dur(120)
+                }
+            }
+
+            Behavior on scale {
+                NumberAnimation {
+                    duration: Theme.dur(120)
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Text {
+                id: submitText
+
+                anchors.centerIn: parent
+                text: root.auth.phase === "submitting" ? "Checking…" : root.submitLabel + "  \u{F0054}"
+                color: Theme.fg
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                font.bold: true
+            }
+
+            MouseArea {
+                id: submitMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: submitButton.can ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.submit()
+            }
         }
 
         Item {

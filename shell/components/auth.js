@@ -96,10 +96,35 @@ function fail(s, text) {
         return s;
     return with_(s, {
         phase: "failed",
-        message: String(text || "") || "Authentication failed",
+        message: failMessage(text, s.failures + 1),
         isError: true,
         failures: s.failures + 1
     });
+}
+
+// What to say after a failed attempt. Backends mostly send nothing or PAM
+// jargon ("Authentication failure", "Authentication token manipulation
+// error"); say what most likely happened, and count repeats.
+function failMessage(text, n) {
+    const t = String(text || "").trim();
+    let msg;
+    if (t === "" || /^(authentication (failure|failed)|auth(entication)? error|permission denied|incorrect password|login incorrect)\.?$/i.test(t))
+        msg = "Wrong password, try again";
+    else if (/too many|maxtries|locked|tally|faillock/i.test(t))
+        msg = "Too many failed attempts: the account is locked for a while";
+    else if (/expired/i.test(t))
+        msg = "The password has expired; change it from a console (Ctrl+Alt+F2)";
+    else if (/user unknown|unknown user|no such user/i.test(t))
+        msg = "No such user";
+    else
+        msg = t;
+    return n > 1 && msg.startsWith("Wrong password") ? msg + " (" + n + " failed)" : msg;
+}
+
+// The empty field must not be sent unless `allowEmpty` (an empty password
+// usually just burns an attempt and can trip faillock).
+function emptyBlocked(text, allowEmpty) {
+    return !allowEmpty && String(text || "") === "";
 }
 
 function succeed(s) {

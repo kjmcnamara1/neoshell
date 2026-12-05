@@ -6,7 +6,8 @@
 // rows: names top to bottom, e.g. ["user", "session", "password", "power"]
 // (lock: ["password", "power"]). j/k move rows, h/l change the row's value
 // (user/session cycle, power picks an action), Enter acts: password/user/
-// session rows enter the password field, a power action asks to confirm, the
+// (user: edit the name, session: open the session list, password: log in),
+// a power action asks to confirm, the
 // same action again runs it.
 //
 // nav = { row: 0, power: 0, confirm: "" }  (confirm = action awaiting Enter)
@@ -101,16 +102,55 @@ function activate(nav, rows, actions) {
             }
         };
     }
+    const cleared = Object.assign({}, nav, {
+        confirm: ""
+    });
+    if (name === "user")
+        return {
+            nav: cleared,
+            effect: {
+                type: "edit",
+                row: "user"
+            }
+        };
+    if (name === "session")
+        return {
+            nav: cleared,
+            effect: {
+                type: "menu",
+                row: "session"
+            }
+        };
+    if (name === "password")
+        return {
+            nav: cleared,
+            effect: {
+                type: "submit"
+            }
+        };
     const pw = rows.indexOf("password");
     return {
-        nav: Object.assign({}, nav, {
-            row: pw < 0 ? nav.row : pw,
-            confirm: ""
+        nav: Object.assign({}, cleared, {
+            row: pw < 0 ? nav.row : pw
         }),
         effect: {
             type: "insert"
         }
     };
+}
+
+// Mouse: hovering a row selects it like j/k would (a pending confirm on another
+// power action is dropped). `power` (optional) points at one power action.
+function point(nav, rows, name, power) {
+    const row = rows.indexOf(name);
+    if (row < 0)
+        return nav;
+    const p = power === undefined ? nav.power : power;
+    return Object.assign({}, nav, {
+        row: row,
+        power: p,
+        confirm: name === "power" && p === nav.power ? nav.confirm : ""
+    });
 }
 
 // Esc in NORMAL: drops a pending confirm. handled=false means the surface

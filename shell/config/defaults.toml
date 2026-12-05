@@ -185,6 +185,11 @@ hideFromScreencast = true
 [modules.lock]
 enabled = false
 
+# Shared by lockscreen, greeter and polkit: an empty password field is never
+# sent (it would only burn an attempt) unless this is true.
+[auth]
+allowEmptyPassword = false
+
 [lock]
 pamConfig = "neoshell" # PAM service name, a file in pamDir
 pamDir = "/etc/pam.d" # NEOSHELL_PAM_DIR overrides (tests)
@@ -374,6 +379,10 @@ reminder = ["R"] # history panel: set a reminder ("10m tea", "14:30 call")
 activate_alt = ["Shift+Return", "Ctrl+Return"] # set on the focused output only
 from_wallpaper = ["t"] # toggle theme colours from the wallpaper
 random = ["r"]
+
+# Greeter / lockscreen extras on top of [keys.normal].
+[keys.auth]
+clear_name = ["c"] # greeter user row: type a new name
 
 # Bar popup extras on top of [keys.normal] (x / dd = dismiss: process
 # popups send SIGTERM, X = kill sends SIGKILL; y copies).

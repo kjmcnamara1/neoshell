@@ -67,6 +67,17 @@ Scope {
         Quickshell.execDetached(argv);
     }
 
+    // Mouse hover moves the NORMAL-mode selection like j/k.
+    function pointAt(row: string, power: var): void {
+        if (vimNav.mode === "normal")
+            nav = AN.point(nav, rows, row, power);
+    }
+
+    function editPassword(): void {
+        nav = AN.point(nav, rows, "password");
+        vimNav.mode = "insert";
+    }
+
     function handleNormal(name: string): void {
         let r = null;
         if (name === "down" || name === "up")
@@ -209,6 +220,12 @@ Scope {
                     powerSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "power"
                     confirm: root.nav.confirm
                     note: root.mock ? "MOCK" : ""
+                    onPowerHovered: index => root.pointAt("power", index)
+                    onPowerClicked: index => {
+                        root.nav = AN.point(root.nav, root.rows, "power", index);
+                        vimNav.mode = "normal";
+                        root.handleNormal("activate");
+                    }
                 }
 
                 AuthCard {
@@ -222,7 +239,12 @@ Scope {
                     avatars: [Paths.home + "/.face", Paths.home + "/.face.icon"]
                     layout: Niri.keyboardLayout
                     fieldSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "password"
+                    submitLabel: "Unlock"
                     onSubmitted: text => pam.submit(text)
+                    onFieldHoveredChanged: if (fieldHovered)
+                        root.pointAt("password", undefined)
+                    onFieldClicked: root.editPassword()
+                    onOskRequested: root.editPassword()
                 }
             }
         }

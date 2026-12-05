@@ -8,13 +8,15 @@ import "authnav.js" as AN
 // Full-screen layout shared by lockscreen and greeter (spec §4, §8.10, §8.11):
 // blurred wallpaper, big clock + date, the AuthCard (`card`, placed by the
 // caller; only on the focused screen) and a bottom row with keyboard layout,
-// battery and the power actions. Drawing only: the surface owns keys and nav.
+// battery and the power actions, and the on-screen keyboard while the card
+// asks for it. Drawing only: the surface owns keys and nav; pills report
+// powerHovered(i) / powerClicked(i) (first click arms, second runs).
 Item {
     id: root
 
     property string wallpaper: ""
     // The AuthCard (or nothing on secondary screens), centred under the clock.
-    property Item card: null
+    property AuthCard card: null
     property string layout: ""
     property string battery: ""
     property var powerActions: ["suspend", "reboot", "poweroff"]
@@ -23,6 +25,9 @@ Item {
     property string confirm: ""
     // Left of the bottom row, e.g. "mock" in mock modes.
     property string note: ""
+
+    signal powerHovered(int index)
+    signal powerClicked(int index)
 
     BlurredWallpaper {
         anchors.fill: parent
@@ -83,12 +88,14 @@ Item {
     onCardChanged: placeCard()
 
     function placeCard(): void {
-        if (card)
+        if (card) {
             card.parent = cardSlot;
+            card.oskAvailable = true;
+        }
     }
 
     GlassPanel {
-        id: bottom
+        id: bottomBar
 
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 24
@@ -147,7 +154,7 @@ Item {
 
                     required property string modelData
                     required property int index
-                    readonly property bool current: root.powerSelected && root.powerIndex === index
+                    readonly property bool current: (root.powerSelected && root.powerIndex === index) || pillMouse.containsMouse
                     readonly property bool confirming: root.confirm === modelData
 
                     width: pillText.implicitWidth + 22
@@ -157,11 +164,27 @@ Item {
                     border.width: current || confirming ? 1 : 0
                     border.color: confirming ? Theme.urgent : Theme.accent
 
+                    Behavior on color {
+                        ColorAnimation {
+                            duration: Theme.dur(120)
+                        }
+                    }
+
+                    MouseArea {
+                        id: pillMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: root.powerHovered(pill.index)
+                        onClicked: root.powerClicked(pill.index)
+                    }
+
                     Text {
                         id: pillText
 
                         anchors.centerIn: parent
-                        text: pill.confirming ? "Enter: " + AN.powerLabel(pill.modelData).toLowerCase() + "?" : AN.powerLabel(pill.modelData)
+                        text: pill.confirming ? "Again: " + AN.powerLabel(pill.modelData).toLowerCase() + "?" : AN.powerLabel(pill.modelData)
                         color: pill.current || pill.confirming ? Theme.fg : Theme.muted
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 1
@@ -170,5 +193,16 @@ Item {
                 }
             }
         }
+    }
+
+    OnScreenKeyboard {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: bottomBar.top
+        anchors.bottomMargin: 16
+        width: Math.min(root.width - 48, 720)
+        visible: root.card !== null && root.card.oskOpen
+        target: root.card ? root.card.oskTarget : null
+        onEntered: root.card.oskEnter()
+        onCloseRequested: root.card.oskOpen = false
     }
 }

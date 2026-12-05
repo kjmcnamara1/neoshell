@@ -38,8 +38,8 @@ Scope {
             expanded = false;
         else if ((name === "left" || name === "right") && r === "identity")
             adapter.selectIdentity(name === "right" ? 1 : -1);
-        else if (name === "activate")
-            vimNav.mode = "insert";
+        else if (name === "activate" && r !== "password")
+            vimNav.mode = "insert"; // password row: AuthCard submits (or starts typing)
     }
 
     onFlowChanged: {
@@ -133,7 +133,10 @@ Scope {
                     showAvatar: false
                     userName: root.flow && root.flow.selectedIdentity ? root.flow.selectedIdentity.displayName : ""
                     fieldSelected: vimNav.mode === "normal" && root.rows[root.row] === "password"
+                    submitLabel: "Authenticate"
                     onSubmitted: text => adapter.submit(text)
+                    onFieldClicked: vimNav.mode = "insert"
+                    onOskRequested: vimNav.mode = "insert"
                     rows: [
                         Text {
                             width: parent ? parent.width : 0

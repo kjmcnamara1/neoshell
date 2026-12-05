@@ -9,14 +9,19 @@ import Quickshell.Wayland
 import qs.components
 import qs.config
 import qs.services
+import qs.theme
 import "../../components/auth.js" as A
 import "../../components/authnav.js" as AN
 import "greeter.js" as G
 
 // greetd greeter (spec §8.11): the lockscreen layout (AuthScreen + AuthCard)
 // plus a user and a session picker. NORMAL: j/k rows user/session/password/
-// power, h/l change the value, i/Enter the password field; Enter twice runs a
-// power action. Users: /etc/passwd (uid >= [greeter] minUid, login shells);
+// power, h/l change the value. User row: i/Enter edit the name (cursor at the
+// end), c types a new one; Enter (or leaving INSERT) keeps it and moves to the
+// password. Session row: Enter opens the session list (j/k, Enter, Esc).
+// Password row: Enter logs in. Power: Enter twice. Everything also works by
+// mouse/touch (hover selects, clicks act, the field's keyboard glyph opens an
+// on-screen keyboard). Users: /etc/passwd (uid >= [greeter] minUid, login shells);
 // sessions: [greeter] sessionDirs/*.desktop. The last user + session live in
 // ShellState (state dir = the greeter cache dir). No Process here (lint guard).
 Scope {
@@ -31,14 +36,73 @@ Scope {
     property int userIndex: 0
     property int sessionIndex: 0
     property bool sessionTouched: false
-    readonly property var user: users[userIndex] || null
+    // A name typed by hand that is not in /etc/passwd's list ("" = use userIndex).
+    property string typedUser: ""
+    readonly property var user: typedUser !== "" ? (users.find(u => u.name === typedUser) ?? {
+            name: typedUser,
+            display: typedUser,
+            home: ""
+        }) : (users[userIndex] || null)
+    readonly property bool editingUser: vimNav.mode === "insert" && AN.rowName(nav, rows) === "user"
+    // How the next user edit starts: "end" (cursor at the end), "clear", "click".
+    property string editStart: "end"
+    property bool sessionMenu: false
+    property int sessionMenuIndex: 0
     readonly property var session: sessions[sessionIndex] || null
     property var nav: AN.initial(rows, "password")
     readonly property string primaryName: Niri.focusedOutput || (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "") // qmllint disable missing-property
 
+    function commitUser(text: string): void {
+        const t = text.trim();
+        if (t === "" || (user && t === user.name))
+            return;
+        const i = users.findIndex(u => u.name === t);
+        if (i >= 0) {
+            typedUser = "";
+            userIndex = i;
+        } else {
+            typedUser = t;
+        }
+    }
+
+    function pointAt(row: string, power: var): void {
+        if (vimNav.mode === "normal" && !sessionMenu)
+            nav = AN.point(nav, rows, row, power);
+    }
+
+    function editUser(how: string): void {
+        editStart = how;
+        nav = AN.point(nav, rows, "user");
+        vimNav.mode = "insert";
+    }
+
+    function editPassword(): void {
+        nav = AN.point(nav, rows, "password");
+        vimNav.mode = "insert";
+    }
+
+    function openSessions(): void {
+        if (sessions.length === 0)
+            return;
+        nav = AN.point(nav, rows, "session");
+        vimNav.mode = "normal";
+        sessionMenuIndex = sessionIndex;
+        sessionMenu = true;
+    }
+
+    function pickSession(i: int): void {
+        if (i >= 0 && i < sessions.length) {
+            sessionIndex = i;
+            sessionTouched = true;
+        }
+        sessionMenu = false;
+    }
+
     function cycleRow(row: string, delta: int): void {
         if (row === "user" && users.length > 1) {
-            userIndex = G.cycle(users.length, userIndex, delta);
+            const cur = users.findIndex(u => user && u.name === user.name);
+            typedUser = "";
+            userIndex = G.cycle(users.length, cur < 0 ? userIndex : cur, delta);
         } else if (row === "session" && sessions.length > 1) {
             sessionIndex = G.cycle(sessions.length, sessionIndex, delta);
             sessionTouched = true;
@@ -56,6 +120,15 @@ Scope {
     }
 
     function handleNormal(name: string): void {
+        if (sessionMenu) {
+            if (name === "down" || name === "up")
+                sessionMenuIndex = Math.max(0, Math.min(sessions.length - 1, sessionMenuIndex + (name === "down" ? 1 : -1)));
+            else if (name === "activate")
+                pickSession(sessionMenuIndex);
+            return;
+        }
+        if (name === "clear_name" && AN.rowName(nav, rows) === "user")
+            return editUser("clear");
         let r = null;
         if (name === "down" || name === "up")
             r = AN.move(nav, rows, name === "down" ? 1 : -1);
@@ -70,6 +143,10 @@ Scope {
             return;
         if (r.effect.type === "insert")
             vimNav.mode = "insert";
+        else if (r.effect.type === "edit")
+            editUser("end");
+        else if (r.effect.type === "menu")
+            openSessions();
         else if (r.effect.type === "cycle")
             cycleRow(r.effect.row, r.effect.delta);
         else if (r.effect.type === "power")
@@ -158,11 +235,24 @@ Scope {
 
         hasInput: true
         mode: "insert"
+        tables: {
+            const k = Config.get("keys", ({}));
+            return Object.assign({}, k, {
+                normal: Object.assign({}, k.normal, k.auth)
+            });
+        }
         onAction: (name, count) => {
             if (mode === "normal")
                 root.handleNormal(name);
+            else if (name === "activate" && root.editingUser)
+                root.nav = AN.point(root.nav, root.rows, "password"); // keeps the name (see onEditingUserChanged)
         }
-        onCloseRequested: root.nav = AN.cancel(root.nav).nav
+        onCloseRequested: {
+            if (root.sessionMenu)
+                root.sessionMenu = false;
+            else
+                root.nav = AN.cancel(root.nav).nav;
+        }
     }
 
     Variants {
@@ -194,15 +284,48 @@ Scope {
                 focus: true
                 Keys.onPressed: event => vimNav.handle(event)
 
-                // NORMAL: keys go here; INSERT: the card's field takes them.
+                // NORMAL: keys go here; INSERT: the user name or the password field.
+                function placeFocus(): void {
+                    if (!greeterCard.active)
+                        return;
+                    if (vimNav.mode !== "insert") {
+                        keySink.forceActiveFocus();
+                        return;
+                    }
+                    if (!root.editingUser) {
+                        greeterCard.input.forceActiveFocus();
+                        return;
+                    }
+                    const f = userPicker.field;
+                    if (root.editStart === "clear")
+                        f.text = "";
+                    if (root.editStart !== "click")
+                        f.cursorPosition = f.text.length;
+                    root.editStart = "end";
+                    f.forceActiveFocus();
+                }
+
                 Connections {
                     target: vimNav
 
                     function onModeChanged(): void {
-                        if (vimNav.mode === "insert" && greeterCard.active)
-                            greeterCard.input.forceActiveFocus();
-                        else
-                            keySink.forceActiveFocus();
+                        keySink.placeFocus();
+                    }
+                }
+
+                Connections {
+                    target: root
+
+                    function onEditingUserChanged(): void {
+                        if (!root.editingUser)
+                            root.commitUser(userPicker.field.text);
+                        greeterCard.oskTarget = root.editingUser ? userPicker.field : greeterCard.input;
+                        keySink.placeFocus();
+                    }
+
+                    function onUserChanged(): void {
+                        if (!root.editingUser)
+                            userPicker.field.text = root.user ? root.user.name : "";
                     }
                 }
 
@@ -217,6 +340,12 @@ Scope {
                     powerSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "power"
                     confirm: root.nav.confirm
                     note: greetd.mock ? "MOCK" : ""
+                    onPowerHovered: index => root.pointAt("power", index)
+                    onPowerClicked: index => {
+                        root.nav = AN.point(root.nav, root.rows, "power", index);
+                        vimNav.mode = "normal";
+                        root.handleNormal("activate");
+                    }
                 }
 
                 AuthCard {
@@ -230,23 +359,147 @@ Scope {
                     avatars: root.user ? ["/var/lib/AccountsService/icons/" + root.user.name, root.syncDir + "/faces/" + root.user.name, root.user.home + "/.face", root.user.home + "/.face.icon"] : []
                     layout: Niri.keyboardLayout
                     fieldSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "password"
+                    inputEnabled: !root.editingUser
+                    onFieldHoveredChanged: if (fieldHovered)
+                        root.pointAt("password", undefined)
+                    onFieldClicked: root.editPassword()
+                    onOskRequested: {
+                        if (!root.editingUser)
+                            root.editPassword();
+                    }
+                    onOskEntered: root.nav = AN.point(root.nav, root.rows, "password")
                     rows: [
                         AuthPicker {
+                            id: userPicker
+
                             label: "user"
-                            value: root.user ? root.user.display : "no users"
+                            editable: true
+                            editing: root.editingUser
+                            nav: vimNav
+                            hint: root.user && root.user.display !== root.user.name ? root.user.display : ""
                             cycles: root.users.length > 1
                             selected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "user"
+                            Component.onCompleted: field.text = root.user ? root.user.name : ""
+                            onHoveredChanged: if (hovered)
+                                root.pointAt("user", undefined)
                             onCycled: delta => root.cycleRow("user", delta)
+                            onActivated: {
+                                if (!root.editingUser)
+                                    root.editUser("click");
+                            }
                         },
                         AuthPicker {
                             label: "session"
                             value: root.session ? root.session.name : "no sessions"
                             cycles: root.sessions.length > 1
                             selected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "session"
+                            onHoveredChanged: if (hovered)
+                                root.pointAt("session", undefined)
                             onCycled: delta => root.cycleRow("session", delta)
+                            onActivated: root.openSessions()
                         }
                     ]
                     onSubmitted: text => root.submit(text)
+                }
+
+                // Session list (Enter / click on the session row): j/k or hover,
+                // Enter or click picks, Esc or a click outside closes.
+                Item {
+                    anchors.fill: parent
+                    visible: win.primary && root.sessionMenu
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.sessionMenu = false
+                    }
+
+                    GlassPanel {
+                        id: menuPanel
+
+                        anchors.centerIn: parent
+                        width: 360
+                        height: menuCol.implicitHeight + 2 * padding
+                        padding: 10
+                        shadow: Theme.shadow
+
+                        // No compositor blur on the greeter: keep the card behind legible.
+                        Rectangle {
+                            x: -menuPanel.padding
+                            y: -menuPanel.padding
+                            width: menuPanel.width
+                            height: menuPanel.height
+                            radius: Theme.radius
+                            color: Qt.alpha(Theme.bg, 0.9)
+                        }
+
+                        Column {
+                            id: menuCol
+
+                            width: parent.width
+
+                            Text {
+                                leftPadding: 10
+                                bottomPadding: 6
+                                text: "SESSION"
+                                color: Theme.muted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize - 2
+                                font.bold: true
+                            }
+
+                            Repeater {
+                                model: root.sessions
+
+                                Rectangle {
+                                    id: sessRow
+
+                                    required property var modelData
+                                    required property int index
+
+                                    width: menuCol.width
+                                    height: 36
+                                    radius: 8
+                                    color: Qt.alpha(Theme.fg, root.sessionMenuIndex === index ? 0.12 : 0)
+
+                                    Behavior on color {
+                                        ColorAnimation {
+                                            duration: Theme.dur(90)
+                                        }
+                                    }
+
+                                    Text {
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: 12
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: sessRow.modelData.name
+                                        color: sessRow.index === root.sessionIndex ? Theme.accent : Theme.fg
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize
+                                        font.bold: sessRow.index === root.sessionIndex
+                                    }
+
+                                    Text {
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 12
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: sessRow.index === root.sessionIndex
+                                        text: "\u{F012C}" // check
+                                        color: Theme.accent
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSize
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onEntered: root.sessionMenuIndex = sessRow.index
+                                        onClicked: root.pickSession(sessRow.index)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
