@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.config
+import qs.services
 import qs.theme
 import qs.modules.bar.widgets
 
@@ -22,6 +23,41 @@ GlassWindow {
     readonly property BarPopup popupContent: popupLoader.item as BarPopup
     // Pointer over the centerLeft group: its idle indicators show (muted).
     readonly property bool revealHover: revealArea.hovered
+    readonly property bool scrollWorkspaces: Config.get("bar.scrollWorkspaces", true)
+    readonly property bool scrollColumns: Config.get("bar.scrollColumns", true)
+    property real wheelY: 0
+    property real wheelX: 0
+
+    // Wheel anywhere on the bar, one step per 120 units (a notch; touchpads
+    // add up): up/down = this screen's workspace above/below, sideways or
+    // Shift+wheel = column focus left/right.
+    function wheel(event: var): void {
+        let dx = event.angleDelta.x, dy = event.angleDelta.y;
+        if ((event.modifiers & Qt.ShiftModifier) && dx === 0) {
+            dx = dy;
+            dy = 0;
+        }
+        if (scrollColumns && dx !== 0) {
+            wheelX += dx;
+            while (Math.abs(wheelX) >= 120) {
+                const s = wheelX > 0 ? 1 : -1;
+                wheelX -= 120 * s;
+                Niri.action(s > 0 ? {
+                    FocusColumnLeft: {}
+                } : {
+                    FocusColumnRight: {}
+                });
+            }
+        }
+        if (scrollWorkspaces && dy !== 0) {
+            wheelY += dy;
+            while (Math.abs(wheelY) >= 120) {
+                const s = wheelY > 0 ? 1 : -1;
+                wheelY -= 120 * s;
+                Niri.stepWorkspace(modelData.name, -s);
+            }
+        }
+    }
 
     // Visible widgets in bar order.
     function widgets(): var {
@@ -111,6 +147,13 @@ GlassWindow {
 
         anchors.fill: parent
         radius: 0
+
+        // The gaps between widgets: wheel only (widgets forward theirs).
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.NoButton
+            onWheel: event => win.wheel(event)
+        }
 
         Row {
             anchors.left: parent.left

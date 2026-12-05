@@ -202,3 +202,12 @@ function outputWorkspaces(state, output) {
         });
     });
 }
+
+// Id of the workspace `dir` (+1 down, -1 up) from `output`'s active one, or
+// -1 at either end (no wrap, like niri's focus-workspace-up/down).
+function neighbourWorkspace(state, output, dir) {
+    const list = state.workspaces.filter(ws => ws.output === output);
+    const i = list.findIndex(ws => ws.is_active);
+    const next = i < 0 ? null : list[i + dir];
+    return next ? next.id : -1;
+}

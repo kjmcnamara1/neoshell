@@ -11,6 +11,7 @@ BarWidget {
 
     shown: Gamma.available
     idle: Gamma.mode !== "auto" && Gamma.mode !== "manual"
+    ownsWheel: true
     onScrolled: steps => Gamma.setTemp(Gamma.temp + 100 * steps)
 
     popup: Component {

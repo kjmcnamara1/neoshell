@@ -5,8 +5,9 @@ import qs.theme
 // A widget with a `popup` opens it on click; otherwise click emits `triggered`.
 // `idle` widgets (the indicators left of the clock) take no space until the
 // pointer is over their group, then slide in drawn in `tint` (muted), so the
-// active ones always sit against the clock. `scrolled(+1|-1)` fires per wheel
-// notch; right click emits `rightClicked`.
+// active ones always sit against the clock. With `ownsWheel`, `scrolled(+1|-1)`
+// fires per vertical wheel notch; otherwise the bar handles the wheel. Right
+// click emits `rightClicked`.
 Item {
     id: root
 
@@ -24,6 +25,9 @@ Item {
     default property alias content: row.data
     property alias spacing: row.spacing
     property real wheelAcc: 0
+    // true: vertical wheel emits `scrolled`; false: it goes to the bar
+    // (workspaces). Sideways / Shift+wheel always goes to the bar (columns).
+    property bool ownsWheel: false
 
     signal triggered
     signal rightClicked
@@ -73,6 +77,12 @@ Item {
                 root.triggered();
         }
         onWheel: wheel => {
+            const sideways = wheel.angleDelta.x !== 0 || (wheel.modifiers & Qt.ShiftModifier);
+            if (!root.ownsWheel || sideways) {
+                if (root.bar)
+                    root.bar.wheel(wheel);
+                return;
+            }
             root.wheelAcc += wheel.angleDelta.y;
             while (Math.abs(root.wheelAcc) >= 120) {
                 const s = root.wheelAcc > 0 ? 1 : -1;

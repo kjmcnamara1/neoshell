@@ -11,6 +11,7 @@ BarWidget {
     readonly property real volume: ready ? Audio.sink.audio.volume : 0
     readonly property bool muted: ready && Audio.sink.audio.muted
 
+    ownsWheel: true
     onScrolled: steps => steps > 0 ? Audio.up(5) : Audio.down(5)
     onRightClicked: Audio.mute()
 

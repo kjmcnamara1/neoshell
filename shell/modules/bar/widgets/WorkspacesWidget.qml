@@ -7,7 +7,8 @@ import qs.theme
 
 // This output's workspaces as pills (DMS "pills" style): the active one is a
 // long accent2 capsule, occupied ones brighter than empty ones, urgent red.
-// Click focuses, wheel moves up/down. `[bar] workspaceLabels` prints indices.
+// Click focuses (the wheel is the bar's: [bar] scrollWorkspaces).
+// `[bar] workspaceLabels` prints indices.
 BarWidget {
     id: root
 
@@ -18,7 +19,6 @@ BarWidget {
     readonly property bool focusedOutput: Niri.focusedOutput === output
 
     spacing: 4
-    onScrolled: steps => Niri.actOn(output, [steps > 0 ? "focus-workspace-up" : "focus-workspace-down"])
 
     Repeater {
         model: root.list
@@ -66,7 +66,7 @@ BarWidget {
                 anchors.margins: -2
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Niri.focusWorkspace(root.output, pill.modelData.idx)
+                onClicked: Niri.focusWorkspace(pill.modelData.id)
             }
         }
     }

@@ -181,6 +181,14 @@ TestCase {
         compare(N.outputWorkspaces(seeded(), "nope"), []);
     }
 
+    function test_neighbourWorkspace() {
+        const s = seeded();
+        compare(N.neighbourWorkspace(s, "DP-2", 1), 12);
+        compare(N.neighbourWorkspace(s, "DP-2", -1), -1);
+        compare(N.neighbourWorkspace(s, "HDMI-A-1", 1), 22);
+        compare(N.neighbourWorkspace(s, "nope", 1), -1);
+    }
+
     function test_unknownEventIsNoop() {
         const before = seeded();
         compare(N.reduce(before, {

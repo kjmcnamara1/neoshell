@@ -20,6 +20,8 @@ Singleton {
     // Active keyboard layout name ("English (US)"), "" until niri reports it.
     readonly property string keyboardLayout: N.currentLayout(state)
     property int failures: 0
+    // JSON lines waiting for the action socket to connect.
+    property var queue: []
 
     // The ShellScreen of the focused output, else the first screen.
     function focusedScreen(): ShellScreen {
@@ -35,14 +37,42 @@ Singleton {
         return N.outputWorkspaces(state, output);
     }
 
-    // `niri msg action <args>` on `output`: index-based actions act on the
-    // focused monitor, so focus that output first.
-    function actOn(output: string, args: var): void {
-        Quickshell.execDetached(["sh", "-c", 'niri msg action focus-monitor "$1" && shift && niri msg action "$@"', "sh", output].concat(args));
+    // Focus a workspace by id. Never `focus-monitor` first: niri warps the
+    // cursor to the monitor centre on that action. A bar click has already
+    // made its output active, so niri switches in place without a warp.
+    function focusWorkspace(id: int): void {
+        action({
+            FocusWorkspace: {
+                reference: {
+                    Id: id
+                }
+            }
+        });
     }
 
-    function focusWorkspace(output: string, idx: int): void {
-        actOn(output, ["focus-workspace", String(idx)]);
+    // Workspace above (dir -1) or below (+1) `output`'s active one; no wrap.
+    function stepWorkspace(output: string, dir: int): void {
+        const id = N.neighbourWorkspace(state, output, dir);
+        if (id >= 0)
+            focusWorkspace(id);
+    }
+
+    // A niri IPC Action as JSON on $NIRI_SOCKET (`niri msg` can't name a
+    // workspace by id). Queued until the socket (re)connects.
+    function action(act: var): void {
+        queue.push(JSON.stringify({
+            Action: act
+        }));
+        if (ipc.connected)
+            drain();
+        else
+            ipc.connected = true;
+    }
+
+    function drain(): void {
+        while (queue.length > 0)
+            ipc.write(queue.shift() + "\n");
+        ipc.flush();
     }
 
     function focusWindow(id: int): void {
@@ -75,6 +105,24 @@ Singleton {
             root.failures++;
             console.warn("niri event-stream exited (" + code + "), restarting in", restart.interval, "ms");
             restart.start();
+        }
+    }
+
+    Socket {
+        id: ipc
+
+        path: Quickshell.env("NIRI_SOCKET") ?? ""
+        onConnectedChanged: if (connected)
+            root.drain()
+        onError: err => {
+            console.warn("niri socket error", err, "- dropping", root.queue.length, "action(s)");
+            root.queue = [];
+        }
+        parser: SplitParser {
+            onRead: line => {
+                if (!line.startsWith('{"Ok"'))
+                    console.warn("niri action failed:", line);
+            }
         }
     }
 

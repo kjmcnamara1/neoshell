@@ -103,6 +103,11 @@ center = ["clock"]
 centerRight = ["weather", "updates", "media"]
 right = ["tray", "ai", "cpu", "mem", "vpn", "tailscale", "network", "bluetooth", "battery", "audio"]
 workspaceLabels = false # print workspace names/indices inside the pills
+# Wheel anywhere on the bar (audio and nightlight keep theirs for volume and
+# temperature): up/down switches this screen's workspace, sideways (or Shift +
+# wheel) moves column focus left/right.
+scrollWorkspaces = true
+scrollColumns = true
 calendarWeekNumbers = false # calendar opens with ISO week numbers (w toggles)
 # CPU / RAM colour thresholds (fraction of total): warn = yellow, urgent = red.
 cpuWarn = 0.7
