@@ -137,6 +137,17 @@ Singleton {
         return "saving " + name;
     }
 
+    function rename(name: string, to: string): string {
+        if (!/^[A-Za-z0-9_-]+$/.test(to))
+            return "error: profile names are letters, digits, - and _";
+        run(["rename", name, "--to", to], res => {
+            if (res.ok && name === root.active)
+                ShellState.set("outputsProfile", to);
+            root.refresh();
+        });
+        return "renaming " + name + " to " + to;
+    }
+
     function remove(name: string): string {
         run(["delete", name], res => {
             if (res.ok && name === root.active)

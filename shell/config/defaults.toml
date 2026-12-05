@@ -363,6 +363,7 @@ pin = ["p"] # vpn: pin/unpin a server
 [keys.outputs]
 new = ["n"] # save the current layout as a new profile
 edit = ["e"]
+rename = ["r"] # saved (state) profiles only
 
 # Switcher edit mode (replaces [keys.normal]; `close` from there discards edits).
 [keys.outputs_edit]

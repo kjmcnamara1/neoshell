@@ -118,6 +118,17 @@ class Cli(unittest.TestCase):
         self.assertEqual(json.loads(self.nsh("list"))["profiles"], [])
         self.assertIn("no saved profile", self.nsh("delete", "desk", ok=False))
 
+    def test_rename(self):
+        self.nsh("save", "desk")
+        self.nsh("save", "couch")
+        self.assertEqual(json.loads(self.nsh("rename", "desk", "--to", "work"))["to"], "work")
+        self.assertEqual([p["name"] for p in json.loads(self.nsh("list"))["profiles"]], ["couch", "work"])
+        self.assertIn("already exists", self.nsh("rename", "work", "--to", "couch", ok=False))
+        self.assertIn("letters, digits", self.nsh("rename", "work", "--to", "a b", ok=False))
+        self.assertIn("no saved profile", self.nsh("rename", "desk", "--to", "x", ok=False))
+        (self.tmp / "cfg" / "config.toml").write_text('[outputs.profiles.cfg]\noutputs = [{ id = "HDMI-A-1" }]\n')
+        self.assertIn("rename it there", self.nsh("rename", "cfg", "--to", "y", ok=False))
+
     def test_save_given_outputs(self):
         edited = [{"id": "HDMI-A-1", "enabled": True, "scale": 2.0, "position": [10, 0], "transform": "90",
                    "size": [1, 1]}]

@@ -13,7 +13,8 @@ import "outputsedit.js" as E
 // Monitor-profile switcher (neoshell:outputs), opened by `nsh outputs toggle`.
 // Left: the selected profile's layout as scaled rectangles (the live layout when
 // there are no profiles). Right: profiles; j/k select, Enter apply, n saves the
-// current layout as a new profile, dd deletes a saved one, y copies its TOML.
+// current layout as a new profile, r renames a saved one (Enter keeps, Esc
+// cancels), dd deletes a saved one, y copies its TOML.
 // `e` edits a copy of the selected profile (or the live layout): Tab picks the
 // output, hjkl moves it 10 px snapping to neighbour edges (HJKL 1 px, no snap),
 // +/- scale, m mode, r rotate, Space on/off, s saves (a config profile is saved
@@ -50,6 +51,8 @@ Scope {
     property var live: null // the layout before editing (what Esc restores)
     property var previewed: null // the layout the preview last sent
     property int editIndex: 0
+    property bool renaming: false
+    property string renameText: ""
     readonly property bool editing: draft !== null
     readonly property var shownOutputs: editing ? draft : selected ? selected.outputs : Outputs.listing.current
     readonly property var editOut: editing && draft.length > 0 ? draft[Math.min(editIndex, draft.length - 1)] : null
@@ -111,6 +114,15 @@ Scope {
     }
 
     function act(name: string): void {
+        if (renaming) {
+            if (name === "activate") {
+                const to = renameText.trim();
+                if (to !== "" && to !== selected.name)
+                    Outputs.rename(selected.name, to);
+                renaming = false;
+            }
+            return;
+        }
         if (editing) {
             edit(name);
             return;
@@ -136,6 +148,10 @@ Scope {
             Outputs.remove(selected.name);
         else if (name === "yank")
             Outputs.yank(selected.name);
+        else if (name === "rename" && selected.source === "state")
+            renaming = true;
+        else if (name === "rename")
+            Outputs.lastError = "config.toml profiles are renamed in config.toml";
     }
 
     Connections {
@@ -170,14 +186,18 @@ Scope {
                 id: vimNav
 
                 counts: !root.editing
+                hasInput: root.renaming
                 tables: ({
                         normal: root.editing ? Object.assign({
                             close: Config.get("keys.normal.close", ["Escape"])
-                        }, Config.get("keys.outputs_edit", {})) : Object.assign({}, Config.get("keys.normal", {}), Config.get("keys.outputs", {}))
+                        }, Config.get("keys.outputs_edit", {})) : Object.assign({}, Config.get("keys.normal", {}), Config.get("keys.outputs", {})),
+                        insert: Config.get("keys.insert", {})
                     })
                 Component.onCompleted: reset()
                 onCloseRequested: {
-                    if (root.editing)
+                    if (root.renaming)
+                        root.renaming = false;
+                    else if (root.editing)
                         root.endEdit(true);
                     else
                         Outputs.switcherOpen = false;
@@ -186,7 +206,7 @@ Scope {
                     if (name === "help")
                         hints.expanded = !hints.expanded;
                     else
-                        for (let i = 0; i < count; i++)
+                        for (let i = 0; i < Math.max(1, count); i++)
                             root.act(name);
                 }
             }
@@ -199,8 +219,18 @@ Scope {
 
                 Item {
                     anchors.fill: parent
-                    focus: true
+                    focus: vimNav.mode === "normal"
                     Keys.onPressed: event => vimNav.handle(event)
+                }
+
+                Connections {
+                    target: root
+
+                    function onRenamingChanged(): void {
+                        vimNav.reset();
+                        if (!root.renaming)
+                            vimNav.mode = "normal";
+                    }
                 }
 
                 Text {
@@ -304,7 +334,36 @@ Scope {
                         border.width: index === root.sel ? 1 : 0
                         border.color: Theme.accent
 
+                        readonly property bool editingName: root.renaming && index === root.sel
+
+                        VimTextField {
+                            id: nameField
+
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: row.editingName
+                            nav: vimNav
+                            color: Theme.fg
+                            selectionColor: Theme.accent
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            validator: RegularExpressionValidator {
+                                regularExpression: /[A-Za-z0-9_-]*/
+                            }
+                            onTextChanged: if (row.editingName)
+                                root.renameText = text
+                            onVisibleChanged: if (visible) {
+                                text = row.modelData.name;
+                                selectAll();
+                                forceActiveFocus();
+                            }
+                        }
+
                         Text {
+                            visible: !row.editingName
                             anchors.left: parent.left
                             anchors.leftMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
@@ -315,6 +374,7 @@ Scope {
                         }
 
                         Text {
+                            visible: !row.editingName
                             anchors.right: parent.right
                             anchors.rightMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
@@ -362,7 +422,16 @@ Scope {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
-                    items: root.editing ? [
+                    items: root.renaming ? [
+                        {
+                            action: "activate",
+                            label: "rename"
+                        },
+                        {
+                            action: "normal",
+                            label: "then Esc cancels"
+                        }
+                    ] : root.editing ? [
                         {
                             action: "next_section",
                             label: "output"
@@ -407,6 +476,10 @@ Scope {
                         {
                             action: "new",
                             label: "save current"
+                        },
+                        {
+                            action: "rename",
+                            label: "rename"
                         },
                         {
                             action: "dismiss",
