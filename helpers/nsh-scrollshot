@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Scrolling screenshot: grab a region repeatedly while you scroll, stitch.
+  nsh-scrollshot "X,Y WxH" OUT.png [--interval S]
+Grabs the region (grim, PPM) every S seconds (0.2) until a line on stdin:
+"done" writes OUT.png (RGB) and prints {"ok", "path", "width", "height",
+"frames"}; "cancel" (or EOF) writes nothing and prints {"ok": false}.
+Stitching: rows that stay put at the top/bottom of consecutive frames (sticky
+headers, footers) are kept once; the scrolling body is matched by the hash of
+its last rows and only new rows are appended. Downward scrolling only.
+"""
+
+import json
+import os
+import select
+import subprocess
+import sys
+import zlib
+
+PROBE = 24  # body rows matched between frames
+MAX_ROWS = 32000  # stop growing past this (memory, viewer limits)
+
+
+def parse_ppm(data):
+    """P6 PPM bytes -> (width, height, [row bytes])."""
+    fields, i = [], 0
+    while len(fields) < 4:
+        while data[i : i + 1].isspace():
+            i += 1
+        if data[i : i + 1] == b"#":
+            i = data.index(b"\n", i) + 1
+            continue
+        j = i
+        while not data[j : j + 1].isspace():
+            j += 1
+        fields.append(data[i:j])
+        i = j
+    if fields[0] != b"P6" or fields[3] != b"255":
+        raise ValueError("not an 8-bit P6 PPM")
+    w, h = int(fields[1]), int(fields[2])
+    body = data[i + 1 :]
+    stride = w * 3
+    return w, h, [body[r * stride : (r + 1) * stride] for r in range(h)]
+
+
+def write_png(path, width, rows):
+    def chunk(kind, payload):
+        return len(payload).to_bytes(4, "big") + kind + payload + zlib.crc32(kind + payload).to_bytes(4, "big")
+
+    raw = b"".join(b"\x00" + r for r in rows)
+    ihdr = width.to_bytes(4, "big") + len(rows).to_bytes(4, "big") + bytes([8, 2, 0, 0, 0])
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+class Stitcher:
+    """Feed frames (lists of row bytes, same size); result() gives all rows."""
+
+    def __init__(self):
+        self.header = []  # fixed top rows (from the first frame)
+        self.body = []  # stitched scrolling rows
+        self.prev = None
+        self.footer = []
+        self.top = self.bottom = None
+        self.frames = 0
+
+    def feed(self, rows):
+        self.frames += 1
+        if self.prev is None:
+            self.prev = rows
+            self.body = list(rows)
+            return
+        if rows == self.prev:
+            return
+        h = len(rows)
+        top = 0
+        while top < h and rows[top] == self.prev[top]:
+            top += 1
+        bottom = 0
+        while bottom < h - top and rows[h - 1 - bottom] == self.prev[h - 1 - bottom]:
+            bottom += 1
+        if self.top is None:
+            # First movement fixes the sticky bands; re-cut the first frame's body.
+            self.top, self.bottom = top, bottom
+            self.header = self.prev[:top]
+            self.body = self.prev[top : h - bottom]
+        t, b = self.top, self.bottom
+        prev_body, new_body = self.prev[t : h - b], rows[t : h - b]
+        self.footer = rows[h - b :] if b else []
+        self.prev = rows
+        n = len(prev_body)
+        k = min(PROBE, n // 3)
+        if k < 1:
+            return
+        probe = prev_body[n - k :]
+        # Largest shift-free match position below the probe's old place = smallest scroll.
+        best = -1
+        for p in range(n - k - 1, -1, -1):
+            if new_body[p] == probe[0] and new_body[p : p + k] == probe:
+                best = p
+                break
+        if best < 0:
+            return  # moved more than a frame (or sideways): skip this frame
+        added = new_body[best + k :]
+        room = MAX_ROWS - len(self.body)
+        self.body.extend(added[: max(0, room)])
+
+    def result(self):
+        return self.header + self.body + self.footer
+
+
+def grab(geom):
+    p = subprocess.run(["grim", "-t", "ppm", "-g", geom, "-"], capture_output=True, timeout=10, check=False)
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.decode().strip() or "grim failed")
+    return parse_ppm(p.stdout)
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    geom, out = argv[0], argv[1]
+    interval = float(argv[argv.index("--interval") + 1]) if "--interval" in argv else 0.2
+    st, width = Stitcher(), 0
+    cmd = ""
+    try:
+        while True:
+            w, _, rows = grab(geom)
+            width = w
+            st.feed(rows)
+            ready, _, _ = select.select([sys.stdin], [], [], interval)
+            if ready:
+                cmd = sys.stdin.readline().strip()
+                if cmd in ("done", "cancel", ""):
+                    break
+    except (RuntimeError, ValueError, subprocess.TimeoutExpired) as e:
+        print(json.dumps({"ok": False, "error": str(e)}))
+        return 0
+    if cmd != "done" or not st.frames:
+        print(json.dumps({"ok": False, "error": "cancelled"}))
+        return 0
+    rows = st.result()
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    write_png(out, width, rows)
+    print(json.dumps({"ok": True, "path": out, "width": width, "height": len(rows), "frames": st.frames}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

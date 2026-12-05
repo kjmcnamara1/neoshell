@@ -129,15 +129,23 @@ terminal = []
 spotlight = false
 spotlightSources = ["apps", "windows", "files"] # provider names
 
-# Screenshots (nsh screenshot region|window|output|all|ocr|qr) over a frozen
-# frame. Region: hjkl 20 px (HJKL 1 px), v/Space anchor, o swap corner, Tab whole
-# output, Enter capture (e: capture and edit in satty), Esc cancel; or drag with the
-# mouse, then Enter/click. window = focused window, output = focused output.
+# Screenshots (nsh screenshot region|scroll|window|output|all|ocr|qr) over a
+# frozen frame, after Omarchy's Omasnap. `region` opens the overlay: hover
+# lights the window under the pointer; click = that window, click outside
+# windows = that screen, drag = region. m/M mode (smart, window, screen, all),
+# Tab/Shift+Tab shape (free, 1:1, 3:4, 16:9), s scrolling capture (draw the
+# region, scroll the page, Enter), e edit after, r last region, Ctrl+a whole
+# screen, v/hjkl/o keyboard region, Enter capture, Space recent shots (click to
+# edit), ? keys, Esc cancel. `window`/`output`/`all` capture at once (focused).
 [modules.screenshot]
 enabled = true
 
 [screenshot]
 dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
+mode = "smart" # overlay start mode: smart | window | output | all
+editAfter = false # open each shot in satty
+notify = true # notification with Edit / Open after each shot
+recent = 6 # shots on the recent shelf
 
 # Colour picker (nsh colorpicker pick hex|rgb|hsl, history): a loupe follows the
 # mouse; hjkl 1 px, HJKL 10 px, Tab format, Enter/click copies, Esc cancels.

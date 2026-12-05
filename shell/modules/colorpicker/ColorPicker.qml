@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import qs.config
@@ -186,30 +187,71 @@ Scope {
                 x: deco.lx + 24 + width > deco.width ? deco.lx - 24 - width : deco.lx + 24
                 y: deco.ly + 24 + height > deco.height ? deco.ly - 24 - height : deco.ly + 24
 
-                Rectangle {
+                // Round loupe: the zoomed pixels masked to a circle.
+                Item {
                     id: lens
 
                     width: parent.width
                     height: width
-                    color: "black"
-                    border.color: Theme.accent
-                    border.width: 1
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "black"
+                    }
 
                     ShaderEffectSource {
+                        id: zoomed
+
                         anchors.fill: parent
-                        anchors.margins: 1
+                        visible: false
                         sourceItem: deco.frame ? deco.frame.view : null
                         sourceRect: Qt.rect((deco.px.x - 5) / deco.dpr, (deco.px.y - 5) / deco.dpr, deco.cells / deco.dpr, deco.cells / deco.dpr)
                         textureSize: Qt.size(deco.cells, deco.cells)
                         smooth: false
                     }
 
+                    Rectangle {
+                        id: lensMask
+
+                        anchors.fill: parent
+                        radius: width / 2
+                        visible: false
+                        layer.enabled: true
+                    }
+
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: zoomed
+                        maskEnabled: true
+                        maskSource: lensMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.color: root.current ? Qt.rgba(root.current.r / 255, root.current.g / 255, root.current.b / 255, 1) : Theme.accent
+                        border.width: 4
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -1
+                            radius: width / 2
+                            color: "transparent"
+                            border.color: Qt.alpha(Theme.fg, 0.6)
+                            border.width: 1
+                        }
+                    }
+
                     // the sampled pixel
                     Rectangle {
-                        x: 1 + 5 * deco.zoom
-                        y: 1 + 5 * deco.zoom
-                        width: deco.zoom
-                        height: deco.zoom
+                        x: 5 * deco.zoom
+                        y: 5 * deco.zoom
+                        width: deco.zoom + 2
+                        height: deco.zoom + 2
                         color: "transparent"
                         border.color: "white"
                         border.width: 1
@@ -231,18 +273,18 @@ Scope {
                     anchors.topMargin: 6
                     width: parent.width
                     height: 30
-                    radius: 6
+                    radius: height / 2
                     color: Qt.alpha(Theme.bg, 0.9)
 
                     Rectangle {
                         id: swatch
 
                         anchors.left: parent.left
-                        anchors.leftMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
+                        anchors.leftMargin: 8
                         width: 18
                         height: 18
-                        radius: 4
+                        radius: 9
                         color: root.current ? Qt.rgba(root.current.r / 255, root.current.g / 255, root.current.b / 255, 1) : "transparent"
                         border.color: Qt.alpha(Theme.fg, 0.4)
                     }

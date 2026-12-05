@@ -120,14 +120,35 @@ function whole(s, out) {
     });
 }
 
-// The selection as {x, y, width, height} in whole points, or null (idle, or empty).
-function rect(s) {
+// Region shapes (Tab cycles): free, square, 3:4, 16:9 (width / height).
+const ASPECTS = [
+    {label: "free", ratio: 0},
+    {label: "1:1", ratio: 1},
+    {label: "3:4", ratio: 3 / 4},
+    {label: "16:9", ratio: 16 / 9}
+];
+
+// The selection as {x, y, width, height} in whole points, or null (idle, or
+// empty). `ratio` (> 0) locks width/height from the anchor: the shorter side
+// of the drag grows to fit.
+function rect(s, ratio) {
     if (!s.anchor)
         return null;
-    const x0 = Math.round(Math.min(s.anchor.x, s.cursor.x));
-    const y0 = Math.round(Math.min(s.anchor.y, s.cursor.y));
-    const x1 = Math.round(Math.max(s.anchor.x, s.cursor.x));
-    const y1 = Math.round(Math.max(s.anchor.y, s.cursor.y));
+    let cx = s.cursor.x, cy = s.cursor.y;
+    if (ratio > 0) {
+        const dx = cx - s.anchor.x, dy = cy - s.anchor.y;
+        let w = Math.abs(dx), h = Math.abs(dy);
+        if (w / ratio > h)
+            h = w / ratio;
+        else
+            w = h * ratio;
+        cx = s.anchor.x + (dx < 0 ? -w : w);
+        cy = s.anchor.y + (dy < 0 ? -h : h);
+    }
+    const x0 = Math.round(Math.min(s.anchor.x, cx));
+    const y0 = Math.round(Math.min(s.anchor.y, cy));
+    const x1 = Math.round(Math.max(s.anchor.x, cx));
+    const y1 = Math.round(Math.max(s.anchor.y, cy));
     if (x1 - x0 < 1 || y1 - y0 < 1)
         return null;
     return {
@@ -143,17 +164,113 @@ function geometry(r) {
     return r.x + "," + r.y + " " + r.width + "x" + r.height;
 }
 
-// Region-mode keys after the overlay's own (nudge/cancel).
-function regionKey(key, text) {
-    if (text === "v" || key === Qt.Key_Space)
+// Overlay keys after FreezeOverlay's own (hjkl nudge, Esc/q cancel).
+function regionKey(key, text, ctrl) {
+    if (ctrl && (text === "a" || key === Qt.Key_A))
+        return "whole";
+    if (text === "v")
         return "anchor";
     if (text === "o")
         return "swap";
+    if (key === Qt.Key_Backtab)
+        return "aspect_prev";
     if (key === Qt.Key_Tab)
-        return "whole";
+        return "aspect";
     if (key === Qt.Key_Return || key === Qt.Key_Enter)
         return "capture";
-    if (text === "e")
+    if (text === "e" || text === "E")
         return "edit";
+    if (text === "m")
+        return "mode";
+    if (text === "M")
+        return "mode_prev";
+    if (text === "s" || text === "S")
+        return "scroll";
+    if (text === "r" || text === "R")
+        return "restore";
+    if (key === Qt.Key_Space)
+        return "shelf";
+    if (text === "?")
+        return "help";
     return "";
+}
+
+// Capture modes `m` cycles through. smart: click a window = that window, click
+// elsewhere = that output, drag = region.
+const MODES = ["smart", "window", "output", "all"];
+
+function nextMode(mode, step) {
+    const i = MODES.indexOf(mode);
+    return MODES[((i < 0 ? 0 : i) + step + MODES.length) % MODES.length];
+}
+
+// Did a press/release pair move far enough to be a drag (not a click)?
+function isDrag(a, b) {
+    return !!a && !!b && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 6;
+}
+
+// Visible window tiles per output as [{id, x, y, width, height, floating}] in
+// global logical points (floating first: they are on top). Floating tiles use
+// niri's tile_pos_in_workspace_view. niri 26.04 gives tiled windows no
+// position, so columns are laid out from their sizes: the gap comes from a
+// column's tile heights against the working area (output height − topInset),
+// the first column starts one gap in, and the view scrolls just far enough to
+// show the active window's column.
+// shortcut: the scroll offset is a guess (niri keeps it private; issue #2381);
+// highlights can sit off after manual scrolling. Captures use the window id.
+function windowRects(windows, workspaces, outputs, topInset) {
+    const out = [];
+    for (const o of outputs) {
+        const ws = workspaces.find(w => w.output === o.name && w.is_active);
+        if (!ws)
+            continue;
+        const wins = windows.filter(w => w.workspace_id === ws.id && w.layout);
+        for (const w of wins) {
+            const tp = w.layout.tile_pos_in_workspace_view;
+            if (w.is_floating && tp)
+                out.push({id: w.id, x: o.x + tp[0], y: o.y + tp[1], width: w.layout.tile_size[0], height: w.layout.tile_size[1], floating: true});
+        }
+        const cols = {};
+        for (const w of wins) {
+            const pos = w.layout.pos_in_scrolling_layout;
+            if (w.is_floating || !pos)
+                continue;
+            (cols[pos[0]] = cols[pos[0]] || []).push(w);
+        }
+        const keys = Object.keys(cols).map(Number).sort((a, b) => a - b);
+        if (keys.length === 0)
+            continue;
+        const H = o.height - topInset;
+        const gaps = keys.map(k => {
+            const tiles = cols[k];
+            const sum = tiles.reduce((a, w) => a + w.layout.tile_size[1], 0);
+            return (H - sum) / (tiles.length + 1);
+        }).filter(g => g >= 0).sort((a, b) => a - b);
+        const g = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+        const widths = keys.map(k => Math.max(...cols[k].map(w => w.layout.tile_size[0])));
+        const xs = [];
+        let x = g;
+        for (const w of widths) {
+            xs.push(x);
+            x += w + g;
+        }
+        const activeWin = wins.find(w => w.id === ws.active_window_id);
+        const fc = activeWin && activeWin.layout.pos_in_scrolling_layout ? keys.indexOf(activeWin.layout.pos_in_scrolling_layout[0]) : 0;
+        const view = Math.max(0, fc >= 0 ? xs[fc] + widths[fc] + g - o.width : 0);
+        keys.forEach((k, i) => {
+            let y = topInset + g;
+            for (const w of cols[k].slice().sort((a, b) => a.layout.pos_in_scrolling_layout[1] - b.layout.pos_in_scrolling_layout[1])) {
+                const r = {id: w.id, x: o.x + xs[i] - view, y: o.y + y, width: widths[i], height: w.layout.tile_size[1], floating: false};
+                y += r.height + g;
+                if (r.x + r.width > o.x && r.x < o.x + o.width)
+                    out.push(r);
+            }
+        });
+    }
+    return out;
+}
+
+// The topmost window rect containing p, or null.
+function windowAt(rects, p) {
+    return (rects || []).find(r => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height) || null;
 }

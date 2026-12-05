@@ -8,11 +8,14 @@
 #   nsh-screenshot ocr "X,Y WxH"      tesseract → clipboard, prints the text
 #   nsh-screenshot qr "X,Y WxH"       zbarimg → clipboard, prints the data
 #   nsh-screenshot edit PATH          open in satty (if installed), saving in place
+#   nsh-screenshot saved PATH         copy + notify an existing file (scroll shots)
+#   nsh-screenshot newpath            print a fresh file name in the shot dir
+# Saved shots send a notification with Edit/Open actions unless NSH_SHOT_NOTIFY=0.
 set -euo pipefail
 
 dir=${NSH_SHOT_DIR:-$HOME/Pictures/Screenshots}
 dir=${dir/#\~/$HOME}
-mode=${1:?usage: nsh-screenshot region|output|all|window|ocr|qr|edit [arg]}
+mode=${1:?usage: nsh-screenshot region|output|all|window|ocr|qr|edit|saved|newpath [arg]}
 arg=${2:-}
 
 newfile() {
@@ -27,8 +30,21 @@ newfile() {
     printf '%s' "$f"
 }
 
+notify() {
+    [ "${NSH_SHOT_NOTIFY:-1}" = 1 ] && command -v notify-send >/dev/null || return 0
+    (
+        a=$(notify-send -a Screenshot -i "$1" --action=edit=Edit --action=open=Open \
+            "Screenshot saved" "${1/#$HOME/\~} · copied to clipboard" 2>/dev/null) || exit 0
+        case $a in
+        edit) exec "$0" edit "$1" ;;
+        open) exec xdg-open "$1" ;;
+        esac
+    ) </dev/null >/dev/null 2>&1 &
+}
+
 saved() {
     wl-copy --type image/png <"$1"
+    notify "$1"
     printf '%s\n' "$1"
 }
 
@@ -72,6 +88,17 @@ qr)
     }
     printf '%s' "$data" | wl-copy
     printf '%s\n' "$data"
+    ;;
+saved)
+    [ -s "${arg:?path}" ] || {
+        echo "nsh-screenshot: no file $arg" >&2
+        exit 1
+    }
+    saved "$arg"
+    ;;
+newpath)
+    newfile
+    printf '\n'
     ;;
 edit)
     command -v satty >/dev/null || {
