@@ -11,7 +11,8 @@ import qs.services
 // Popups (neoshell:notifications, top-right under the bar on the focused
 // screen, no keyboard unless `nsh notifications focus`) and the history panel
 // (neoshell:notification-center, right side, Exclusive keyboard while open).
-// Keys: [keys.normal] + [keys.notifications] (a actions, D DND; X = wipe group).
+// Keys: [keys.normal] + [keys.notifications] (a actions, D DND; X = wipe group;
+// R in the history panel sets a reminder: "10m tea", "14:30 call").
 Scope {
     id: root
 
@@ -42,6 +43,10 @@ Scope {
         {
             action: "dnd",
             label: "DND"
+        },
+        {
+            action: "reminder",
+            label: "remind me"
         },
         {
             action: "close",
@@ -151,16 +156,48 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
+            property bool reminding: false
+            property string reminderError: ""
+
+            function submitReminder(): void {
+                const err = Reminders.add(reminderField.text);
+                reminderError = err;
+                if (err === "") {
+                    reminding = false;
+                    histNav.mode = "normal";
+                }
+            }
+
             VimNavCore {
                 id: histNav
 
-                tables: root.tables
+                tables: Object.assign({}, root.tables, {
+                    insert: Config.get("keys.insert", {})
+                })
+                hasInput: histWin.reminding
                 Component.onCompleted: reset()
+                onModeChanged: {
+                    if (mode === "normal")
+                        histWin.reminding = false;
+                }
                 onCloseRequested: {
                     if (!histList.closePicker())
                         Notifs.historyOpen = false;
                 }
-                onAction: (name, count) => name === "help" ? histHints.expanded = !histHints.expanded : histList.act(name, count)
+                onAction: (name, count) => {
+                    if (histWin.reminding && name === "activate")
+                        histWin.submitReminder();
+                    else if (name === "reminder") {
+                        histWin.reminding = true;
+                        histWin.reminderError = "";
+                        reminderField.text = "";
+                        histNav.mode = "insert";
+                        reminderField.forceActiveFocus();
+                    } else if (name === "help")
+                        histHints.expanded = !histHints.expanded;
+                    else
+                        histList.act(name, count);
+                }
             }
 
             GlassPanel {
@@ -170,7 +207,7 @@ Scope {
                 padding: 14
 
                 Item {
-                    focus: true
+                    focus: histNav.mode === "normal"
                     Keys.onPressed: event => histNav.handle(event)
                 }
 
@@ -197,10 +234,77 @@ Scope {
                     }
                 }
 
+                Column {
+                    id: reminderBox
+
+                    anchors.top: titleRow.bottom
+                    anchors.topMargin: visible ? 10 : 0
+                    width: parent.width
+                    spacing: 6
+                    visible: histWin.reminding || Reminders.list.length > 0
+                    height: visible ? implicitHeight : 0
+
+                    Rectangle {
+                        visible: histWin.reminding
+                        width: parent.width
+                        height: 34
+                        radius: height / 2
+                        color: Qt.alpha(Theme.bg, 0.45)
+                        border.width: 1
+                        border.color: histWin.reminderError !== "" ? Theme.urgent : Theme.accent
+
+                        VimTextField {
+                            id: reminderField
+
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 16
+                            verticalAlignment: TextInput.AlignVCenter
+                            nav: histNav
+                            color: Theme.fg
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: reminderField.text === ""
+                                text: "10m tea  ·  1h30m stretch  ·  14:30 call  ·  7pm dinner"
+                                color: Theme.muted
+                                font: reminderField.font
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: histWin.reminderError !== ""
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: histWin.reminderError
+                        color: Theme.urgent
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 2
+                    }
+
+                    Repeater {
+                        model: Reminders.list
+
+                        Text {
+                            required property var modelData
+
+                            width: reminderBox.width
+                            elide: Text.ElideRight
+                            text: "\u{F0020}  " + Qt.formatDateTime(new Date(modelData.at), new Date(modelData.at).toDateString() === new Date().toDateString() ? "HH:mm" : "ddd HH:mm") + "  " + modelData.text
+                            color: Theme.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize - 1
+                        }
+                    }
+                }
+
                 NotificationList {
                     id: histList
 
-                    anchors.top: titleRow.bottom
+                    anchors.top: reminderBox.bottom
                     anchors.topMargin: 10
                     anchors.bottom: histHints.top
                     anchors.bottomMargin: 10

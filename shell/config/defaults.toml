@@ -356,6 +356,7 @@ delete_line = ["Ctrl+u"]
 [keys.notifications]
 actions = ["a"] # action picker
 dnd = ["D"] # toggle do-not-disturb
+reminder = ["R"] # history panel: set a reminder ("10m tea", "14:30 call")
 
 # Carousel extras on top of [keys.normal] (same action names win here).
 [keys.carousel]

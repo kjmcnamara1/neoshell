@@ -20,8 +20,8 @@ import qs.modules.polkit
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
     // brightness, location, weather, ai, clipboard, wallpaper, theme, gamma,
-    // outputs, notifications, idle, privacy, updates, tailscale, vpn), so create them even when no module uses them.
-    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs, Idle, Privacy, Updates, Tailscale, Vpn]
+    // outputs, notifications, idle, privacy, updates, tailscale, vpn, reminders), so create them even when no module uses them.
+    readonly property var services: [Audio, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs, Idle, Privacy, Updates, Tailscale, Vpn, Reminders]
 
     ShellIpc {}
 
