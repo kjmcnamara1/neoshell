@@ -24,7 +24,9 @@ Scope {
     property ShellScreen screen: null
 
     // Query state: the routed provider and the result store (stale async drops).
-    property var route: L.route("", Registry.list)
+    readonly property bool spotlight: Config.get("launcher.spotlight", false)
+    readonly property var providers: Registry.providers(spotlight, Config.get("launcher.spotlightSources", ["apps", "windows", "files"]))
+    property var route: L.route("", providers)
     property var store: L.results()
     // `l` on an app: its desktop actions replace the list until `h`.
     property var subItems: null
@@ -40,13 +42,26 @@ Scope {
     // Row to restore after a delete replaces the list.
     property int keepIndex: -1
 
+    // argv prefix that runs a command in a terminal: `[launcher] terminal`,
+    // else $TERMINAL -e, else the first installed of a known list (the systemd
+    // unit usually has no $TERMINAL).
     readonly property var terminal: {
+        const c = Config.get("launcher.terminal", []);
+        if (c.length > 0)
+            return c;
         const t = Paths.env("TERMINAL", "");
-        return t ? [t, "-e"] : ["xdg-terminal-exec"];
+        return t ? [t, "-e"] : ["sh", "-c", 'for t in xdg-terminal-exec ghostty kitty foot alacritty wezterm konsole gnome-terminal; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" "$@";; wezterm) exec "$t" start -- "$@";; gnome-terminal) exec "$t" -- "$@";; *) exec "$t" -e "$@";; esac; done; echo "neoshell: no terminal found" >&2', "sh"];
     }
+
+    signal restarted
 
     function show(text: string): void {
         startText = text;
+        subItems = null;
+        if (shown) {
+            restarted(); // already open: switch mode in place
+            return;
+        }
         screen = Niri.focusedScreen();
         bindsProc.running = true;
         shown = true;
@@ -60,8 +75,18 @@ Scope {
             stopJob(k);
     }
 
+    // Keybind/IPC entry for a mode: closes the launcher when that mode is
+    // already showing, otherwise opens or switches to it.
+    function toggleMode(name: string): void {
+        const p = name ? L.byName(providers, name) : L.route("", providers).provider;
+        if (shown && p && route.provider === p && !subItems)
+            hide();
+        else
+            show(modeText(name));
+    }
+
     function modeText(name: string): string {
-        const p = L.byName(Registry.list, name);
+        const p = L.byName(root.providers, name);
         return p ? p.prefix[0] + (p.prefix[0] ? " " : "") : "";
     }
 
@@ -115,7 +140,7 @@ Scope {
         subItems = null;
         wipeArmed = false;
         const prev = route.provider;
-        route = L.route(text, Registry.list);
+        route = L.route(text, providers);
         store = L.begin(store, route.provider === prev);
         if (route.provider.name === "unicode" && !unicodeWanted)
             unicodeWanted = true;
@@ -172,10 +197,7 @@ Scope {
         target: "launcher"
 
         function toggle(): void {
-            if (root.shown)
-                root.hide();
-            else
-                root.show("");
+            root.toggleMode("");
         }
 
         function open(query: string): void {
@@ -183,7 +205,7 @@ Scope {
         }
 
         function mode(name: string): void {
-            root.show(root.modeText(name));
+            root.toggleMode(name);
         }
 
         function close(): void {
@@ -195,10 +217,7 @@ Scope {
         target: Clipboard
 
         function onToggleRequested(): void {
-            if (root.shown && root.route.provider.name === "clipboard")
-                root.hide();
-            else
-                root.show(root.modeText("clipboard"));
+            root.toggleMode("clipboard");
         }
     }
 
@@ -206,7 +225,7 @@ Scope {
         target: ShellState
 
         function onLauncherRequested(mode: string): void {
-            root.show(root.modeText(mode));
+            root.toggleMode(mode);
         }
     }
 
@@ -300,15 +319,32 @@ Scope {
             glass: panel
             screen: root.screen
             implicitWidth: Config.get("launcher.width", 680)
-            implicitHeight: Config.get("launcher.height", 460)
+            // Spotlight: just the search field until there is something to list.
+            readonly property bool collapsed: root.spotlight && field.text === "" && !root.subItems
+            implicitHeight: collapsed ? 38 + 2 * panel.padding : Config.get("launcher.height", 460)
             exclusionMode: ExclusionMode.Ignore
+            anchors.top: true
+            // Fixed top edge so a growing spotlight does not jump.
+            margins.top: Math.round(screen ? screen.height * 0.22 : 200) // qmllint disable missing-property
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-            Component.onCompleted: {
+            function restart(): void {
+                vimNav.reset();
                 field.text = root.startText;
+                field.cursorPosition = field.text.length;
                 if (field.text === "")
                     root.search("");
+            }
+
+            Component.onCompleted: restart()
+
+            Connections {
+                target: root
+
+                function onRestarted(): void {
+                    win.restart();
+                }
             }
 
             VimNav {
@@ -390,7 +426,7 @@ Scope {
 
                             width: parent.width - chip.width - badge.width - 20
                             height: 38
-                            radius: 8
+                            radius: height / 2
                             color: Qt.alpha(Theme.bg, 0.4)
                             border.color: field.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.1)
 
@@ -398,8 +434,8 @@ Scope {
                                 id: field
 
                                 anchors.fill: parent
-                                anchors.leftMargin: 12
-                                anchors.rightMargin: 12
+                                anchors.leftMargin: 18
+                                anchors.rightMargin: 18
                                 verticalAlignment: TextInput.AlignVCenter
                                 nav: vimNav
                                 focus: vimNav.mode === "insert"
@@ -417,7 +453,7 @@ Scope {
                                 anchors.fill: field
                                 verticalAlignment: Text.AlignVCenter
                                 visible: field.text === ""
-                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  ? keys  ; clipboard"
+                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  ? keys  ; clipboard  @ power" + (root.spotlight ? "  & apps" : "")
                                 elide: Text.ElideRight
                                 color: Theme.muted
                                 font.family: Theme.fontFamily
@@ -456,6 +492,7 @@ Scope {
                     ListView {
                         id: list
 
+                        visible: !win.collapsed
                         width: parent.width
                         height: parent.height - y - hints.height - 12
                         clip: true
@@ -559,6 +596,7 @@ Scope {
                     KeyHints {
                         id: hints
 
+                        visible: !win.collapsed
                         nav: vimNav
                         width: parent.width
                         items: root.route.provider.name === "clipboard" && !root.subItems ? [

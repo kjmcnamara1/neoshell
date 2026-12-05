@@ -9,6 +9,8 @@
 .import "keys.js" as Keys
 .import "clipboard.js" as Clipboard
 .import "colors.js" as Colors
+.import "power.js" as Power
+.import "spotlight.js" as Spotlight
 
 // The launcher's provider table. Each provider:
 //   name, prefix: [strings] ("" = default), hint (placeholder), debounce (ms, optional),
@@ -22,4 +24,14 @@
 //   colors (colour picker history), frecency, now, home, shell, terminal (argv prefix), deliver(items),
 //   run(key, argv, onStdout) (supersedes the previous run with that key),
 //   exec(argv), copy(text), launched(id), focusWindow(id), clip (nsh-clip argv or null).
-const list = [Apps.provider, Run.provider, Calc.provider, Windows.provider, Files.provider, Unicode.provider, Keys.provider, Clipboard.provider, Colors.provider];
+const list = [Apps.provider, Run.provider, Calc.provider, Windows.provider, Files.provider, Unicode.provider, Keys.provider, Clipboard.provider, Colors.provider, Power.provider];
+
+// The table in use: with spotlight on, a spotlight provider over `sources`
+// (provider names) becomes the default ("" prefix) and apps moves to `&`.
+function providers(spotlight, sources) {
+    if (!spotlight)
+        return list;
+    const subs = (sources || []).map(n => list.find(p => p.name === n)).filter(p => p);
+    const apps = Object.assign({}, Apps.provider, {prefix: ["&"]});
+    return [Spotlight.make(subs)].concat(list.map(p => p === Apps.provider ? apps : p));
+}

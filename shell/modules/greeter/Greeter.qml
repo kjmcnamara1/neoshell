@@ -236,12 +236,14 @@ Scope {
                             value: root.user ? root.user.display : "no users"
                             cycles: root.users.length > 1
                             selected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "user"
+                            onCycled: delta => root.cycleRow("user", delta)
                         },
                         AuthPicker {
                             label: "session"
                             value: root.session ? root.session.name : "no sessions"
                             cycles: root.sessions.length > 1
                             selected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "session"
+                            onCycled: delta => root.cycleRow("session", delta)
                         }
                     ]
                     onSubmitted: text => root.submit(text)

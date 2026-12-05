@@ -123,7 +123,7 @@ Scope {
                         Rectangle {
                             width: parent.width - badge.width - 10
                             height: 34
-                            radius: 8
+                            radius: height / 2
                             color: Qt.alpha(Theme.bg, 0.4)
                             border.color: field.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.1)
 

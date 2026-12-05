@@ -165,6 +165,7 @@ TestCase {
         compare(r("?screenshot"), ["keys", "screenshot"]);
         compare(r("; hello"), ["clipboard", "hello"]);
         compare(r("#ff"), ["colors", "ff"]);
+        compare(r("@reb"), ["power", "reb"]);
         compare(L.byName(ps, "keys").prefix[0], "?");
         compare(L.byName(ps, "nope"), null);
         // Every provider has the registry shape.
@@ -321,6 +322,44 @@ TestCase {
         compare(p.copyText(dir), "/home/u/Projects/neoshell");
         p.activate(dir, {}, ctx);
         compare(ctx.log, [["exec", ["xdg-open", "/home/u/Projects/neoshell"]]]);
+    }
+
+    function test_power_provider() {
+        const ctx = fakeCtx();
+        const p = L.byName(R.list, "power");
+        compare(p.query("", ctx).map(i => i.title), ["Lock", "Suspend", "Log out", "Hibernate", "Reboot", "Shut down"]);
+        const hits = p.query("reboot", ctx);
+        compare(hits[0].title, "Reboot");
+        p.activate(hits[0], {}, ctx);
+        compare(ctx.log, [["exec", ["systemctl", "reboot"]]]);
+    }
+
+    function test_spotlight() {
+        const ps = R.providers(true, ["apps", "windows", "files", "nope"]);
+        const sp = L.route("", ps).provider;
+        compare(sp.name, "spotlight");
+        compare(L.route("&fire", ps).provider.name, "apps");
+        compare(L.route("!x", ps).provider.name, "windows");
+        compare(R.providers(false, []), R.list);
+        const ctx = fakeCtx({
+            apps: [app("firefox", "Firefox")],
+            windows: [
+                {
+                    id: 3,
+                    title: "Firefox — docs",
+                    app_id: "firefox"
+                }
+            ]
+        });
+        compare(sp.query("", ctx), [], "nothing until you type");
+        compare(sp.query("fire", ctx), null, "files is async");
+        compare(ctx.delivered.map(i => i.source), ["apps", "windows"], "sync hits shown first");
+        ctx.runs[0].cb("firewall.txt\n");
+        compare(ctx.delivered.map(i => i.source), ["apps", "windows", "files"]);
+        compare(ctx.delivered[2].subtitle, "~  ·  files");
+        sp.activate(ctx.delivered[1], {}, ctx);
+        compare(ctx.log, [["focus", 3]]);
+        compare(sp.copyText(ctx.delivered[2]), "/home/u/firewall.txt");
     }
 
     // --- clipboard ---

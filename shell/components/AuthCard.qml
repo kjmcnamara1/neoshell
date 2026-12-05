@@ -199,7 +199,7 @@ GlassPanel {
         Rectangle {
             width: parent.width
             height: 40
-            radius: 10
+            radius: height / 2
             color: Qt.alpha(Theme.bg, 0.45)
             border.width: field.activeFocus || root.fieldSelected ? 2 : 1
             border.color: root.auth.isError && field.text === "" ? Theme.urgent : (field.activeFocus || root.fieldSelected ? Theme.accent : Qt.alpha(Theme.fg, 0.12))
@@ -208,8 +208,8 @@ GlassPanel {
                 id: field
 
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.leftMargin: 20
+                anchors.rightMargin: 20
                 verticalAlignment: TextInput.AlignVCenter
                 nav: root.nav
                 focus: root.active && root.nav.mode === "insert"
@@ -220,6 +220,8 @@ GlassPanel {
                 selectionColor: Theme.accent
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 1
+                // Room between the password dots.
+                font.letterSpacing: root.auth.echo ? 0 : 5
                 onKeyEvent: event => {
                     const caps = A.capsFromKey(event.text, (event.modifiers & Qt.ShiftModifier) !== 0);
                     if (caps !== null)
@@ -235,7 +237,8 @@ GlassPanel {
                 visible: field.text === ""
                 text: root.auth.phase === "submitting" ? "checking…" : root.auth.phase === "idle" ? "" : root.auth.prompt + "…"
                 color: Theme.muted
-                font: field.font
+                font.family: field.font.family
+                font.pixelSize: field.font.pixelSize
             }
         }
 

@@ -2,7 +2,8 @@ import QtQuick
 import qs.theme
 
 // One "‹ value ›" row inside AuthCard (greeter user/session, polkit identity).
-// h/l cycle it while `selected`; the surface owns the index.
+// h/l cycle it while `selected`; clicking its left/right half emits
+// cycled(-1/+1). The surface owns the index.
 Rectangle {
     id: root
 
@@ -11,6 +12,8 @@ Rectangle {
     property bool selected: false
     // Arrows only when there is something to cycle to.
     property bool cycles: true
+
+    signal cycled(int delta)
 
     width: parent ? parent.width : 300
     height: 34
@@ -36,8 +39,8 @@ Rectangle {
 
         Text {
             text: "‹"
-            visible: root.cycles && root.selected
-            color: Theme.accent
+            visible: root.cycles
+            color: root.selected ? Theme.accent : Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
@@ -55,10 +58,17 @@ Rectangle {
 
         Text {
             text: "›"
-            visible: root.cycles && root.selected
-            color: Theme.accent
+            visible: root.cycles
+            color: root.selected ? Theme.accent : Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.cycles
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mouse => root.cycled(mouse.x < width / 2 ? -1 : 1)
     }
 }

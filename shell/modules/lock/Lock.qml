@@ -21,7 +21,10 @@ Scope {
 
     readonly property bool mock: Quickshell.env("NEOSHELL_AUTH_MOCK") === "1"
     readonly property string pamDir: Quickshell.env("NEOSHELL_PAM_DIR") || Config.get("lock.pamDir", "/etc/pam.d")
-    readonly property string pamConfig: Config.get("lock.pamConfig", "neoshell")
+    readonly property string pamConfigured: Config.get("lock.pamConfig", "neoshell")
+    // greeter/pam-neoshell is `auth include login`, so `login` is the same
+    // check; use it until greeter/install.sh puts the neoshell file in place.
+    property string pamConfig: pamConfigured
     readonly property var powerActions: Config.get("lock.powerActions", ["suspend", "reboot", "poweroff"])
     readonly property var rows: ["password", "power"]
     property bool locked: false
@@ -31,8 +34,11 @@ Scope {
     function lock(): string {
         if (locked)
             return "ok: already locked";
-        if (!mock && !pamFile.check())
-            return "error: " + pamFile.path + " missing (greeter/install.sh installs it); not locking";
+        if (!mock && !pamReady()) {
+            const msg = "error: neither " + pamDir + "/" + pamConfigured + " nor " + pamDir + "/" + pamFallback + " exists; not locking";
+            Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "neoshell", "Lock refused", msg]);
+            return msg;
+        }
         const s = Niri.focusedScreen();
         cardOutput = s ? s.name : "";
         nav = AN.initial(rows, "password");
@@ -78,7 +84,20 @@ Scope {
             runPower(r.effect.action);
     }
 
+    readonly property string pamFallback: Config.get("lock.pamFallback", "login")
+
     // PAM refuses to start without its config; never lock into a dead end.
+    function pamReady(): bool {
+        for (const name of [pamConfigured, pamFallback]) {
+            pamFile.path = name ? pamDir + "/" + name : "";
+            if (pamFile.check()) {
+                pamConfig = name;
+                return true;
+            }
+        }
+        return false;
+    }
+
     FileView {
         id: pamFile
 
@@ -88,7 +107,6 @@ Scope {
             return text() !== "";
         }
 
-        path: root.pamDir + "/" + root.pamConfig
         blockAllReads: true
         printErrors: false
     }

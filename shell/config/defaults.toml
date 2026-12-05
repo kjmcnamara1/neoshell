@@ -104,18 +104,28 @@ memUrgent = 0.9
 mediaTitle = 10 # characters of the track title shown next to the visualiser
 updatesInterval = 60 # minutes between update checks (pacman/AUR via yay, mise tools)
 
-# Spotlight launcher (`nsh launcher toggle | open <q> | mode <name>`). Prefixes:
-# none apps · > run (Ctrl+Enter: in $TERMINAL) · = calc (also bare math) ·
-# ! windows · / or ~ files · : unicode · ? niri keybinds · ; clipboard ·
-# # picked colours. In NORMAL, l lists an
-# app's desktop actions and h goes back; y copies (file path, char, result).
+# Launcher (`nsh launcher toggle | open <q> | mode <name>`). `toggle` and
+# `mode <name>` close it when that mode is already showing and switch modes in
+# place when another one is. Modes/prefixes: none apps · > run (Ctrl+Enter: in
+# a terminal) · = calc (also bare math) · ! windows · / or ~ files · : unicode ·
+# ? niri keybinds · ; clipboard · # picked colours · @ power (lock, suspend,
+# log out, hibernate, reboot, shut down). In NORMAL, l lists an app's desktop
+# actions and h goes back; y copies (file path, char, result).
 [modules.launcher]
 enabled = true
 
 [launcher]
-# Window size in px; it opens centred on the focused output.
+# Window size in px; it opens centred horizontally, 22% down the focused output.
 width = 680
 height = 460
+# argv prefix for Terminal=true apps and Ctrl+Enter runs, e.g. ["ghostty", "-e"].
+# [] = $TERMINAL -e, else the first of xdg-terminal-exec ghostty kitty foot
+# alacritty wezterm konsole gnome-terminal.
+terminal = []
+# Spotlight style: opens as a bare search field; typing lists the top hits of
+# each source in order. Apps alone stay under the `&` prefix.
+spotlight = false
+spotlightSources = ["apps", "windows", "files"] # provider names
 
 # Screenshots (nsh screenshot region|window|output|all|ocr|qr) over a frozen
 # frame. Region: hjkl 20 px (HJKL 1 px), v/Space anchor, o swap corner, Tab whole
@@ -155,7 +165,8 @@ hideFromScreencast = true
 # Enter twice to confirm). Locks on `loginctl lock-session` and before sleep
 # (holds a logind sleep delay inhibitor while enabled). Off until cutover: DMS
 # locks the session now, and two lockers fight. Enabling it needs the PAM file
-# `/etc/pam.d/neoshell` (greeter/install.sh); without it `lock` refuses.
+# `/etc/pam.d/neoshell` (greeter/install.sh), else [lock] pamFallback; with
+# neither, `lock` refuses and sends a notification.
 # Recovery if the shell dies while locked: switch to a TTY, then
 # `systemctl --user restart neoshell` (it locks again, see relockOnStart).
 [modules.lock]
@@ -164,6 +175,9 @@ enabled = false
 [lock]
 pamConfig = "neoshell" # PAM service name, a file in pamDir
 pamDir = "/etc/pam.d" # NEOSHELL_PAM_DIR overrides (tests)
+# Used while pamConfig is missing (greeter/pam-neoshell is `auth include login`).
+# "" = refuse to lock without pamConfig.
+pamFallback = "login"
 relockOnStart = true # lock again if the shell restarts while locked
 powerActions = ["suspend", "reboot", "poweroff"] # bottom row, left to right
 
