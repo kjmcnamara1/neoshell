@@ -18,9 +18,9 @@ BarPopup {
     property var sel: C.fromDate(new Date())
     property bool weekNumbers: Config.get("bar.calendarWeekNumbers", false)
     readonly property var rows: C.grid(sel.y, sel.m, firstDow)
-    readonly property real weekW: 40
-    readonly property real cellW: 46
-    readonly property real cellH: 40
+    readonly property real weekW: Theme.s(52)
+    readonly property real cellW: Theme.s(68)
+    readonly property real cellH: Theme.s(58)
 
     function key(name: string, count: int): bool {
         if (name === "week_numbers") {
@@ -72,7 +72,7 @@ BarPopup {
 
     Item {
         width: parent.width
-        height: 44
+        height: Theme.s(64)
 
         PopupText {
             id: prevArrow
@@ -80,7 +80,7 @@ BarPopup {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0141}"
-            size: 8
+            size: 14
             color: prevMouse.containsMouse ? Theme.primary : Theme.muted
 
             MouseArea {
@@ -97,7 +97,7 @@ BarPopup {
         PopupText {
             anchors.centerIn: parent
             text: root.sel.y + " " + Qt.locale().standaloneMonthName(root.sel.m) + " " + root.sel.d
-            size: 8
+            size: 14
             font.bold: true
         }
 
@@ -105,7 +105,7 @@ BarPopup {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0142}"
-            size: 8
+            size: 14
             color: nextMouse.containsMouse ? Theme.primary : Theme.muted
 
             MouseArea {
@@ -122,7 +122,7 @@ BarPopup {
 
     Row {
         x: root.weekNumbers ? root.weekW + 9 : 0
-        height: 24
+        height: Theme.s(32)
 
         Repeater {
             model: C.columns(root.firstDow)
@@ -135,7 +135,7 @@ BarPopup {
                 // QML Locale.dayName: 0 = Sunday.
                 text: Qt.locale().dayName(modelData, Locale.ShortFormat).toUpperCase()
                 font.bold: true
-                size: -1
+                size: 1
                 color: modelData === 0 || modelData === 6 ? Theme.info : Theme.muted
             }
         }
@@ -159,7 +159,7 @@ BarPopup {
                     verticalAlignment: Text.AlignVCenter
                     text: modelData.week
                     color: Theme.muted
-                    size: -1
+                    size: 1
                 }
             }
         }
@@ -205,7 +205,7 @@ BarPopup {
 
                             Rectangle {
                                 anchors.centerIn: parent
-                                width: Math.min(parent.width, parent.height) - 4
+                                width: Math.min(parent.width, parent.height) - Theme.s(6)
                                 height: width
                                 radius: width / 2
                                 color: cell.isToday ? Qt.alpha(Theme.primary, 0.85) : cell.isSel ? Qt.alpha(Theme.primary, 0.2) : cellMouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
@@ -216,7 +216,7 @@ BarPopup {
                             PopupText {
                                 anchors.centerIn: parent
                                 text: cell.modelData.d
-                                size: 2
+                                size: 6
                                 font.bold: cell.isToday
                                 color: cell.isToday ? Theme.bg : cell.modelData.inMonth ? Theme.fg : Qt.alpha(Theme.muted, 0.6)
                             }

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.theme
 import Quickshell.Services.Pipewire
 import qs.services
 
@@ -35,7 +36,7 @@ BarPopup {
             n.audio.volume = Math.max(0, Math.min(1.5, n.audio.volume + 0.05 * delta));
     }
 
-    width: 400
+    width: Theme.s(400)
     count: 2 + sinks.length + sources.length
     hints: [
         {

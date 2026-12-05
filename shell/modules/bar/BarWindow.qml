@@ -266,7 +266,7 @@ GlassWindow {
 
             x: popupWin.inset
             y: popupWin.inset
-            padding: 12
+            padding: Theme.popupPadding
             width: column.width + 2 * padding
             height: column.implicitHeight + 2 * padding
 

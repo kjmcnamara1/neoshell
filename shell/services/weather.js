@@ -67,7 +67,7 @@ function parseLocation(text) {
 }
 
 function forecastUrl(lat, lon, units) {
-    let url = "https://api.open-meteo.com/v1/forecast" + "?latitude=" + round2(lat) + "&longitude=" + round2(lon) + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m" + "&hourly=temperature_2m,weather_code,precipitation_probability" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" + "&forecast_days=7&timezone=auto";
+    let url = "https://api.open-meteo.com/v1/forecast" + "?latitude=" + round2(lat) + "&longitude=" + round2(lon) + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m,relative_humidity_2m,pressure_msl,cloud_cover,uv_index,visibility,precipitation" + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" + "&forecast_days=7&timezone=auto";
     if (units === "imperial")
         url += "&temperature_unit=fahrenheit&wind_speed_unit=mph";
     return url;
@@ -99,7 +99,13 @@ function parseForecast(text) {
         code: num(c.weather_code),
         isDay: num(c.is_day) === 1,
         wind: num(c.wind_speed_10m),
-        humidity: num(c.relative_humidity_2m)
+        windDir: num(c.wind_direction_10m),
+        humidity: num(c.relative_humidity_2m),
+        pressure: num(c.pressure_msl),
+        cloud: num(c.cloud_cover),
+        uv: num(c.uv_index),
+        visibility: num(c.visibility), // metres (feet with imperial units)
+        precip: num(c.precipitation)
     };
 
     const hour = c.time.slice(0, 13) + ":00";
@@ -112,6 +118,7 @@ function parseForecast(text) {
             time: h.time[i],
             temp: num(at(h.temperature_2m, i)),
             code: num(at(h.weather_code, i)),
+            isDay: at(h.is_day, i) === undefined ? true : num(at(h.is_day, i)) === 1,
             precipProb: prob(at(h.precipitation_probability, i))
         });
 
@@ -122,7 +129,9 @@ function parseForecast(text) {
             min: num(at(d.temperature_2m_min, i)),
             max: num(at(d.temperature_2m_max, i)),
             code: num(at(d.weather_code, i)),
-            precipProb: prob(at(d.precipitation_probability_max, i))
+            precipProb: prob(at(d.precipitation_probability_max, i)),
+            sunrise: String(at(d.sunrise, i) || ""),
+            sunset: String(at(d.sunset, i) || "")
         });
 
     return {
@@ -227,4 +236,29 @@ function tone(code, isDay) {
     if (code >= 51)
         return "rain";
     return "cloud";
+}
+
+// Degrees -> 8-point compass name.
+function compass(deg) {
+    if (isNaN(deg))
+        return "";
+    return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+
+// Catmull-Rom points -> cubic Bézier segments for a smooth line through every
+// point: [{c1x, c1y, c2x, c2y, x, y}] after starting at pts[0].
+function smooth(pts) {
+    const out = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        out.push({
+            c1x: p1.x + (p2.x - p0.x) / 6,
+            c1y: p1.y + (p2.y - p0.y) / 6,
+            c2x: p2.x - (p3.x - p1.x) / 6,
+            c2y: p2.y - (p3.y - p1.y) / 6,
+            x: p2.x,
+            y: p2.y
+        });
+    }
+    return out;
 }

@@ -75,7 +75,7 @@ BarPopup {
         return Quickshell.iconPath(e ? e.icon : p.name, true);
     }
 
-    width: 420
+    width: Theme.s(420)
     spacing: 8
     count: procs.length
     hasInput: filtering
@@ -162,7 +162,7 @@ BarPopup {
     Rectangle {
         visible: root.filtering || root.filter !== ""
         width: parent.width
-        height: 32
+        height: Theme.s(32)
         radius: height / 2
         color: Qt.alpha(Theme.bg, 0.45)
         border.width: 1
@@ -229,8 +229,8 @@ BarPopup {
     ListView {
         id: list
 
-        x: -12
-        width: parent.width + 24
+        x: -Theme.popupPadding
+        width: parent.width + 2 * Theme.popupPadding
         height: 340
         clip: true
         model: root.procs
@@ -245,13 +245,13 @@ BarPopup {
             required property int index
 
             width: list.width
-            height: 28
+            height: Theme.s(28)
             color: Qt.alpha(Theme.primary, index === root.current || rowMouse.containsMouse ? 0.2 : 0)
 
             Row {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
+                anchors.leftMargin: Theme.popupPadding
+                anchors.rightMargin: Theme.popupPadding
 
                 Item {
                     width: 30

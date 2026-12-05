@@ -36,7 +36,7 @@ BarPopup {
         return true;
     }
 
-    width: 420
+    width: Theme.s(420)
     count: 1
     hints: [
         {

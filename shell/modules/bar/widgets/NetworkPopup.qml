@@ -175,7 +175,7 @@ BarPopup {
         return true;
     }
 
-    width: 440
+    width: Theme.s(440)
     count: rows.length
     hasInput: pwFor !== ""
     hints: [
@@ -402,7 +402,7 @@ BarPopup {
     Rectangle {
         visible: root.pwFor !== ""
         width: root.width
-        height: 34
+        height: Theme.s(34)
         radius: height / 2
         color: Qt.alpha(Theme.bg, 0.45)
         border.width: 1

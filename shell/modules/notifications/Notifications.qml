@@ -70,7 +70,7 @@ Scope {
             glass: popPanel
             shadow: Theme.shadow
             screen: Niri.focusedScreen()
-            implicitWidth: Config.get("notifications.width", 380) + 2 * inset
+            implicitWidth: Theme.s(Config.get("notifications.width", 380)) + 2 * inset
             implicitHeight: popPanel.height + 2 * inset
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: 0
@@ -148,7 +148,7 @@ Scope {
             glass: histPanel
             shadow: Theme.shadow
             screen: Niri.focusedScreen()
-            implicitWidth: Config.get("notifications.width", 380) + 40 + 2 * inset
+            implicitWidth: Theme.s(Config.get("notifications.width", 380) + 40) + 2 * inset
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: 0
             anchors.top: true

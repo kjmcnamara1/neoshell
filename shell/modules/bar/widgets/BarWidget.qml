@@ -17,7 +17,7 @@ Item {
     property bool clickPopup: true // false: click emits `triggered` even with a popup
     property bool idle: false
     readonly property bool revealed: !idle || (bar !== null && bar.revealHover)
-    readonly property real fullWidth: row.implicitWidth + 16
+    readonly property real fullWidth: row.implicitWidth + Theme.s(16)
     readonly property bool open: bar !== null && bar.popupWidget === root
     readonly property color tint: idle ? Theme.muted : Theme.fg
     readonly property alias hovered: mouse.containsMouse

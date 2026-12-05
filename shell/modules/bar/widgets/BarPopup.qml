@@ -1,4 +1,5 @@
 import QtQuick
+import qs.theme
 
 // Base of popup content. The bar's popup window loads it and gives it the
 // keyboard: `current` is the selected item, `count` the item count. j/k move,
@@ -36,7 +37,7 @@ Column {
         }
     ]
 
-    width: 320
+    width: Theme.s(320)
     spacing: 2
     onCountChanged: current = Math.max(0, Math.min(current, count - 1))
 }

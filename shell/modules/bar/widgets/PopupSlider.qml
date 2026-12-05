@@ -18,10 +18,10 @@ Item {
     signal moved(real value)
     signal clicked
 
-    property real bleed: 12
+    property real bleed: Theme.popupPadding
 
     width: parent ? parent.width : 300
-    height: 34
+    height: Theme.s(34)
 
     Rectangle {
         x: -root.bleed

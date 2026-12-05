@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.theme
 import Quickshell.Bluetooth
 
 // Row 0 (or T) toggles the adapter. Then connected, paired and — while the
@@ -54,7 +55,7 @@ BarPopup {
         return i.includes("headset") || i.includes("headphone") ? 0xF02CB : i.includes("audio") ? 0xF04C3 : i.includes("keyboard") ? 0xF030C : i.includes("mouse") ? 0xF037D : i.includes("phone") ? 0xF011C : i.includes("gaming") ? 0xF0297 : d.connected ? 0xF00B1 : 0xF00AF;
     }
 
-    width: 380
+    width: Theme.s(380)
     count: adapter ? 1 + devices.length : 0
     hints: [
         {

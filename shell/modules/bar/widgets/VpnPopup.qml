@@ -105,7 +105,7 @@ BarPopup {
         return true;
     }
 
-    width: 400
+    width: Theme.s(400)
     count: rows.length
     hasInput: true
     hints: [
@@ -164,7 +164,7 @@ BarPopup {
 
     Rectangle {
         width: root.width
-        height: 34
+        height: Theme.s(34)
         radius: height / 2
         color: Qt.alpha(Theme.bg, 0.45)
         border.width: 1
@@ -197,8 +197,8 @@ BarPopup {
     ListView {
         id: list
 
-        x: -12
-        width: root.width + 24
+        x: -Theme.popupPadding
+        width: root.width + 2 * Theme.popupPadding
         height: Math.min(contentHeight, 420)
         clip: true
         model: root.rows
@@ -210,8 +210,8 @@ BarPopup {
             required property var modelData
             required property int index
 
-            x: 12
-            width: list.width - 24
+            x: Theme.popupPadding
+            width: list.width - 2 * Theme.popupPadding
             glyph: modelData.kind === "state" ? String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D) : modelData.kind === "fastest" || modelData.kind === "feature" ? String.fromCodePoint(modelData.value === "--tor" ? 0xF0A3C : modelData.value === "--securecore" ? 0xF0498 : modelData.value === "--p2p" ? 0xF0BE0 : modelData.value === "--random" ? 0xF049D : 0xF04C5) : modelData.kind === "country" ? root.flag(modelData.value) : String.fromCodePoint(modelData.kind === "server" ? 0xF048B : 0xF0F1D)
             label: modelData.kind === "state" ? (Vpn.busy ? "Working…" : Vpn.connected ? Vpn.connection : "Disconnected") : modelData.label
             detail: modelData.kind === "state" ? "" : modelData.pinned || Vpn.isPinned(modelData) ? "\u{F0403}" : ""

@@ -9,6 +9,9 @@
 # Theme directory name: ~/.config/neoshell/themes/<name>/ wins over the built-in
 # themes/<name>/. `nsh theme set <name>` overrides this at runtime (state).
 name = "onenord"
+# UI density of popups, launchers and menus: "compact" | "cozy" (more padding,
+# bigger text) | "spacious" (more again). The bar height is [bar] height.
+size = "compact"
 # Set false to disable all shell animations.
 animations = true
 # Colours from the wallpaper (matugen; `nsh theme fromWallpaper true` or `t` in

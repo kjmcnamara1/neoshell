@@ -17,14 +17,14 @@ Item {
     property bool active: false // e.g. the connected network, the default sink
     property bool chevron: false
     property int toggle: -1
-    property real bleed: 12
+    property real bleed: Theme.popupPadding
     property real indent: 0
     readonly property bool hot: selected || mouse.containsMouse
 
     signal clicked
 
     width: parent ? parent.width : 300
-    height: 32
+    height: Theme.s(32)
 
     Rectangle {
         x: -root.bleed

@@ -75,20 +75,15 @@ TestCase {
     function test_parseForecast() {
         const r = W.parseForecast(JSON.stringify(forecast));
         compare(r.error, undefined);
-        compare(r.current, {
-            temp: 3.4,
-            apparent: -0.2,
-            code: 61,
-            isDay: false,
-            wind: 14.8,
-            humidity: 91
-        });
+        compare([r.current.temp, r.current.apparent, r.current.code, r.current.isDay, r.current.wind, r.current.humidity], [3.4, -0.2, 61, false, 14.8, 91]);
+        verify(isNaN(r.current.pressure), "fields the response lacks read as NaN");
         // Starts at the current hour, a null probability reads as 0.
         compare(r.hourly.length, 3);
         compare(r.hourly[0], {
             time: "2026-12-04T01:00",
             temp: 3.5,
             code: 61,
+            isDay: true,
             precipProb: 65
         });
         compare(r.hourly[1].precipProb, 0);
@@ -98,14 +93,18 @@ TestCase {
                 min: 1.2,
                 max: 5.1,
                 code: 63,
-                precipProb: 80
+                precipProb: 80,
+                sunrise: "",
+                sunset: ""
             },
             {
                 date: "2026-12-05",
                 min: -2.5,
                 max: 4.0,
                 code: 0,
-                precipProb: 0
+                precipProb: 0,
+                sunrise: "",
+                sunset: ""
             }
         ]);
     }
@@ -176,5 +175,19 @@ TestCase {
         compare(W.tone(75, true), "snow");
         compare(W.tone(86, true), "snow");
         compare(W.tone(95, true), "storm");
+    }
+
+    function test_compass_smooth() {
+        compare(W.compass(0), "N");
+        compare(W.compass(359), "N");
+        compare(W.compass(90), "E");
+        compare(W.compass(225), "SW");
+        compare(W.compass(NaN), "");
+        const seg = W.smooth([{x: 0, y: 0}, {x: 10, y: 10}, {x: 20, y: 0}]);
+        compare(seg.length, 2);
+        compare([seg[0].x, seg[0].y, seg[1].x, seg[1].y], [10, 10, 20, 0]);
+        compare(seg[0].c1x, 10 / 6, "first control point uses the clamped previous point");
+        compare(seg[0].c2y, 10, "flat tangent at the peak");
+        compare(W.smooth([{x: 0, y: 0}]), []);
     }
 }

@@ -36,7 +36,7 @@ BarPopup {
         PowerProfiles.profile = profiles[current];
     }
 
-    width: 380
+    width: Theme.s(380)
     count: profiles.length
     current: Math.max(0, profiles.indexOf(PowerProfiles.profile))
     hints: [

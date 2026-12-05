@@ -36,7 +36,16 @@ Singleton {
     readonly property real shadow: glass.shadow ?? 18
     readonly property real shadowAlpha: glass.shadowAlpha ?? 0.35
     readonly property string fontFamily: font.family || "JetBrainsMono NF"
-    readonly property int fontSize: font.size || 13
+    // [theme] size: spacing factor and font step per density.
+    readonly property string size: Config.get("theme.size", "compact")
+    readonly property real ui: size === "spacious" ? 1.5 : size === "cozy" ? 1.25 : 1
+    readonly property int fontSize: (font.size || 13) + (size === "spacious" ? 2 : size === "cozy" ? 1 : 0)
+    readonly property int popupPadding: s(12)
+
+    // A length in compact px, scaled for [theme] size.
+    function s(px: real): int {
+        return Math.round(px * ui);
+    }
     readonly property bool animations: Config.get("theme.animations", true)
 
     // Use for every animation duration so `theme.animations = false` disables all.

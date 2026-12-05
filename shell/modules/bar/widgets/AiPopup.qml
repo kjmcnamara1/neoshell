@@ -39,7 +39,7 @@ BarPopup {
         return true;
     }
 
-    width: 460
+    width: Theme.s(460)
     spacing: 0
     count: view === "quotas" ? Ai.quotas.length : 0
 

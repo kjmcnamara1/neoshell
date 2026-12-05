@@ -310,10 +310,10 @@ Scope {
             glass: panel
             shadow: Theme.shadow
             screen: root.screen
-            implicitWidth: Config.get("launcher.width", 680) + 2 * inset
+            implicitWidth: Theme.s(Config.get("launcher.width", 680)) + 2 * inset
             // Spotlight: just the search field until there is something to list.
             readonly property bool collapsed: root.spotlight && field.text === "" && !root.subItems
-            implicitHeight: (collapsed ? 38 + 2 * panel.padding : Config.get("launcher.height", 460)) + 2 * inset
+            implicitHeight: (collapsed ? Theme.s(38) + 2 * panel.padding : Theme.s(Config.get("launcher.height", 460))) + 2 * inset
             exclusionMode: ExclusionMode.Ignore
             anchors.top: true
             // Fixed top edge so a growing spotlight does not jump.
@@ -399,7 +399,7 @@ Scope {
 
                 anchors.fill: parent
                 anchors.margins: win.inset
-                padding: 18
+                padding: Theme.s(18)
 
                 Item {
                     focus: vimNav.mode === "normal"
@@ -418,7 +418,7 @@ Scope {
                             id: fieldBox
 
                             width: parent.width - chip.width - badge.width - 20
-                            height: 38
+                            height: Theme.s(38)
                             radius: height / 2
                             color: Qt.alpha(Theme.bg, 0.4)
                             border.color: field.activeFocus ? Theme.primary : Qt.alpha(Theme.fg, 0.1)
@@ -509,7 +509,7 @@ Scope {
                             required property int index
 
                             width: ListView.view.width
-                            height: row.modelData.thumb ? 64 : 44
+                            height: Theme.s(row.modelData.thumb ? 64 : 44)
                             // Opens a submenu with l / → (desktop actions, colour formats).
                             readonly property bool hasActions: !root.subItems && ((row.modelData.entry && row.modelData.entry.actions && row.modelData.entry.actions.length > 0) || root.route.provider.name === "colors")
 

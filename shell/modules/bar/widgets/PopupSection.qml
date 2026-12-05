@@ -6,7 +6,7 @@ import qs.theme
 Column {
     property string text: ""
     property bool first: false
-    property real bleed: 12 // the popup panel's padding
+    property real bleed: Theme.popupPadding
 
     width: parent ? parent.width : 300
     topPadding: first ? 0 : 4
