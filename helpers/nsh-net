@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""NetworkManager front end for the bar's network popup (nmcli). JSON out.
+  nsh-net status            devices, Wi-Fi list, radio, pings
+  nsh-net scan              rescan Wi-Fi (returns at once)
+  nsh-net connect SSID [--password-stdin]   join (known: bring the profile up)
+  nsh-net forget SSID       delete the saved profile
+  nsh-net device DEV up|down
+  nsh-net radio on|off      Wi-Fi radio
+  nsh-net qr SSID OUT.png   QR code to join SSID (qrencode)
+  nsh-net speedtest         Cloudflare download/upload Mbps and latency
+Every command prints one JSON object with "ok"; failures carry "error".
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+DEVICE_TYPES = ("ethernet", "wifi")
+
+
+def nmcli(*args, check=True, stdin=None, timeout=30):
+    p = subprocess.run(["nmcli", *args], input=stdin, capture_output=True, text=True, timeout=timeout, check=False)
+    if check and p.returncode != 0:
+        raise RuntimeError((p.stderr or p.stdout).strip() or f"nmcli exited {p.returncode}")
+    return p.stdout
+
+
+def split_terse(line):
+    """nmcli -t line -> fields (handles \\: and \\\\ escapes)."""
+    out, cur, i = [], "", 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and i + 1 < len(line):
+            cur += line[i + 1]
+            i += 2
+            continue
+        if c == ":":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += c
+        i += 1
+    out.append(cur)
+    return out
+
+
+def band(freq_mhz):
+    if freq_mhz >= 5925:
+        return "6 GHz"
+    if freq_mhz >= 4900:
+        return "5 GHz"
+    if freq_mhz > 0:
+        return "2.4 GHz"
+    return ""
+
+
+def parse_wifi(text, known):
+    """`nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY,FREQ,CHAN,BSSID dev wifi list` -> list.
+    One row per SSID (strongest, or the one in use); hidden SSIDs dropped."""
+    best = {}
+    for line in text.splitlines():
+        f = split_terse(line)
+        if len(f) < 7 or not f[1]:
+            continue
+        freq = int(re.sub(r"\D", "", f[4]) or 0)
+        net = {
+            "ssid": f[1],
+            "inUse": f[0] == "*",
+            "signal": int(f[2] or 0),
+            "security": f[3] if f[3] not in ("", "--") else "",
+            "freq": freq,
+            "band": band(freq),
+            "chan": f[5],
+            "known": f[1] in known,
+        }
+        cur = best.get(net["ssid"])
+        if cur is None or net["inUse"] or (not cur["inUse"] and net["signal"] > cur["signal"]):
+            best[net["ssid"]] = net
+    return sorted(best.values(), key=lambda n: (not n["inUse"], not n["known"], -n["signal"]))
+
+
+def read_int(path):
+    try:
+        with open(path) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+def ping_ms(host):
+    if not host:
+        return None
+    try:
+        p = subprocess.run(["ping", "-c1", "-W1", "-n", host], capture_output=True, text=True, timeout=3, check=False)
+    except subprocess.TimeoutExpired:
+        return None
+    m = re.search(r"time=([\d.]+)", p.stdout)
+    return float(m.group(1)) if m else None
+
+
+def device_details(dev):
+    out = {}
+    for line in nmcli("-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP6.ADDRESS,GENERAL.HWADDR", "device", "show", dev, check=False).splitlines():
+        key, _, val = line.partition(":")
+        val = val.replace("\\:", ":")
+        if key.startswith("IP4.ADDRESS") and "ip4" not in out:
+            out["ip4"] = val
+        elif key == "IP4.GATEWAY":
+            out["gateway"] = val if val not in ("", "--") else ""
+        elif key.startswith("IP6.ADDRESS") and "ip6" not in out and not val.startswith("fe80"):
+            out["ip6"] = val
+        elif key == "GENERAL.HWADDR":
+            out["mac"] = val
+    return out
+
+
+def status():
+    known = set()
+    for line in nmcli("-t", "-f", "NAME,TYPE", "connection", "show").splitlines():
+        f = split_terse(line)
+        if len(f) >= 2 and f[1] == "802-11-wireless":
+            known.add(f[0])
+    devices = []
+    for line in nmcli("-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device").splitlines():
+        f = split_terse(line)
+        if len(f) < 4 or f[1] not in DEVICE_TYPES:
+            continue
+        d = {"dev": f[0], "type": f[1], "state": f[2], "connection": f[3], "connected": f[2] == "connected"}
+        if d["connected"]:
+            d.update(device_details(f[0]))
+        base = f"/sys/class/net/{f[0]}"
+        d["rx"] = read_int(base + "/statistics/rx_bytes")
+        d["tx"] = read_int(base + "/statistics/tx_bytes")
+        d["speed"] = read_int(base + "/speed") if f[1] == "ethernet" and d["connected"] else 0
+        devices.append(d)
+    radio = nmcli("-t", "radio", "wifi", check=False).strip() == "enabled"
+    wifi = []
+    if radio and any(d["type"] == "wifi" for d in devices):
+        wifi = parse_wifi(nmcli("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,FREQ,CHAN,BSSID", "device", "wifi", "list", "--rescan", "no", check=False), known)
+    primary = next((d for d in devices if d["connected"] and d.get("gateway")), None)
+    return {
+        "ok": True,
+        "time": time.time(),
+        "wifiRadio": radio,
+        "devices": devices,
+        "wifi": wifi,
+        "ping": {"gateway": ping_ms(primary.get("gateway") if primary else ""), "internet": ping_ms("1.1.1.1") if primary else None},
+    }
+
+
+def wifi_qr_text(ssid, security, psk):
+    """WIFI: URI as phones read it; \\ ; , : " escaped."""
+
+    def esc(s):
+        return re.sub(r'([\\;,:"])', r"\\\1", s)
+
+    kind = "nopass" if not security else ("WEP" if "WEP" in security else "WPA")
+    out = f"WIFI:T:{kind};S:{esc(ssid)};"
+    if kind != "nopass":
+        out += f"P:{esc(psk)};"
+    return out + ";"
+
+
+def qr(ssid, out):
+    if not shutil.which("qrencode"):
+        raise RuntimeError("qrencode is not installed")
+    sec = nmcli("-s", "-g", "802-11-wireless-security.key-mgmt", "connection", "show", "id", ssid, check=False).strip()
+    psk = nmcli("-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", ssid, check=False).strip()
+    if sec and not psk:
+        raise RuntimeError(f"no saved password for {ssid} (NetworkManager would not reveal it)")
+    text = wifi_qr_text(ssid, sec, psk)
+    subprocess.run(["qrencode", "-o", out, "-s", "8", "-m", "2", "--", text], check=True, timeout=10)
+    return {"ok": True, "path": out}
+
+
+def connect_with_password(ssid, password, known):
+    """Join a secured network without the password in argv: make the profile,
+    then hand the secret to `connection up` through passwd-file on stdin."""
+    sec = ""
+    for line in nmcli("-t", "-f", "SSID,SECURITY", "device", "wifi", "list", "--rescan", "no", check=False).splitlines():
+        f = split_terse(line)
+        if len(f) >= 2 and f[0] == ssid:
+            sec = f[1]
+            break
+    if "802.1X" in sec:
+        raise RuntimeError("enterprise (802.1X) networks need nm-connection-editor")
+    created = False
+    if not known:
+        key_mgmt = "sae" if "WPA3" in sec and "WPA2" not in sec else "wpa-psk"
+        nmcli("connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", key_mgmt)
+        created = True
+    try:
+        nmcli("connection", "up", "id", ssid, "passwd-file", "/dev/stdin", stdin=f"802-11-wireless-security.psk:{password}\n", timeout=60)
+    except RuntimeError:
+        if created:
+            nmcli("connection", "delete", "id", ssid, check=False)
+        raise
+
+
+def curl_speed(args, stdin=None):
+    p = subprocess.run(["curl", "-s", "-o", "/dev/null", "-w", "%{speed_download} %{speed_upload} %{time_starttransfer}", "--max-time", "20", *args], input=stdin, capture_output=True, timeout=30, check=False)
+    parts = p.stdout.decode().split()
+    if p.returncode not in (0, 28) or len(parts) < 3:  # 28 = timed out: partial speed still counts
+        raise RuntimeError(f"curl exited {p.returncode}")
+    return float(parts[0]), float(parts[1]), float(parts[2])
+
+
+def speedtest():
+    base = "https://speed.cloudflare.com"
+    lat = []
+    for _ in range(3):
+        lat.append(curl_speed([f"{base}/__down?bytes=0"])[2])
+    down = curl_speed([f"{base}/__down?bytes=50000000"])[0]
+    up = curl_speed(["--data-binary", "@-", f"{base}/__up"], stdin=os.urandom(10_000_000))[1]
+    return {"ok": True, "down": round(down * 8 / 1e6, 1), "up": round(up * 8 / 1e6, 1), "latency": round(min(lat) * 1000)}
+
+
+def main(argv):
+    if not argv:
+        print(__doc__, file=sys.stderr)
+        return 2
+    cmd, args = argv[0], argv[1:]
+    try:
+        if cmd == "status":
+            res = status()
+        elif cmd == "scan":
+            nmcli("device", "wifi", "rescan", check=False)
+            res = {"ok": True}
+        elif cmd == "connect" and args:
+            ssid = args[0]
+            known = ssid in nmcli("-g", "NAME", "connection", "show").splitlines()
+            if "--password-stdin" in args:
+                connect_with_password(ssid, sys.stdin.readline().rstrip("\n"), known)
+            elif known:
+                nmcli("connection", "up", "id", ssid, timeout=60)
+            else:
+                nmcli("device", "wifi", "connect", ssid, timeout=60)
+            res = {"ok": True}
+        elif cmd == "forget" and args:
+            nmcli("connection", "delete", "id", args[0])
+            res = {"ok": True}
+        elif cmd == "device" and len(args) == 2 and args[1] in ("up", "down"):
+            nmcli("device", "connect" if args[1] == "up" else "disconnect", args[0], timeout=60)
+            res = {"ok": True}
+        elif cmd == "radio" and args and args[0] in ("on", "off"):
+            nmcli("radio", "wifi", args[0])
+            res = {"ok": True}
+        elif cmd == "qr" and len(args) == 2:
+            res = qr(args[0], args[1])
+        elif cmd == "speedtest":
+            res = speedtest()
+        else:
+            print(__doc__, file=sys.stderr)
+            return 2
+    except (RuntimeError, subprocess.SubprocessError, OSError) as e:
+        res = {"ok": False, "error": str(e).splitlines()[-1] if str(e) else type(e).__name__}
+    print(json.dumps(res))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
