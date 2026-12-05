@@ -231,6 +231,9 @@ TestCase {
         compare(ctx.log[0], ["launched", "firefox"]);
         p.activate(p.query("htop", ctx)[0], {}, ctx);
         compare(ctx.log[2], ["exec", ["wezterm", "-e", "htop"]], "terminal apps run in $TERMINAL");
+        p.activate(res[0], {ctrl: true}, ctx);
+        compare(ctx.log[4][0], "exec", "Ctrl+Enter forces a terminal");
+        compare(fx.executed, 1);
         const acts = p.actions(res[0], ctx);
         compare(acts.length, 1);
         compare(acts[0].title, "New Private Window");
@@ -322,6 +325,12 @@ TestCase {
         compare(p.copyText(dir), "/home/u/Projects/neoshell");
         p.activate(dir, {}, ctx);
         compare(ctx.log, [["exec", ["xdg-open", "/home/u/Projects/neoshell"]]]);
+        p.activate(dir, {ctrl: true}, ctx);
+        compare(ctx.log[1][1].slice(-2), ["sh", "/home/u/Projects/neoshell"]);
+        compare(ctx.log[1][1].slice(0, ctx.terminal.length), ctx.terminal);
+        const file = items.find(i => i.path === "/home/u/src/neo.txt");
+        p.activate(file, {ctrl: true}, ctx);
+        verify(ctx.log[2][1].indexOf('exec ${VISUAL:-${EDITOR:-vi}} "$1"') >= 0);
     }
 
     function test_power_provider() {

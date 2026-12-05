@@ -7,8 +7,9 @@ function item(e) {
     return {id: e.id, title: e.name, subtitle: e.genericName || e.comment || "", icon: e.icon, entry: e};
 }
 
-function launch(e, ctx) {
-    if (e.runInTerminal)
+// Ctrl+Enter forces a terminal (also for GUI entries that print to stdout).
+function launch(e, ctx, inTerminal) {
+    if (e.runInTerminal || inTerminal)
         ctx.exec(ctx.terminal.concat(e.command));
     else
         e.execute();
@@ -26,7 +27,7 @@ const provider = {
         if (it.action)
             it.action.execute();
         else
-            launch(it.entry, ctx);
+            launch(it.entry, ctx, mods.ctrl);
     },
     actions: (it, ctx) => (it.entry && it.entry.actions ? Array.from(it.entry.actions) : []).map(a => ({
         id: it.id + "#" + a.id,

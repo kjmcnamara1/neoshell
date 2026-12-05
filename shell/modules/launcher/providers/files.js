@@ -3,7 +3,9 @@
 .import "../launcher.js" as L
 
 // `/` or `~`: fd under $HOME (respects .gitignore), debounced, capped at 50, the
-// previous search killed when superseded. Enter opens, `y` copies the path.
+// previous search killed when superseded. Enter opens, `y` copies the path,
+// Ctrl+Enter opens it in a terminal: a directory as the shell's cwd, a file in
+// $VISUAL / $EDITOR (vi).
 const LIMIT = 50;
 
 function parse(out, query, home) {
@@ -16,7 +18,8 @@ function parse(out, query, home) {
             title: path.slice(slash + 1),
             subtitle: "~" + path.slice(home.length, slash),
             glyph: dir ? "\uf07b" : "\uf15b", // nerd font folder / file
-            path: path
+            path: path,
+            dir: dir
         };
     });
     return L.rank(items, query, it => [it.title, it.subtitle], null, 0, LIMIT);
@@ -37,6 +40,13 @@ const provider = {
         ctx.run("files", argv(text, ctx.home), out => ctx.deliver(parse(out, text, ctx.home)));
         return null;
     },
-    activate: (it, mods, ctx) => ctx.exec(["xdg-open", it.path]),
+    activate: (it, mods, ctx) => {
+        if (!mods.ctrl)
+            ctx.exec(["xdg-open", it.path]);
+        else if (it.dir)
+            ctx.exec(ctx.terminal.concat(["sh", "-c", 'cd "$1" && exec "${SHELL:-sh}"', "sh", it.path]));
+        else
+            ctx.exec(ctx.terminal.concat(["sh", "-c", 'exec ${VISUAL:-${EDITOR:-vi}} "$1"', "sh", it.path]));
+    },
     copyText: it => it.path
 };
