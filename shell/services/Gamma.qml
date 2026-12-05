@@ -53,6 +53,13 @@ Singleton {
     property bool locationGraceOver: false
     property var runningArgv: []
     property var pendingArgv: null
+    // From wlsunset's own log: the temperature it last applied (0 = none yet)
+    // and why the compositor refused it ("" = fine). Night light that "does
+    // nothing" is usually one of: another gamma client (DMS, hyprsunset)
+    // already holds the outputs, the GPU/VM has no gamma tables, or auto mode
+    // in daytime (6500 K = no tint).
+    property int appliedTemp: 0
+    property string problem: ""
 
     function setMode(m: string): string {
         if (!G.validMode(m))
@@ -75,6 +82,8 @@ Singleton {
             available: available,
             mode: mode,
             temp: temp,
+            applied: appliedTemp,
+            problem: problem,
             argv: runningArgv
         });
     }
@@ -99,6 +108,8 @@ Singleton {
         if (a === null)
             return;
         runningArgv = a;
+        appliedTemp = 0;
+        problem = "";
         if (a.length === 0)
             return;
         proc.command = [command].concat(a);
@@ -155,18 +166,39 @@ Singleton {
         }
     }
 
+    function log(line: string): void {
+        const t = /setting temperature to (\d+) K/.exec(line);
+        if (t)
+            appliedTemp = Number(t[1]);
+        else if (/gamma control of output .* failed/.test(line))
+            problem = "the compositor refused gamma control (another night light such as DMS holds it, or the GPU has no gamma tables)";
+        else if (/gamma_control_manager missing|doesn't support wlr-gamma-control/.test(line))
+            problem = "this compositor has no wlr-gamma-control";
+        else if (/could not create gamma table/.test(line))
+            problem = "could not create a gamma table";
+        else
+            return;
+        if (problem !== "" && !t)
+            console.warn("gamma:", line.trim());
+    }
+
     Process {
         id: proc
 
-        stderr: StdioCollector {
-            id: err
+        stdout: SplitParser {
+            onRead: line => root.log(line)
+        }
+        stderr: SplitParser {
+            onRead: line => root.log(line)
         }
         onExited: (code, status) => {
             if (root.pendingArgv !== null) {
                 root.startPending();
                 return;
             }
-            console.warn("gamma: wlsunset exited (" + code + "): " + err.text.trim());
+            console.warn("gamma: wlsunset exited (" + code + ")");
+            if (root.problem === "")
+                root.problem = "wlsunset exited (" + code + ")";
             root.runningArgv = [];
         }
     }

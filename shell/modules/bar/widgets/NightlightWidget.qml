@@ -21,6 +21,6 @@ BarWidget {
         glyph: true
         // weather-sunny / weather-night / theme-light-dark
         text: String.fromCodePoint(Gamma.mode === "manual" ? 0xF0594 : Gamma.mode === "auto" ? 0xF050E : 0xF0599)
-        color: root.idle ? root.tint : Theme.fg
+        color: root.idle ? root.tint : Gamma.problem !== "" ? Theme.urgent : Theme.fg
     }
 }

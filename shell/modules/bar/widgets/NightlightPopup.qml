@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.services
+import qs.theme
 
 // Item 0: manual temperature (h/l ±100 K, Enter toggles). Then the modes.
 BarPopup {
@@ -69,5 +70,14 @@ BarPopup {
             selected: root.current === index + 1
             onClicked: root.activate(index + 1)
         }
+    }
+
+    PopupText {
+        width: root.width
+        wrapMode: Text.Wrap
+        visible: Gamma.mode !== "off" && Gamma.mode !== "unavailable"
+        text: Gamma.problem !== "" ? "Not applied: " + Gamma.problem : Gamma.appliedTemp > 0 ? "Now " + Gamma.appliedTemp + " K" + (Gamma.appliedTemp >= 6400 ? " (daytime: no tint until sunset)" : "") : "Starting…"
+        color: Gamma.problem !== "" ? Theme.urgent : Theme.muted
+        size: -1
     }
 }
