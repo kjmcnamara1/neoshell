@@ -188,12 +188,17 @@ neoshell/
 | `polkit` | `isOpen(): bool`, `state(): string`, `mock(): string` (only with `NEOSHELL_POLKIT_MOCK=1`) |
 | `gamma` | `mode(m:string)` (auto, manual, off), `temp(k:int)`, `toggle()` |
 | `outputs` | `toggle()` (switcher UI), `apply(profile:string)`, `cycle()`, `save(name:string)`, `list(): string` |
-| `screenshot` | `region()`, `window()`, `output()`, `all()`, `ocr()`, `qr()` |
+| `screenshot` | `region()`, `scroll()`, `window()`, `output()`, `all()`, `ocr()`, `qr()` |
 | `powermenu` | `toggle()` |
 | `cheatsheet` | `toggle()` |
 | `clipboard` | `toggle()`, `clear()`, `pause(on:bool)` (stop recording, e.g. while typing passwords) |
 | `colorpicker` | `pick(format:string)` (hex, rgb, hsl; copies to the clipboard), `history()` |
-| `dashboard` | `toggle()`, `open(tab:string)` (overview, calendar, weather, notifications, media, ai) |
+| `bar` | `toggle()`, `show()`, `hide()`, `popup(id:string): string` (toggle a widget's popup on the focused output), `close()` |
+| `privacy` | `block(on:bool)`, `toggle()`, `status(): string` |
+| `updates` | `check()`, `run()`, `status(): string` |
+| `tailscale` | `up()`, `down()`, `toggle()`, `status(): string` |
+| `vpn` | `connect(target:string)` ("" fastest, country code, or server like `CH#242`), `disconnect()`, `toggle()`, `status(): string` |
+| `reminders` | `add(line:string): string` ("10m tea", "14:30 call"), `list(): string`, `clear()` |
 | `ai` | `refresh()`, `summary(): string` (JSON) |
 | `weather` | `refresh()`, `get(): string` (JSON) |
 | `shell` | `reload()`, `version(): string` |
@@ -677,5 +682,29 @@ Calendar events (khal/ICS) are a later dashboard provider.
 - No `aiOverviewControl`. AI is Claude only for now.
 - Colour picker loupe follows the mouse.
 - All options in `toml`.
+
+## 12. Amendments (owner, 2026-12-05) — these override earlier sections
+- **No dashboard.** The clock opens a calendar popup, weather its own popup, AI
+  quotas sit right of the tray, notifications live only in the centre. §8.15 and the
+  `dashboard` IPC target are gone.
+- **No bar focus mode.** The bar never takes the keyboard; everything opens by click,
+  keybind or `nsh bar popup <id>`. A popup is its own Exclusive surface (j/k, h/l,
+  Enter, Tab to the next popup, Esc/q or a click outside closes).
+- **Bar layout:** full width, 40 px (DMS thickness; `[bar] height`). Sections
+  `left · centerLeft | center | centerRight · right`, the clock pinned to the exact
+  centre. `centerLeft` indicators (privacy, idle, notifications, night light) are
+  hidden until hovered (muted) and shown in colour while active. Arch logo far left
+  (launcher; right click power menu); DMS-style workspace pills; pointer cursor on
+  every clickable thing; clock `ddd d • HH:mm`.
+- **Glass blurs what is behind it** (niri layer rule `xray false` for `neoshell:*`).
+- New widgets: privacy (mic/camera, soft block), updates (pacman/AUR/mise), media
+  (cava + short title, per-player seek/volume/output), audio (icon; volume bars with
+  live meters), CPU/RAM process monitors with kill, network (details, Wi-Fi join,
+  speed test, QR), Bluetooth (scan on open), Tailscale, Proton VPN (CLI), battery
+  (+ power profiles).
+- Launcher: per-mode toggle and in-place mode switch, `@` power menu, optional
+  spotlight mode, terminal fallback when `$TERMINAL` is unset. Text fields are pills.
+- Screenshots follow Omarchy's Omasnap (smart click/drag, modes, aspect lock,
+  scrolling capture, recents shelf). Reminders in the notification centre (`R`).
 
 Notation: `x.y` in this document means key `y` in table `[x]` of `toml`.

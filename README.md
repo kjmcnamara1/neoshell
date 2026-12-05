@@ -1,8 +1,10 @@
 # neoshell
 
 A [Quickshell](https://quickshell.org) desktop shell for the [niri](https://github.com/YaLTeR/niri)
-compositor: frosted-glass bar, launcher, dashboard, notifications, OSD, wallpaper/theming,
-screenshot + colour picker, monitor profiles, idle/lock and a greetd greeter. Every surface is
+compositor: frosted-glass bar (calendar, weather, media, system, network, Bluetooth,
+Tailscale, Proton VPN, battery and update popups), launcher (apps, spotlight, power menu, …),
+notifications with reminders, OSD, wallpaper/theming, Omasnap-style screenshots + colour
+picker, monitor profiles, idle/lock and a greetd greeter. Every surface is
 callable as `nsh <target> <fn>` and fully keyboard-driven (vim keys).
 
 Status: personal project, built against niri 26.04 / quickshell 0.3.2 on Arch. Lock, idle,

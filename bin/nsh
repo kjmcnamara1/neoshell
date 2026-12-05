@@ -112,6 +112,14 @@ doctor() {
             bad=1
         fi
     done
+    echo "optional (bar widgets hide or degrade without them):"
+    for c in cava qrencode checkupdates yay mise tailscale protonvpn bluetoothctl nmcli pactl notify-send; do
+        if command -v "$c" >/dev/null; then
+            printf '  ok       %s\n' "$c"
+        else
+            printf '  missing  %s\n' "$c"
+        fi
+    done
     echo "repo tools (mise):"
     for c in cliphist satty; do
         if mise exec -C "$repo" -- sh -c "command -v $c" >/dev/null 2>&1; then

@@ -1,7 +1,7 @@
 # neoshell
 
 Quickshell (QML) desktop shell for **niri**, replacing Dux Modular Shell (DMS, `dux-shell`) module by module. CLI: `nsh <target> <fn> [args]`.
-Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled. Milestone plans: `docs/superpowers/plans/`.
+Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled; §12 amendments (no dashboard, no bar focus, new bar layout) override earlier sections. Milestone plans: `docs/superpowers/plans/`.
 Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle/polkit/notifications/clipboard/wallpaper default off until cutover; greeter not installed). Next: M15 cutover with the owner.
 
 ## Workflow (mise is the only task runner)
@@ -9,7 +9,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - `mise run check` (lint + test + niri validation) must be green before calling anything done.
 - Tests: python `tests/test_*.py` (unittest; one file: `python3 -m unittest tests.test_nsh_config` from the repo root), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.
 - QML lint is `dev/qml-lint`: it rebuilds quickshell's `qs.*` module tree in a private temp dir, because plain qmllint can't resolve `import qs.…`.
-- qmllint misses some load errors (e.g. a method named `escape` is illegal), so after QML changes start the shell (`qs -p "$QS_CONFIG_PATH" -d`) and check `mise run logs` for `ERROR`, then `mise run stop`.
+- qmllint misses some load errors (e.g. a method named `escape` is illegal, inline `component X:` types used in the same file fail at runtime), so after QML changes start the shell (`qs -p "$QS_CONFIG_PATH" -d`) and check `mise run logs` for `ERROR`, then `mise run stop`.
 - `mise run run` / `stop` / `logs` manage the dev instance in the live session. The shell always runs by real path (`qs -p <repo>/shell/shell.qml`; mise sets `QS_CONFIG_PATH`), never through a `~/.config/quickshell` symlink, because quickshell keeps symlinked paths and `Paths.helpersDir` then breaks.
 
 ## Testing in the owner's live session
@@ -44,8 +44,11 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - Quickshell's `ObjectModel.values` (`Pipewire.nodes`, `SystemTray.items`, …) works at runtime but qmllint can't see it: `// qmllint disable missing-property` on that line.
 - Starting qs by hand for the nested session: set both `WAYLAND_DISPLAY` and `NIRI_SOCKET` to the nested ones, or the `Niri` service reads (and acts on) the live session. `qs kill` stops one instance; check `qs -p … list`. Drive the bar there with `nsh bar popup <widget id>`. wtype into nested niri is unreliable (Qt reads its first key with the old keymap, e.g. `l` arrives as Escape). Nested screenshots are stale until the nested window repaints: grab twice.
 - Nested niri (winit) stalls for new Wayland clients while the host monitors are DPMS-off (Mesa EGL swap waits for frame callbacks; IPC still answers). `mise run nested` sets `vblank_mode=0` for this. Screenshot nested with `WAYLAND_DISPLAY=<nested> grim`; `qs -p … list` (so `nsh`) only sees instances on the current `WAYLAND_DISPLAY`.
+- Bar popups (`shell/modules/bar/widgets/*Popup.qml`) extend `BarPopup`: set `count`, use `current`, override `activate`/`adjust`/`key(name, count)`; `widget` arrives after creation (react in `onWidgetChanged`/bindings, not `Component.onCompleted`). Popup keys: `[keys.normal]` + `[keys.popup]`.
+- niri 26.04 window JSON has no position for tiled windows (`tile_pos_in_workspace_view` is null); the screenshot overlay derives tiles from sizes (`screenshot.js windowRects`) and captures by window id.
+- System-touching widgets (network, Bluetooth, Tailscale, VPN) act on the owner's real machine even from the nested session: look, don't click.
 - Launcher providers (`shell/modules/launcher/providers/*.js`) are pure: everything they touch comes through the `ctx` that `Launcher.qml` builds (see `registry.js`), so they're tested with a fake ctx in `tests/qml/tst_launcher.qml`. `focus-on-type-in-overview` is not in niri 26.04 (`niri/layer-rules.kdl` keeps it commented).
-- niri window JSON has no absolute screen geometry, and `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
+- `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
 - Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries (cliphist/satty come from mise).
 - AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.
 - matugen 4.2 refuses a config without `[config]` and `[templates]` tables; `helpers/nsh-theme-wallpaper` passes a private empty one plus `--dry-run --source-color-index 0`, so it never reads the owner's matugen config or writes files. Generated theme: `<cache>/themes/wallpaper/theme.toml`.
