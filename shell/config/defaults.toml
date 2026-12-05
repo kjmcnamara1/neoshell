@@ -299,6 +299,13 @@ urgent = 90 # % used: urgent colour
 [privacy]
 blockCamera = true
 
+# Proton VPN (`vpn` bar widget; `nsh vpn connect [country|server]|disconnect|
+# toggle|status`) through the official `protonvpn` CLI (AUR proton-vpn-cli,
+# then `protonvpn signin`). Connected = an active NetworkManager connection
+# whose name matches `match`. Pins are runtime state (P in the popup).
+[vpn]
+match = "^ProtonVPN"
+
 # Update checks (`updates` bar widget; `nsh updates check|run|status`; interval
 # is [bar] updatesInterval). `command` runs in a terminal from the popup.
 [updates]

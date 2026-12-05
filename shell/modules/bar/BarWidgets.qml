@@ -10,6 +10,12 @@ QtObject {
 
     property var bar: null
 
+    property Component vpn: VpnWidget {
+        bar: registry.bar
+    }
+    property Component tailscale: TailscaleWidget {
+        bar: registry.bar
+    }
     property Component updates: UpdatesWidget {
         bar: registry.bar
     }

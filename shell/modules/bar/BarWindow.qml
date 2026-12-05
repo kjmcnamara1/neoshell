@@ -271,6 +271,8 @@ GlassWindow {
                     id: popupLoader
 
                     active: popupWin.visible
+                    // INSERT: the popup's text field (a FocusScope chain) gets the keys.
+                    focus: vimNav.mode === "insert"
                     sourceComponent: win.popupWidget ? win.popupWidget.popup : null
                     onLoaded: {
                         const p = item as BarPopup;
