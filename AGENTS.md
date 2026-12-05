@@ -55,7 +55,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - matugen 4.2 refuses a config without `[config]` and `[templates]` tables; `helpers/nsh-theme-wallpaper` passes a private empty one plus `--dry-run --source-color-index 0`, so it never reads the owner's matugen config or writes files. Generated theme: `<cache>/themes/wallpaper/theme.toml`.
 - App templates (`templates/`, `helpers/nsh-theme-render`) only touch targets in `[theme] apply` (default empty). Verify with `[theme.targets]` pointing at a scratch dir, never the owner's ghostty/gtk/niri files.
 - qs hot-reload misses edits to `.pragma library` JS files: restart the instance. `niri msg output … position set` needs `--` before a negative x. Nested (winit) niri accepts but ignores `transform`.
-- QML's JS ignores `localeCompare` options (no numeric sort); a ListView's `highlightRangeMode` does nothing without a `highlight` item.
+- QML's JS ignores `localeCompare` options (no numeric sort); a ListView's `highlightRangeMode` does nothing without a `highlight` item. A visible ListView `highlight` needs `highlightResizeDuration: 0`, or it grows from 0 at the default 400 px/s.
 - Root-touching steps (greeter install, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 
 ## Conventions

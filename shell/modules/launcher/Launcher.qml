@@ -498,6 +498,9 @@ Scope {
                             Qt.callLater(() => list.currentIndex = L.clamp(i, list.count));
                         }
                         highlightMoveDuration: Theme.dur(100)
+                        // Size snaps: the default 400 px/s resize grows the
+                        // first highlight from 0 like a loading bar.
+                        highlightResizeDuration: 0
                         highlight: Rectangle {
                             color: Qt.alpha(Theme.primary, 0.22)
                         }

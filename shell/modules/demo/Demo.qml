@@ -171,6 +171,7 @@ Scope {
                         clip: true
                         model: root.source.filter(s => s.toLowerCase().includes(field.text.toLowerCase()))
                         highlightMoveDuration: Theme.dur(120)
+                        highlightResizeDuration: 0 // else it grows from 0 at 400 px/s
                         highlight: Rectangle {
                             radius: 8
                             color: Qt.alpha(Theme.primary, 0.22)
