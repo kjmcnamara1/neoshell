@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Bluetooth
-import qs.theme
 
 // Row 0 (or T) toggles the adapter. Then connected, paired and — while the
 // popup is open, which scans — available devices. Enter: connect/disconnect
@@ -94,8 +93,8 @@ BarPopup {
     PopupRow {
         glyph: String.fromCodePoint(root.adapter && root.adapter.enabled ? 0xF00AF : 0xF00B2)
         label: "Bluetooth"
-        detail: !root.adapter ? "no adapter" : !root.adapter.enabled ? "off" : root.adapter.discovering ? "on · scanning" : "on"
-        active: root.adapter !== null && root.adapter.enabled
+        detail: !root.adapter ? "no adapter" : root.adapter.enabled && root.adapter.discovering ? "scanning…" : ""
+        toggle: root.adapter !== null && root.adapter.enabled ? 1 : 0
         selected: root.current === 0
         onClicked: root.activate(0)
     }
@@ -112,12 +111,9 @@ BarPopup {
 
             width: root.width
 
-            PopupText {
+            PopupSection {
                 visible: item.index === 0 || (root.devices[item.index - 1].paired || root.devices[item.index - 1].bonded) !== item.isPaired
                 text: item.isPaired ? "PAIRED" : "AVAILABLE"
-                size: -2
-                color: Theme.muted
-                topPadding: 6
             }
 
             PopupRow {

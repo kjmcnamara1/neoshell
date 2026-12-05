@@ -7,8 +7,8 @@ import qs.services
 import qs.theme
 
 // Active MPRIS player (the first playing one, else the first); hidden when
-// none. Play/pause glyph (click toggles), cava bars (flat when paused or
-// muted) and the first `[bar] mediaTitle` characters of the title. Click
+// none. Play/pause glyph (click toggles), the first `[bar] mediaTitle`
+// characters of the title, then cava bars (flat when paused or muted). Click
 // elsewhere opens every player with seek, volume and output device.
 BarWidget {
     id: root
@@ -41,13 +41,13 @@ BarWidget {
         }
     }
 
+    BarText {
+        text: root.title.length > root.titleChars ? root.title.slice(0, root.titleChars).trim() + "…" : root.title
+    }
+
     CavaBars {
         anchors.verticalCenter: parent.verticalCenter
         active: root.player !== null && root.player.isPlaying && !root.sinkMuted && root.visible
         maxHeight: Math.round((root.bar ? root.bar.barHeight : 40) * 0.4)
-    }
-
-    BarText {
-        text: root.title.length > root.titleChars ? root.title.slice(0, root.titleChars).trim() + "…" : root.title
     }
 }

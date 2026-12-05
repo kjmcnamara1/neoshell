@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.components
 import qs.config
+import qs.theme
 import qs.modules.bar.widgets
 
 // One screen's full-width bar strip, its popup surface and a click catcher that
@@ -138,19 +139,29 @@ GlassWindow {
             }
         }
 
-        Row {
+        // Hover zone as wide as all centerLeft widgets would be, so hidden
+        // indicators can be revealed even while none of them takes space.
+        Item {
             anchors.right: centerRow.left
             height: parent.height
+            width: Math.max(centerLeftRow.width, win.owner.centerLeft.length * win.barHeight)
 
             HoverHandler {
                 id: revealArea
             }
 
-            Repeater {
-                id: centerLeftRep
+            Row {
+                id: centerLeftRow
 
-                model: win.owner.centerLeft
-                delegate: slot
+                anchors.right: parent.right
+                height: parent.height
+
+                Repeater {
+                    id: centerLeftRep
+
+                    model: win.owner.centerLeft
+                    delegate: slot
+                }
             }
         }
 
@@ -217,15 +228,16 @@ GlassWindow {
 
         module: "bar-popup"
         glass: popupPanel
+        shadow: Theme.shadow
         screen: win.modelData
         visible: win.visible && win.popupWidget !== null
         anchors.top: true
         anchors.left: true
         // The linter cannot resolve Quickshell's Margins value type across modules.
-        margins.left: anchorX // qmllint disable missing-property
-        margins.top: 6 // qmllint disable missing-property
-        implicitWidth: popupPanel.width
-        implicitHeight: popupPanel.height
+        margins.left: anchorX - inset // qmllint disable missing-property
+        margins.top: 6 - inset // qmllint disable missing-property
+        implicitWidth: popupPanel.width + 2 * inset
+        implicitHeight: popupPanel.height + 2 * inset
         exclusionMode: ExclusionMode.Normal
         exclusiveZone: 0
         WlrLayershell.layer: WlrLayer.Overlay
@@ -252,6 +264,8 @@ GlassWindow {
         GlassPanel {
             id: popupPanel
 
+            x: popupWin.inset
+            y: popupWin.inset
             padding: 12
             width: column.width + 2 * padding
             height: column.implicitHeight + 2 * padding

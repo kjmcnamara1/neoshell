@@ -119,11 +119,8 @@ BarPopup {
         }
     }
 
-    PopupText {
+    PopupSection {
         text: "POWER PROFILE"
-        size: -2
-        color: Theme.muted
-        topPadding: 6
     }
 
     Repeater {

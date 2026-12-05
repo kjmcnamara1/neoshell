@@ -1,7 +1,7 @@
 import QtQuick
 import qs.theme
 
-// Rounded sub-panel inside popup glass; accent ring when selected.
+// Rounded sub-panel inside popup glass; shaded when selected.
 Rectangle {
     id: root
 
@@ -10,9 +10,9 @@ Rectangle {
     default property alias content: body.data
 
     radius: Theme.radius - 4
-    color: Qt.alpha(Theme.overlay, root.selected ? 0.45 : 0.25)
-    border.width: root.selected ? 2 : 1
-    border.color: root.selected ? Theme.accent : Qt.alpha(Theme.fg, Theme.glassBorder)
+    color: root.selected ? Qt.alpha(Theme.fg, 0.1) : Qt.alpha(Theme.overlay, 0.25)
+    border.width: 1
+    border.color: Qt.alpha(Theme.fg, Theme.glassBorder)
 
     Item {
         id: body

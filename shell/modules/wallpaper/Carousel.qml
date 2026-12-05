@@ -26,14 +26,15 @@ Scope {
 
             module: "carousel"
             glass: panel
+            shadow: Theme.shadow
             screen: Niri.focusedScreen()
-            implicitWidth: Math.min((screen ? screen.width : 1920) - 80, 1600) // qmllint disable missing-property
-            implicitHeight: thumbH + 120
+            implicitWidth: Math.min((screen ? screen.width : 1920) - 80, 1600) + 2 * inset // qmllint disable missing-property
+            implicitHeight: thumbH + 120 + 2 * inset
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             anchors.bottom: true
-            margins.bottom: 60 // qmllint disable missing-property
+            margins.bottom: 60 - inset // qmllint disable missing-property
 
             function close(): void {
                 Wallpaper.carouselOpen = false;
@@ -83,6 +84,7 @@ Scope {
                 id: panel
 
                 anchors.fill: parent
+                anchors.margins: win.inset
                 padding: 16
 
                 Item {

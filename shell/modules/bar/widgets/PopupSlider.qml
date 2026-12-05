@@ -4,7 +4,7 @@ import qs.theme
 // A 0–1 slider line in a bar popup; h/l adjust it through the popup's adjust().
 // `level` (0–1, < 0 = none) draws a live meter over the fill, scaled to the
 // set value so it never passes it (volume bars).
-Rectangle {
+Item {
     id: root
 
     property string glyph: ""
@@ -18,20 +18,30 @@ Rectangle {
     signal moved(real value)
     signal clicked
 
+    property real bleed: 12
+
     width: parent ? parent.width : 300
     height: 34
-    radius: 6
-    color: selected ? Qt.alpha(Theme.accent, 0.18) : "transparent"
-    border.width: selected ? 1 : 0
-    border.color: Theme.accent
+
+    Rectangle {
+        x: -root.bleed
+        width: root.width + 2 * root.bleed
+        height: parent.height
+        radius: root.bleed > 0 ? 0 : 6
+        color: Qt.alpha(Theme.fg, root.selected || hoverZone.hovered ? 0.09 : 0)
+    }
+
+    HoverHandler {
+        id: hoverZone
+    }
 
     Text {
         id: icon
 
         anchors.left: parent.left
-        anchors.leftMargin: 8
+        anchors.leftMargin: 4
         anchors.verticalCenter: parent.verticalCenter
-        width: 22
+        width: 24
         text: root.glyph
         color: root.dim ? Theme.muted : Theme.fg
         font.family: Theme.fontFamily

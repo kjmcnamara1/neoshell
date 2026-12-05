@@ -4,20 +4,25 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
+import qs.components
 import qs.config
 import qs.services
 import qs.theme
 
 // CPU or memory monitor: usage figures over a usage graph, then a scrollable
 // process list (icon, name, value, pid) sorted by `kind`. x / dd sends SIGTERM
-// to the selected process, X SIGKILL; y copies its pid. Processes come from
-// helpers/nsh-procs while the popup is open.
+// to the selected process, X SIGKILL; y copies its pid; / filters by name,
+// command line or pid (Enter or Esc back to the list; the filter stays).
+// Processes come from helpers/nsh-procs while the popup is open.
 BarPopup {
     id: root
 
     property string kind: "mem" // "mem" | "cpu"
     property var sample: null
-    readonly property var procs: sample ? sample.procs.slice().sort((a, b) => b[kind] - a[kind]) : []
+    property string filter: ""
+    property bool filtering: false
+    readonly property string needle: filter.trim().toLowerCase()
+    readonly property var procs: sample ? sample.procs.filter(p => needle === "" || p.name.toLowerCase().includes(needle) || p.cmd.toLowerCase().includes(needle) || String(p.pid) === needle).sort((a, b) => b[kind] - a[kind]) : []
     readonly property real usage: kind === "cpu" ? SysStats.cpu : SysStats.mem
     readonly property color levelColor: {
         const lv = SysStats.level(kind, usage);
@@ -42,7 +47,13 @@ BarPopup {
     }
 
     function key(name: string, count: int): bool {
-        if (name === "dismiss")
+        if (name === "insert") {
+            filtering = true;
+            nav.mode = "insert";
+            filterField.forceActiveFocus();
+        } else if (name === "activate" && nav.mode === "insert")
+            nav.mode = "normal";
+        else if (name === "dismiss")
             signal("TERM");
         else if (name === "kill")
             signal("KILL");
@@ -67,6 +78,7 @@ BarPopup {
     width: 420
     spacing: 8
     count: procs.length
+    hasInput: filtering
     hints: [
         {
             action: "down",
@@ -83,6 +95,10 @@ BarPopup {
         {
             action: "yank",
             label: "copy pid"
+        },
+        {
+            action: "insert",
+            label: "filter"
         },
         {
             action: "close",
@@ -143,6 +159,40 @@ BarPopup {
         }
     }
 
+    Rectangle {
+        visible: root.filtering || root.filter !== ""
+        width: parent.width
+        height: 32
+        radius: height / 2
+        color: Qt.alpha(Theme.bg, 0.45)
+        border.width: 1
+        border.color: filterField.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.12)
+
+        VimTextField {
+            id: filterField
+
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            verticalAlignment: TextInput.AlignVCenter
+            nav: root.nav
+            color: Theme.fg
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            onTextChanged: {
+                root.filter = text;
+                root.current = 0;
+            }
+
+            PopupText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: filterField.text === ""
+                text: "Filter by name, command or pid"
+                color: Theme.muted
+            }
+        }
+    }
+
     Row {
         width: parent.width
         height: 20
@@ -179,7 +229,8 @@ BarPopup {
     ListView {
         id: list
 
-        width: parent.width
+        x: -12
+        width: parent.width + 24
         height: 340
         clip: true
         model: root.procs
@@ -195,11 +246,12 @@ BarPopup {
 
             width: list.width
             height: 28
-            radius: 8
-            color: index === root.current ? Qt.alpha(Theme.accent, 0.18) : rowMouse.containsMouse ? Qt.alpha(Theme.fg, 0.06) : "transparent"
+            color: Qt.alpha(Theme.fg, index === root.current || rowMouse.containsMouse ? 0.09 : 0)
 
             Row {
                 anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
 
                 Item {
                     width: 30

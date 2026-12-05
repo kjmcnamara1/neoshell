@@ -3,9 +3,10 @@ import qs.theme
 
 // Base of every bar widget: padding, hover/open highlight, pointer cursor, mouse.
 // A widget with a `popup` opens it on click; otherwise click emits `triggered`.
-// `idle` widgets (the indicators left of the clock) are invisible until the
-// pointer is over their group, then drawn in `tint` (muted). `scrolled(+1|-1)`
-// fires per wheel notch; right click emits `rightClicked`.
+// `idle` widgets (the indicators left of the clock) take no space until the
+// pointer is over their group, then slide in drawn in `tint` (muted), so the
+// active ones always sit against the clock. `scrolled(+1|-1)` fires per wheel
+// notch; right click emits `rightClicked`.
 Item {
     id: root
 
@@ -16,6 +17,7 @@ Item {
     property bool clickPopup: true // false: click emits `triggered` even with a popup
     property bool idle: false
     readonly property bool revealed: !idle || (bar !== null && bar.revealHover)
+    readonly property real fullWidth: row.implicitWidth + 16
     readonly property bool open: bar !== null && bar.popupWidget === root
     readonly property color tint: idle ? Theme.muted : Theme.fg
     readonly property alias hovered: mouse.containsMouse
@@ -32,9 +34,19 @@ Item {
             bar.togglePopup(root);
     }
 
-    implicitWidth: row.implicitWidth + 16
+    implicitWidth: revealed ? fullWidth : 0
     implicitHeight: bar ? bar.barHeight : 40
     visible: shown
+    clip: !revealed || widthAnim.running
+
+    Behavior on implicitWidth {
+        NumberAnimation {
+            id: widthAnim
+
+            duration: Theme.dur(160)
+            easing.type: Easing.OutCubic
+        }
+    }
 
     Rectangle {
         anchors.fill: parent

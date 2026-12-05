@@ -373,27 +373,22 @@ BarPopup {
 
             width: root.width
 
-            PopupText {
+            PopupSection {
                 visible: rowItem.r.kind === "wifi" && (rowItem.index === 0 || root.rows[rowItem.index - 1].kind !== "wifi" || root.rows[rowItem.index - 1].w.known !== rowItem.r.w.known)
                 text: rowItem.r.kind === "wifi" ? (rowItem.r.w.known ? "KNOWN NETWORKS" : "OTHER NETWORKS") : ""
-                size: -2
-                color: Theme.muted
-                topPadding: 6
             }
 
-            PopupText {
-                visible: rowItem.r.kind === "device" && rowItem.index === 0
-                text: "INTERFACES"
-                size: -2
-                color: Theme.muted
-                topPadding: 4
+            PopupSection {
+                visible: (rowItem.r.kind === "device" && rowItem.index === 0) || (rowItem.r.kind === "speedtest" && root.rows[rowItem.index - 1].kind !== "speedtest")
+                text: rowItem.r.kind === "device" ? "INTERFACES" : ""
             }
 
             PopupRow {
                 glyph: String.fromCodePoint(rowItem.r.kind === "device" ? (rowItem.r.d.type === "ethernet" ? 0xF0200 : 0xF05A9) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 0xF05A9 : 0xF05AA) : rowItem.r.kind === "wifi" ? root.strengthGlyph(rowItem.r.w.signal) : rowItem.r.kind === "speedtest" ? 0xF04C5 : 0xF0432)
                 label: rowItem.r.kind === "device" ? rowItem.r.d.dev + (rowItem.r.d.connection ? "  ·  " + rowItem.r.d.connection : "") : rowItem.r.kind === "radio" ? "Wi-Fi" : rowItem.r.kind === "wifi" ? rowItem.r.w.ssid : rowItem.r.kind === "speedtest" ? (root.speedRunning ? "Testing speed…" : root.speed ? "↓ " + root.speed.down + "  ↑ " + root.speed.up + " Mb/s  ·  " + root.speed.latency + " ms" : "Run speed test") : root.qrPath !== "" ? "Hide QR code" : "Share Wi-Fi as QR code"
-                detail: rowItem.r.kind === "device" ? rowItem.r.d.state : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? "on" : "off") : rowItem.r.kind === "wifi" ? [rowItem.r.w.inUse ? "connected" : "", rowItem.r.w.band, rowItem.r.w.security ? "\u{F033E}" : ""].filter(s => s).join(" ") : ""
-                active: rowItem.r.kind === "device" ? rowItem.r.d.connected : rowItem.r.kind === "wifi" ? rowItem.r.w.inUse : rowItem.r.kind === "radio" && root.net !== null && root.net.wifiRadio
+                detail: rowItem.r.kind === "device" ? (rowItem.r.d.connected ? "" : rowItem.r.d.state) : rowItem.r.kind === "radio" ? "" : rowItem.r.kind === "wifi" ? [rowItem.r.w.inUse ? "connected" : "", rowItem.r.w.band, rowItem.r.w.security ? "\u{F033E}" : ""].filter(s => s).join(" ") : ""
+                active: rowItem.r.kind === "wifi" && rowItem.r.w.inUse
+                toggle: rowItem.r.kind === "device" ? (rowItem.r.d.connected ? 1 : 0) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 1 : 0) : -1
                 selected: root.current === rowItem.index
                 onClicked: {
                     root.current = rowItem.index;

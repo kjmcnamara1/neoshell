@@ -33,6 +33,8 @@ alpha = 0.55      # tint opacity of the theme bg over the blur (0–1). Owner's
 border = 0.12     # border opacity (fg colour)
 highlight = 0.06  # opacity of the 1 px top highlight
 radius = 14.0     # corner radius in logical px
+shadow = 18.0     # drop shadow size of popups and launchers in px (0 = none)
+shadowAlpha = 0.35
 
 [font]
 family = "JetBrainsMono NF"

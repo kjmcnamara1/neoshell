@@ -120,12 +120,12 @@ BarPopup {
 
             glyph: ""
             label: modelData.tooltipTitle || modelData.title || modelData.id
-            detail: modelData.hasMenu ? "menu ›" : ""
+            chevron: modelData.hasMenu
             selected: root.current === index
             onClicked: root.activate(index)
 
             Image {
-                x: 8
+                x: 4
                 anchors.verticalCenter: parent.verticalCenter
                 width: 16
                 height: 16
@@ -145,7 +145,7 @@ BarPopup {
             // Entries are destroyed with their menu before the Repeater drops them.
             glyph: modelData?.checkState === Qt.Checked ? String.fromCodePoint(0xF012C) : ""
             label: String(modelData?.text ?? "").replace(/_(?!_)/g, "")
-            detail: modelData?.hasChildren ? "›" : ""
+            chevron: modelData?.hasChildren ?? false
             dim: !modelData?.enabled
             selected: root.current === index
             onClicked: root.activate(index)

@@ -308,15 +308,16 @@ Scope {
 
             module: "launcher"
             glass: panel
+            shadow: Theme.shadow
             screen: root.screen
-            implicitWidth: Config.get("launcher.width", 680)
+            implicitWidth: Config.get("launcher.width", 680) + 2 * inset
             // Spotlight: just the search field until there is something to list.
             readonly property bool collapsed: root.spotlight && field.text === "" && !root.subItems
-            implicitHeight: collapsed ? 38 + 2 * panel.padding : Config.get("launcher.height", 460)
+            implicitHeight: (collapsed ? 38 + 2 * panel.padding : Config.get("launcher.height", 460)) + 2 * inset
             exclusionMode: ExclusionMode.Ignore
             anchors.top: true
             // Fixed top edge so a growing spotlight does not jump.
-            margins.top: Math.round(screen ? screen.height * 0.22 : 200) // qmllint disable missing-property
+            margins.top: Math.round(screen ? screen.height * 0.22 : 200) - inset // qmllint disable missing-property
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
@@ -397,6 +398,7 @@ Scope {
                 id: panel
 
                 anchors.fill: parent
+                anchors.margins: win.inset
                 padding: 18
 
                 Item {

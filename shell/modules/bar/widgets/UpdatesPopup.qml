@@ -82,12 +82,9 @@ BarPopup {
                     required property var modelData
 
                     width: list.width
-                    topPadding: 8
 
-                    PopupText {
+                    PopupSection {
                         text: group.modelData.title.toUpperCase() + "  " + group.modelData.items.length
-                        size: -2
-                        color: Theme.muted
                     }
 
                     Repeater {

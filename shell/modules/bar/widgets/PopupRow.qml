@@ -1,8 +1,12 @@
 import QtQuick
 import qs.theme
 
-// One selectable line in a bar popup: glyph · label · detail.
-Rectangle {
+// One selectable line in a bar popup: glyph · label · detail, then a toggle
+// switch (`toggle` 0/1; -1 = none) or a chevron (`chevron`: opens more).
+// Selection and hover shade the whole width of the popup (flat inner edges,
+// the panel's own rounding outside); `bleed` is how far that reaches past the
+// row (the panel padding; 0 inside cards). `indent` shifts the content only.
+Item {
     id: root
 
     property string glyph: ""
@@ -11,23 +15,38 @@ Rectangle {
     property bool selected: false
     property bool dim: false
     property bool active: false // e.g. the connected network, the default sink
+    property bool chevron: false
+    property int toggle: -1
+    property real bleed: 12
+    property real indent: 0
+    readonly property bool hot: selected || mouse.containsMouse
 
     signal clicked
 
     width: parent ? parent.width : 300
-    height: 30
-    radius: 6
-    color: selected ? Qt.alpha(Theme.accent, 0.18) : mouse.containsMouse ? Qt.alpha(Theme.fg, 0.06) : "transparent"
-    border.width: selected ? 1 : 0
-    border.color: Theme.accent
+    height: 32
+
+    Rectangle {
+        x: -root.bleed
+        width: root.width + 2 * root.bleed
+        height: parent.height
+        radius: root.bleed > 0 ? 0 : 6
+        color: Qt.alpha(Theme.fg, root.hot ? 0.09 : 0)
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Theme.dur(90)
+            }
+        }
+    }
 
     Text {
         id: icon
 
         anchors.left: parent.left
-        anchors.leftMargin: 8
+        anchors.leftMargin: 4 + root.indent
         anchors.verticalCenter: parent.verticalCenter
-        width: 22
+        width: 24
         text: root.glyph
         color: root.active ? Theme.accent : root.dim ? Theme.muted : Theme.fg
         font.family: Theme.fontFamily
@@ -50,13 +69,42 @@ Rectangle {
     Text {
         id: detailText
 
-        anchors.right: parent.right
-        anchors.rightMargin: 8
+        anchors.right: trail.left
+        anchors.rightMargin: trail.width > 0 ? 10 : 0
         anchors.verticalCenter: parent.verticalCenter
         text: root.detail
         color: Theme.muted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize - 1
+    }
+
+    Item {
+        id: trail
+
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.toggle >= 0 ? sw.width : root.chevron ? chev.width : 0
+        height: parent.height
+
+        ToggleSwitch {
+            id: sw
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.toggle >= 0
+            on: root.toggle === 1
+        }
+
+        Text {
+            id: chev
+
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.chevron && root.toggle < 0
+            text: "\u{F0142}" // chevron-right
+            color: Qt.alpha(Theme.muted, 0.8)
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+        }
     }
 
     MouseArea {

@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Services.Pipewire
 import qs.services
-import qs.theme
 
 // Output: volume (live meter over the fill), then output devices. Input: the
 // same for the default source. Volume rows: h/l ±5 %, Enter mutes; device
@@ -75,10 +74,9 @@ BarPopup {
         enabled: true
     }
 
-    PopupText {
+    PopupSection {
         text: "OUTPUT"
-        size: -2
-        color: Theme.muted
+        first: true
     }
 
     VolumeRow {
@@ -105,11 +103,8 @@ BarPopup {
         }
     }
 
-    PopupText {
+    PopupSection {
         text: "INPUT"
-        size: -2
-        color: Theme.muted
-        topPadding: 6
     }
 
     VolumeRow {

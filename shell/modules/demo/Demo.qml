@@ -43,8 +43,9 @@ Scope {
 
             module: "demo"
             glass: panel
-            implicitWidth: 560
-            implicitHeight: 440
+            shadow: Theme.shadow
+            implicitWidth: 560 + 2 * inset
+            implicitHeight: 440 + 2 * inset
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
@@ -82,6 +83,7 @@ Scope {
                 id: panel
 
                 anchors.fill: parent
+                anchors.margins: win.inset
                 padding: 18
 
                 Item {

@@ -68,15 +68,16 @@ Scope {
 
             module: "notifications"
             glass: popPanel
+            shadow: Theme.shadow
             screen: Niri.focusedScreen()
-            implicitWidth: Config.get("notifications.width", 380)
-            implicitHeight: popPanel.height
+            implicitWidth: Config.get("notifications.width", 380) + 2 * inset
+            implicitHeight: popPanel.height + 2 * inset
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: 0
             anchors.top: true
             anchors.right: true
-            margins.top: 8 // qmllint disable missing-property
-            margins.right: 8 // qmllint disable missing-property
+            margins.top: 8 - inset // qmllint disable missing-property
+            margins.right: 8 - inset // qmllint disable missing-property
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: Notifs.popupFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
@@ -96,7 +97,9 @@ Scope {
             GlassPanel {
                 id: popPanel
 
-                width: parent.width
+                x: popWin.inset
+                y: popWin.inset
+                width: parent.width - 2 * popWin.inset
                 height: Math.min(popList.contentHeight, 900) + 20 + (popHints.visible ? popHints.height + 8 : 0)
                 padding: 10
 
@@ -143,16 +146,17 @@ Scope {
 
             module: "notification-center"
             glass: histPanel
+            shadow: Theme.shadow
             screen: Niri.focusedScreen()
-            implicitWidth: Config.get("notifications.width", 380) + 40
+            implicitWidth: Config.get("notifications.width", 380) + 40 + 2 * inset
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: 0
             anchors.top: true
             anchors.right: true
             anchors.bottom: true
-            margins.top: 8 // qmllint disable missing-property
-            margins.right: 8 // qmllint disable missing-property
-            margins.bottom: 8 // qmllint disable missing-property
+            margins.top: 8 - inset // qmllint disable missing-property
+            margins.right: 8 - inset // qmllint disable missing-property
+            margins.bottom: 8 - inset // qmllint disable missing-property
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
@@ -204,6 +208,7 @@ Scope {
                 id: histPanel
 
                 anchors.fill: parent
+                anchors.margins: histWin.inset
                 padding: 14
 
                 Item {

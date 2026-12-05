@@ -31,6 +31,8 @@ Singleton {
     readonly property real glassBorder: glass.border ?? 0.12
     readonly property real glassHighlight: glass.highlight ?? 0.06
     readonly property real radius: glass.radius ?? 14
+    readonly property real shadow: glass.shadow ?? 18
+    readonly property real shadowAlpha: glass.shadowAlpha ?? 0.35
     readonly property string fontFamily: font.family || "JetBrainsMono NF"
     readonly property int fontSize: font.size || 13
     readonly property bool animations: Config.get("theme.animations", true)
