@@ -31,7 +31,7 @@ Item {
         width: root.width + 2 * root.bleed
         height: parent.height
         radius: root.bleed > 0 ? 0 : 6
-        color: Qt.alpha(Theme.fg, root.hot ? 0.09 : 0)
+        color: Qt.alpha(Theme.primary, root.hot ? 0.2 : 0)
 
         Behavior on color {
             ColorAnimation {

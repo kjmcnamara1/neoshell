@@ -54,7 +54,7 @@ Item {
         anchors.bottomMargin: 5
         radius: height / 2
         visible: root.revealed
-        color: root.open ? Qt.alpha(Theme.accent, 0.18) : mouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
+        color: root.open ? Qt.alpha(Theme.primary, 0.18) : mouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
     }
 
     MouseArea {

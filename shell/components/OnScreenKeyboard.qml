@@ -97,7 +97,7 @@ Rectangle {
                         width: wide ? root.keyW * 5 + 24 : special ? root.keyW * 1.5 : root.keyW
                         height: 46
                         radius: 10
-                        color: keyMouse.pressed ? Qt.alpha(Theme.accent, 0.5) : modelData === "⇧" && root.shift ? Qt.alpha(Theme.accent, root.shiftLock ? 0.6 : 0.3) : modelData === "⏎" ? Qt.alpha(Theme.accent, keyMouse.containsMouse ? 0.45 : 0.3) : Qt.alpha(Theme.fg, keyMouse.containsMouse ? 0.18 : special ? 0.07 : 0.11)
+                        color: keyMouse.pressed ? Qt.alpha(Theme.primary, 0.5) : modelData === "⇧" && root.shift ? Qt.alpha(Theme.primary, root.shiftLock ? 0.6 : 0.3) : modelData === "⏎" ? Qt.alpha(Theme.primary, keyMouse.containsMouse ? 0.45 : 0.3) : Qt.alpha(Theme.fg, keyMouse.containsMouse ? 0.18 : special ? 0.07 : 0.11)
 
                         Behavior on color {
                             ColorAnimation {

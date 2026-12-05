@@ -160,9 +160,9 @@ Item {
                     width: pillText.implicitWidth + 22
                     height: pillText.implicitHeight + 10
                     radius: height / 2
-                    color: confirming ? Qt.alpha(Theme.urgent, 0.35) : current ? Qt.alpha(Theme.accent, 0.25) : "transparent"
+                    color: confirming ? Qt.alpha(Theme.urgent, 0.35) : current ? Qt.alpha(Theme.primary, 0.25) : "transparent"
                     border.width: current || confirming ? 1 : 0
-                    border.color: confirming ? Theme.urgent : Theme.accent
+                    border.color: confirming ? Theme.urgent : Theme.primary
 
                     Behavior on color {
                         ColorAnimation {

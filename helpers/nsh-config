@@ -23,6 +23,8 @@ THEME_TOKENS = (
     "bg", "surface", "overlay", "fg", "muted", "accent", "accent2",
     "ok", "warn", "urgent", "border",
 )
+# Optional tokens and the token each falls back to (older theme files).
+OPTIONAL_TOKENS = {"primary": "accent", "info": "accent2"}
 HEX = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
 # Theme files may override these config tables (type-checked against config).
 THEME_TABLES = ("glass", "font")
@@ -167,7 +169,7 @@ def overlay_wallpaper_colours(theme: dict, dirs: list[Path], warnings: list) -> 
         warnings.append(f"from-wallpaper: no generated '{WALLPAPER_THEME}' theme yet, using {theme['name']} colours")
         return
     gen = load_toml(f, required=True)
-    for tok in THEME_TOKENS:
+    for tok in (*THEME_TOKENS, *OPTIONAL_TOKENS):
         v = gen.get(tok)
         if isinstance(v, str) and HEX.match(v):
             theme[tok] = v
@@ -189,7 +191,9 @@ def resolve_theme(name: str, dirs: list[Path], warnings: list) -> dict:
     missing = [t for t in THEME_TOKENS if t not in theme]
     if missing:
         raise ConfigError(f"{f}: missing colour tokens {', '.join(missing)}")
-    for tok in THEME_TOKENS:
+    for tok, fallback in OPTIONAL_TOKENS.items():
+        theme.setdefault(tok, theme[fallback])
+    for tok in (*THEME_TOKENS, *OPTIONAL_TOKENS):
         if not isinstance(theme[tok], str) or not HEX.match(theme[tok]):
             raise ConfigError(f"{f}: token {tok} must be #rrggbb or #rrggbbaa")
     theme["name"] = f.parent.name

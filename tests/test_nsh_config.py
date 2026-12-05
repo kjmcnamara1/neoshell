@@ -141,6 +141,11 @@ class NshConfigTest(unittest.TestCase):
         self.assertFalse(out["ok"])
         self.assertIn("urgent", out["error"])
 
+    def test_optional_tokens_fall_back(self):
+        out = self.run_helper()
+        self.assertEqual(out["theme"]["primary"], out["theme"]["accent"])
+        self.assertEqual(out["theme"]["info"], out["theme"]["accent2"])
+
     def test_theme_missing_token_is_error(self):
         self.write_theme(self.builtin_themes, "partial", 'bg = "#000000"\n')
         out = self.run_helper("--theme", "partial")

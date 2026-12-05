@@ -26,13 +26,14 @@ ROLE_MAP = {
     "fg": "on_surface",
     "muted": "on_surface_variant",
     "accent": "primary",
-    "accent2": "tertiary",
+    "primary": "primary",
+    "info": "tertiary",
     "urgent": "error",
     "border": "outline_variant",
 }
 FIXED = {
-    "dark": {"ok": "#A3BE8C", "warn": "#EBCB8B"},
-    "light": {"ok": "#2E7D32", "warn": "#9A6700"},
+    "dark": {"ok": "#A3BE8C", "warn": "#D08F70", "accent2": "#EBCB8B"},
+    "light": {"ok": "#2E7D32", "warn": "#B4581E", "accent2": "#9A6700"},
 }
 
 

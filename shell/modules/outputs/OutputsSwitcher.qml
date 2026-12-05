@@ -285,9 +285,9 @@ Scope {
                             readonly property bool picked: root.editOut !== null && root.editOut.id === modelData.id
 
                             radius: 6
-                            color: Qt.alpha(Theme.accent, picked ? 0.4 : 0.22)
+                            color: Qt.alpha(Theme.primary, picked ? 0.4 : 0.22)
                             border.width: picked ? 2 : 1
-                            border.color: picked ? Theme.fg : Theme.accent
+                            border.color: picked ? Theme.fg : Theme.primary
 
                             Text {
                                 anchors.centerIn: parent
@@ -336,7 +336,7 @@ Scope {
                         radius: 8
                         color: index === root.sel ? Qt.alpha(Theme.accent, 0.18) : "transparent"
                         border.width: index === root.sel ? 1 : 0
-                        border.color: Theme.accent
+                        border.color: Theme.primary
 
                         readonly property bool editingName: root.renaming && index === root.sel
 
@@ -351,7 +351,7 @@ Scope {
                             visible: row.editingName
                             nav: vimNav
                             color: Theme.fg
-                            selectionColor: Theme.accent
+                            selectionColor: Theme.primary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                             validator: RegularExpressionValidator {

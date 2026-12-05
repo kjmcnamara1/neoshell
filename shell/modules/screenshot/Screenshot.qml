@@ -593,7 +593,7 @@ Scope {
                     spacing: 14
 
                     Repeater {
-                        model: [["Parse " + (root.purpose === "save" ? "off" : root.purpose.toUpperCase()), root.purpose === "save" ? Theme.muted : Theme.accent2], [root.mode === "smart" ? "Smart: click window/screen · drag region" : root.mode === "window" ? "Window" : root.mode === "output" ? "Screen" : "All screens", Theme.fg], ["Shape " + S.ASPECTS[root.aspect].label, root.ratio > 0 ? Theme.accent : Theme.muted], ["Scroll " + (root.scrollNext ? "on" : "off"), root.scrollNext ? Theme.warn : Theme.muted], ["Edit " + (root.editAfter ? "on" : "off"), root.editAfter ? Theme.accent : Theme.muted], ["? keys", Theme.muted]].filter(m => m[0] !== "")
+                        model: [["Parse " + (root.purpose === "save" ? "off" : root.purpose.toUpperCase()), root.purpose === "save" ? Theme.muted : Theme.info], [root.mode === "smart" ? "Smart: click window/screen · drag region" : root.mode === "window" ? "Window" : root.mode === "output" ? "Screen" : "All screens", Theme.fg], ["Shape " + S.ASPECTS[root.aspect].label, root.ratio > 0 ? Theme.accent : Theme.muted], ["Scroll " + (root.scrollNext ? "on" : "off"), root.scrollNext ? Theme.warn : Theme.muted], ["Edit " + (root.editAfter ? "on" : "off"), root.editAfter ? Theme.accent : Theme.muted], ["? keys", Theme.muted]].filter(m => m[0] !== "")
 
                         Text {
                             required property var modelData

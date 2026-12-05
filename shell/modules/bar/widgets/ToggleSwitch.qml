@@ -1,8 +1,8 @@
 import QtQuick
 import qs.theme
 
-// Pill switch for on/off rows: outline track + outline knob when off, accent
-// track with the knob right when on.
+// Pill switch for on/off rows: outline track + solid grey knob when off,
+// primary track with the knob right when on.
 Item {
     id: root
 
@@ -14,7 +14,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.on ? Theme.accent : "transparent"
+        color: root.on ? Theme.primary : "transparent"
         border.width: root.on ? 0 : 1.5
         border.color: Theme.muted
 
@@ -31,9 +31,7 @@ Item {
         height: width
         radius: width / 2
         x: root.on ? parent.width - width - 3 : 3
-        color: root.on ? Theme.bg : "transparent"
-        border.width: root.on ? 0 : 1.5
-        border.color: Theme.muted
+        color: root.on ? Theme.bg : Theme.muted
 
         Behavior on x {
             NumberAnimation {

@@ -62,9 +62,9 @@ Item {
             width: parent.width
             height: body.implicitHeight + 20
             radius: Theme.radius - 4
-            color: root.selected ? Qt.alpha(Theme.accent, 0.16) : Qt.alpha(Theme.fg, 0.05)
+            color: root.selected ? Qt.alpha(Theme.primary, 0.16) : Qt.alpha(Theme.fg, 0.05)
             border.width: root.selected ? 1 : 0
-            border.color: Theme.accent
+            border.color: Theme.primary
 
             Rectangle {
                 width: 3

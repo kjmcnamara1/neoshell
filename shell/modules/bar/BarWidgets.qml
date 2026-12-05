@@ -22,7 +22,10 @@ QtObject {
     property Component updates: UpdatesWidget {
         bar: registry.bar
     }
-    property Component privacy: PrivacyWidget {
+    property Component mic: MicWidget {
+        bar: registry.bar
+    }
+    property Component camera: CameraWidget {
         bar: registry.bar
     }
     property Component logo: LogoWidget {

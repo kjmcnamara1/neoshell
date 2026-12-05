@@ -81,7 +81,7 @@ BarPopup {
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0141}"
             size: 8
-            color: prevMouse.containsMouse ? Theme.accent : Theme.muted
+            color: prevMouse.containsMouse ? Theme.primary : Theme.muted
 
             MouseArea {
                 id: prevMouse
@@ -106,7 +106,7 @@ BarPopup {
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0142}"
             size: 8
-            color: nextMouse.containsMouse ? Theme.accent : Theme.muted
+            color: nextMouse.containsMouse ? Theme.primary : Theme.muted
 
             MouseArea {
                 id: nextMouse
@@ -136,7 +136,7 @@ BarPopup {
                 text: Qt.locale().dayName(modelData, Locale.ShortFormat).toUpperCase()
                 font.bold: true
                 size: -1
-                color: modelData === 0 || modelData === 6 ? Theme.accent2 : Theme.muted
+                color: modelData === 0 || modelData === 6 ? Theme.info : Theme.muted
             }
         }
     }
@@ -208,9 +208,9 @@ BarPopup {
                                 width: Math.min(parent.width, parent.height) - 4
                                 height: width
                                 radius: width / 2
-                                color: cell.isToday ? Qt.alpha(Theme.accent, 0.85) : cell.isSel ? Qt.alpha(Theme.accent, 0.2) : cellMouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
+                                color: cell.isToday ? Qt.alpha(Theme.primary, 0.85) : cell.isSel ? Qt.alpha(Theme.primary, 0.2) : cellMouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
                                 border.width: cell.isSel ? 2 : 0
-                                border.color: Theme.accent
+                                border.color: Theme.primary
                             }
 
                             PopupText {

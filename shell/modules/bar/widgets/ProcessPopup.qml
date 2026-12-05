@@ -166,7 +166,7 @@ BarPopup {
         radius: height / 2
         color: Qt.alpha(Theme.bg, 0.45)
         border.width: 1
-        border.color: filterField.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.12)
+        border.color: filterField.activeFocus ? Theme.primary : Qt.alpha(Theme.fg, 0.12)
 
         VimTextField {
             id: filterField
@@ -246,7 +246,7 @@ BarPopup {
 
             width: list.width
             height: 28
-            color: Qt.alpha(Theme.fg, index === root.current || rowMouse.containsMouse ? 0.09 : 0)
+            color: Qt.alpha(Theme.primary, index === root.current || rowMouse.containsMouse ? 0.2 : 0)
 
             Row {
                 anchors.fill: parent

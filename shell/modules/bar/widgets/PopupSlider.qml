@@ -13,7 +13,7 @@ Item {
     property bool selected: false
     property bool dim: false
     property real level: -1
-    property color levelColor: Theme.accent2
+    property color levelColor: Theme.info
 
     signal moved(real value)
     signal clicked
@@ -28,7 +28,7 @@ Item {
         width: root.width + 2 * root.bleed
         height: parent.height
         radius: root.bleed > 0 ? 0 : 6
-        color: Qt.alpha(Theme.fg, root.selected || hoverZone.hovered ? 0.09 : 0)
+        color: Qt.alpha(Theme.primary, root.selected || hoverZone.hovered ? 0.2 : 0)
     }
 
     HoverHandler {

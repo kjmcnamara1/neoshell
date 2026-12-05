@@ -316,7 +316,7 @@ BarPopup {
                 spacing: 10
 
                 PopupText {
-                    text: String.fromCodePoint(!root.primary ? 0xF0319 : root.primary.type === "ethernet" ? 0xF0200 : root.strengthGlyph(root.curWifi ? root.curWifi.signal : 0))
+                    text: String.fromCodePoint(!root.primary ? 0xF0319 : root.primary.type === "ethernet" ? 0xF0317 : root.strengthGlyph(root.curWifi ? root.curWifi.signal : 0))
                     size: 8
                     color: root.primary ? Theme.accent : Theme.muted
                     anchors.verticalCenter: parent.verticalCenter
@@ -384,7 +384,7 @@ BarPopup {
             }
 
             PopupRow {
-                glyph: String.fromCodePoint(rowItem.r.kind === "device" ? (rowItem.r.d.type === "ethernet" ? 0xF0200 : 0xF05A9) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 0xF05A9 : 0xF05AA) : rowItem.r.kind === "wifi" ? root.strengthGlyph(rowItem.r.w.signal) : rowItem.r.kind === "speedtest" ? 0xF04C5 : 0xF0432)
+                glyph: String.fromCodePoint(rowItem.r.kind === "device" ? (rowItem.r.d.type === "ethernet" ? 0xF0317 : 0xF05A9) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 0xF05A9 : 0xF05AA) : rowItem.r.kind === "wifi" ? root.strengthGlyph(rowItem.r.w.signal) : rowItem.r.kind === "speedtest" ? 0xF04C5 : 0xF0432)
                 label: rowItem.r.kind === "device" ? rowItem.r.d.dev + (rowItem.r.d.connection ? "  ·  " + rowItem.r.d.connection : "") : rowItem.r.kind === "radio" ? "Wi-Fi" : rowItem.r.kind === "wifi" ? rowItem.r.w.ssid : rowItem.r.kind === "speedtest" ? (root.speedRunning ? "Testing speed…" : root.speed ? "↓ " + root.speed.down + "  ↑ " + root.speed.up + " Mb/s  ·  " + root.speed.latency + " ms" : "Run speed test") : root.qrPath !== "" ? "Hide QR code" : "Share Wi-Fi as QR code"
                 detail: rowItem.r.kind === "device" ? (rowItem.r.d.connected ? "" : rowItem.r.d.state) : rowItem.r.kind === "radio" ? "" : rowItem.r.kind === "wifi" ? [rowItem.r.w.inUse ? "connected" : "", rowItem.r.w.band, rowItem.r.w.security ? "\u{F033E}" : ""].filter(s => s).join(" ") : ""
                 active: rowItem.r.kind === "wifi" && rowItem.r.w.inUse
@@ -406,7 +406,7 @@ BarPopup {
         radius: height / 2
         color: Qt.alpha(Theme.bg, 0.45)
         border.width: 1
-        border.color: Theme.accent
+        border.color: Theme.primary
 
         VimTextField {
             id: pwField

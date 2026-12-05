@@ -101,8 +101,9 @@ everything else to the running shell as `qs ipc call <target> <function> [args]`
 ### privacy
 | Call | |
 |---|---|
-| `nsh privacy toggle` / `block <bool>` | Mute every microphone and switch WirePlumber cameras off (soft block). |
-| `nsh privacy status` → | `{mic, camera, blocked, apps}`. |
+| `nsh privacy toggleMic` / `mic <bool>` | Keep every microphone muted (soft block). |
+| `nsh privacy toggleCamera` / `camera <bool>` | Switch WirePlumber's cameras off (soft block; restarts WirePlumber). |
+| `nsh privacy status` → | `{mic, camera, micBlocked, cameraBlocked, apps}`. |
 
 ### gamma (night light)
 | Call | |

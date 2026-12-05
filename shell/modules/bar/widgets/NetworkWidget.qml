@@ -24,8 +24,8 @@ BarWidget {
 
     BarText {
         glyph: true
-        // ethernet / wifi-strength / wifi-off / network-off
-        text: String.fromCodePoint(root.wired ? 0xF0200 : root.wifiNet ? root.strengthGlyph(root.wifiNet.signalStrength) : root.wifi && Networking.wifiEnabled ? 0xF092F : root.wifi ? 0xF092E : 0xF0319)
+        // lan / wifi-strength / wifi-off / network-off
+        text: String.fromCodePoint(root.wired ? 0xF0317 : root.wifiNet ? root.strengthGlyph(root.wifiNet.signalStrength) : root.wifi && Networking.wifiEnabled ? 0xF092F : root.wifi ? 0xF092E : 0xF0319)
         color: root.wired || root.wifiNet ? Theme.fg : Theme.muted
     }
 }

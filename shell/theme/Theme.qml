@@ -21,9 +21,11 @@ Singleton {
     readonly property color fg: t.fg || "#C8D0E0"
     readonly property color muted: t.muted || "#919CB4"
     readonly property color accent: t.accent || "#88C0D0"
-    readonly property color accent2: t.accent2 || "#B48EAD"
+    readonly property color primary: t.primary || "#81A1C1" // selection / focus
+    readonly property color accent2: t.accent2 || "#EBCB8B"
+    readonly property color info: t.info || "#B48EAD"
     readonly property color ok: t.ok || "#A3BE8C"
-    readonly property color warn: t.warn || "#EBCB8B"
+    readonly property color warn: t.warn || "#D08F70"
     readonly property color urgent: t.urgent || "#D57780"
     readonly property color border: t.border || "#4C566A"
 

@@ -30,7 +30,7 @@ TEMPLATES = {
     "gtk3": ("gtk.css", "~/.config/gtk-3.0/gtk.css"),
     "gtk4": ("gtk.css", "~/.config/gtk-4.0/gtk.css"),
 }
-TOKENS = ("bg", "surface", "overlay", "fg", "muted", "accent", "accent2", "ok", "warn", "urgent", "border")
+TOKENS = ("bg", "surface", "overlay", "fg", "muted", "accent", "accent2", "ok", "warn", "urgent", "border", "primary", "info")
 PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 
@@ -39,7 +39,8 @@ class RenderError(Exception):
 
 
 def tokens_of(theme: dict) -> dict:
-    out = {t: str(theme[t])[:7] for t in TOKENS if t in theme}
+    theme = {"primary": theme.get("accent"), "info": theme.get("accent2"), **{k: v for k, v in theme.items() if v is not None}}
+    out = {t: str(theme[t])[:7] for t in TOKENS if theme.get(t)}
     out["name"] = str(theme.get("name", ""))
     out["mode"] = str(theme.get("mode", "dark"))
     return out

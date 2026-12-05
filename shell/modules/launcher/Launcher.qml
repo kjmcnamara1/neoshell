@@ -421,7 +421,7 @@ Scope {
                             height: 38
                             radius: height / 2
                             color: Qt.alpha(Theme.bg, 0.4)
-                            border.color: field.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.1)
+                            border.color: field.activeFocus ? Theme.primary : Qt.alpha(Theme.fg, 0.1)
 
                             VimTextField {
                                 id: field
@@ -433,7 +433,7 @@ Scope {
                                 nav: vimNav
                                 focus: vimNav.mode === "insert"
                                 color: Theme.fg
-                                selectionColor: Theme.accent
+                                selectionColor: Theme.primary
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize + 2
                                 onTextChanged: {
@@ -461,14 +461,14 @@ Scope {
                             width: chipText.implicitWidth + 16
                             height: 22
                             radius: 11
-                            color: Qt.alpha(Theme.accent2, 0.22)
+                            color: Qt.alpha(Theme.info, 0.22)
 
                             Text {
                                 id: chipText
 
                                 anchors.centerIn: parent
                                 text: root.subItems ? "actions" : root.route.provider.name
-                                color: Theme.accent2
+                                color: Theme.info
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize - 2
                             }
@@ -499,7 +499,7 @@ Scope {
                         }
                         highlightMoveDuration: Theme.dur(100)
                         highlight: Rectangle {
-                            color: Qt.alpha(Theme.fg, 0.09)
+                            color: Qt.alpha(Theme.primary, 0.22)
                         }
 
                         delegate: Item {
@@ -519,7 +519,7 @@ Scope {
                             Rectangle {
                                 anchors.fill: parent
                                 visible: rowMouse.containsMouse && !row.ListView.isCurrentItem
-                                color: Qt.alpha(Theme.fg, 0.05)
+                                color: Qt.alpha(Theme.primary, 0.1)
                             }
 
                             MouseArea {

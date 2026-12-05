@@ -459,7 +459,7 @@ Scope {
                                     width: menuCol.width
                                     height: 36
                                     radius: 8
-                                    color: Qt.alpha(Theme.fg, root.sessionMenuIndex === index ? 0.12 : 0)
+                                    color: Qt.alpha(Theme.primary, root.sessionMenuIndex === index ? 0.22 : 0)
 
                                     Behavior on color {
                                         ColorAnimation {

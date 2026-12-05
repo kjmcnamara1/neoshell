@@ -162,7 +162,7 @@ Scope {
                                 radius: 10
                                 color: "transparent"
                                 border.width: cell.current ? 3 : (cell.applied ? 1 : 0)
-                                border.color: cell.current ? Theme.accent : Theme.accent2
+                                border.color: cell.current ? Theme.primary : Theme.info
                             }
 
                             Image {

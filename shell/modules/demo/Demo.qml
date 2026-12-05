@@ -127,7 +127,7 @@ Scope {
                             height: 34
                             radius: height / 2
                             color: Qt.alpha(Theme.bg, 0.4)
-                            border.color: field.activeFocus ? Theme.accent : Qt.alpha(Theme.fg, 0.1)
+                            border.color: field.activeFocus ? Theme.primary : Qt.alpha(Theme.fg, 0.1)
 
                             VimTextField {
                                 id: field
@@ -139,7 +139,7 @@ Scope {
                                 nav: vimNav
                                 focus: vimNav.mode === "insert"
                                 color: Theme.fg
-                                selectionColor: Theme.accent
+                                selectionColor: Theme.primary
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                                 onTextChanged: list.currentIndex = 0
@@ -195,7 +195,7 @@ Scope {
                         id: status
 
                         text: root.activated === "" ? "theme: " + Theme.name : "activated: " + root.activated
-                        color: Theme.accent2
+                        color: Theme.info
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 1
                     }

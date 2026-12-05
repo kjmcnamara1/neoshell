@@ -29,9 +29,9 @@ Rectangle {
     width: parent ? parent.width : 300
     height: 36
     radius: height / 2
-    color: root.hot || root.editing ? Qt.alpha(Theme.fg, 0.12) : Qt.alpha(Theme.bg, 0.25)
+    color: root.hot || root.editing ? Qt.alpha(Theme.primary, 0.2) : Qt.alpha(Theme.bg, 0.25)
     border.width: root.editing ? 2 : 1
-    border.color: root.editing ? Theme.accent : Qt.alpha(Theme.fg, root.hot ? 0.3 : 0.08)
+    border.color: root.editing ? Theme.primary : root.hot ? Qt.alpha(Theme.primary, 0.6) : Qt.alpha(Theme.fg, 0.08)
 
     Behavior on color {
         ColorAnimation {
@@ -70,7 +70,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: "‹"
         visible: root.cycles
-        color: root.hot ? Theme.accent : Theme.muted
+        color: root.hot ? Theme.primary : Theme.muted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 2
 
@@ -90,7 +90,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: "›"
         visible: root.cycles
-        color: root.hot ? Theme.accent : Theme.muted
+        color: root.hot ? Theme.primary : Theme.muted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 2
 
@@ -137,7 +137,7 @@ Rectangle {
             clip: true
             horizontalAlignment: TextInput.AlignHCenter
             color: Theme.fg
-            selectionColor: Theme.accent
+            selectionColor: Theme.primary
             selectByMouse: true
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize

@@ -241,9 +241,9 @@ GlassPanel {
             width: parent.width
             height: 40
             radius: height / 2
-            color: hot && !field.activeFocus ? Qt.alpha(Theme.fg, 0.12) : Qt.alpha(Theme.bg, 0.45)
+            color: hot && !field.activeFocus ? Qt.alpha(Theme.primary, 0.2) : Qt.alpha(Theme.bg, 0.45)
             border.width: field.activeFocus || hot ? 2 : 1
-            border.color: root.auth.isError && field.text === "" ? Theme.urgent : (field.activeFocus || hot ? Theme.accent : Qt.alpha(Theme.fg, 0.12))
+            border.color: root.auth.isError && field.text === "" ? Theme.urgent : (field.activeFocus || hot ? Theme.primary : Qt.alpha(Theme.fg, 0.12))
 
             Behavior on color {
                 ColorAnimation {
@@ -270,7 +270,7 @@ GlassPanel {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 text: "\u{F030C}" // keyboard
-                color: root.oskOpen ? Theme.accent : oskMouse.containsMouse ? Theme.fg : Theme.muted
+                color: root.oskOpen ? Theme.primary : oskMouse.containsMouse ? Theme.fg : Theme.muted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 4
 
@@ -303,7 +303,7 @@ GlassPanel {
                 echoMode: root.auth.echo ? TextInput.Normal : TextInput.Password
                 passwordCharacter: "●"
                 color: Theme.fg
-                selectionColor: Theme.accent
+                selectionColor: Theme.primary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 1
                 // Room between the password dots.
@@ -350,9 +350,9 @@ GlassPanel {
             height: 36
             radius: height / 2
             opacity: can ? 1 : 0.5
-            color: Qt.alpha(Theme.accent, submitMouse.pressed ? 0.55 : submitMouse.containsMouse && can ? 0.4 : 0.22)
+            color: Qt.alpha(Theme.primary, submitMouse.pressed ? 0.55 : submitMouse.containsMouse && can ? 0.4 : 0.22)
             border.width: 1
-            border.color: Qt.alpha(Theme.accent, submitMouse.containsMouse && can ? 0.9 : 0.5)
+            border.color: Qt.alpha(Theme.primary, submitMouse.containsMouse && can ? 0.9 : 0.5)
             scale: submitMouse.containsMouse && can ? 1.04 : 1
 
             Behavior on color {
