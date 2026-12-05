@@ -200,7 +200,7 @@ BarPopup {
                     PopupText {
                         text: String.fromCodePoint(!card.player ? 0xF057E : card.player.isPlaying ? 0xF03E4 : 0xF040A)
                         size: 6
-                        color: Theme.accent
+                        color: Theme.primary
                         anchors.verticalCenter: parent.verticalCenter
 
                         MouseArea {

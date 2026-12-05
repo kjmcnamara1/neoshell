@@ -20,6 +20,7 @@ Singleton {
     readonly property color overlay: t.overlay || "#4C566A"
     readonly property color fg: t.fg || "#C8D0E0"
     readonly property color muted: t.muted || "#919CB4"
+    // Contrast against primary only (e.g. the calendar's today next to the selection).
     readonly property color accent: t.accent || "#88C0D0"
     readonly property color primary: t.primary || "#81A1C1" // selection / focus
     readonly property color accent2: t.accent2 || "#EBCB8B"

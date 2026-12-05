@@ -30,7 +30,7 @@ BarWidget {
     BarText {
         glyph: true
         text: String.fromCodePoint(root.player && root.player.isPlaying ? 0xF03E4 : 0xF040A) // pause / play
-        color: Theme.accent
+        color: Theme.primary
 
         MouseArea {
             anchors.fill: parent

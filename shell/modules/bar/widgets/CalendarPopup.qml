@@ -208,7 +208,7 @@ BarPopup {
                                 width: Math.min(parent.width, parent.height) - Theme.s(6)
                                 height: width
                                 radius: width / 2
-                                color: cell.isToday ? Qt.alpha(Theme.primary, 0.85) : cell.isSel ? Qt.alpha(Theme.primary, 0.2) : cellMouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
+                                color: cell.isToday ? Qt.alpha(Theme.accent, 0.85) : cell.isSel ? Qt.alpha(Theme.primary, 0.2) : cellMouse.containsMouse ? Qt.alpha(Theme.fg, 0.08) : "transparent"
                                 border.width: cell.isSel ? 2 : 0
                                 border.color: Theme.primary
                             }

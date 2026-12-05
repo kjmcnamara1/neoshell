@@ -176,7 +176,7 @@ GlassPanel {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: Qt.alpha(Theme.accent, 0.25)
+                color: Qt.alpha(Theme.primary, 0.25)
                 border.color: Qt.alpha(Theme.fg, 0.15)
                 visible: face.status !== Image.Ready
 

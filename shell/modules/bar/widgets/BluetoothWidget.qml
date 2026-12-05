@@ -23,12 +23,12 @@ BarWidget {
         glyph: true
         // bluetooth-off / bluetooth-connect / bluetooth
         text: String.fromCodePoint(!root.on ? 0xF00B2 : root.connected > 0 ? 0xF00B1 : 0xF00AF)
-        color: !root.on ? Theme.muted : root.connected > 0 ? Theme.accent : Theme.fg
+        color: !root.on ? Theme.muted : root.connected > 0 ? Theme.primary : Theme.fg
     }
 
     BarText {
         visible: root.connected > 1
         text: root.connected
-        color: Theme.accent
+        color: Theme.primary
     }
 }

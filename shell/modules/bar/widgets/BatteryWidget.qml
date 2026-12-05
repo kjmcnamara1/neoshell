@@ -13,7 +13,7 @@ BarWidget {
     readonly property bool present: dev !== null && dev.ready && dev.isLaptopBattery && dev.isPresent
     readonly property real pct: present ? dev.percentage * 100 : 0
     readonly property bool charging: present && (dev.state === UPowerDeviceState.Charging || dev.state === UPowerDeviceState.PendingCharge || dev.state === UPowerDeviceState.FullyCharged)
-    readonly property color levelColor: charging ? Theme.accent : pct <= Config.get("bar.batteryUrgent", 10) ? Theme.urgent : pct <= Config.get("bar.batteryWarn", 25) ? Theme.warn : Theme.fg
+    readonly property color levelColor: charging ? Theme.primary : pct <= Config.get("bar.batteryUrgent", 10) ? Theme.urgent : pct <= Config.get("bar.batteryWarn", 25) ? Theme.warn : Theme.fg
 
     shown: present
 

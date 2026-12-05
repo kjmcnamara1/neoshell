@@ -24,6 +24,6 @@ BarWidget {
     BarText {
         glyph: true
         text: String.fromCodePoint(root.manual ? 0xF0176 : 0xF06CA) // coffee / coffee-outline
-        color: root.manual ? Theme.accent : root.auto ? Theme.fg : root.tint
+        color: root.manual ? Theme.primary : root.auto ? Theme.fg : root.tint
     }
 }

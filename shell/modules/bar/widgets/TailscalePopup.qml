@@ -113,7 +113,7 @@ BarPopup {
 
             PopupRow {
                 indent: item.modelData.kind === "copy" ? 24 : 0
-                glyph: String.fromCodePoint(item.modelData.kind === "toggle" ? 0xF0484 : item.modelData.kind === "copy" ? 0xF018F : item.modelData.d.os === "iOS" || item.modelData.d.os === "android" ? 0xF011C : item.modelData.d.os === "windows" ? 0xF05B3 : item.modelData.d.os === "macOS" ? 0xF0035 : 0xF0379)
+                glyph: String.fromCodePoint(item.modelData.kind === "toggle" ? 0xF15FC : item.modelData.kind === "copy" ? 0xF018F : item.modelData.d.os === "iOS" || item.modelData.d.os === "android" ? 0xF011C : item.modelData.d.os === "windows" ? 0xF05B3 : item.modelData.d.os === "macOS" ? 0xF0035 : 0xF0379)
                 label: item.modelData.kind === "toggle" ? "Tailscale" + (Tailscale.tailnet ? "  ·  " + Tailscale.tailnet : "") : item.modelData.kind === "copy" ? "Copy " + item.modelData.label : item.modelData.d.short + (Tailscale.self && item.modelData.d.name === Tailscale.self.name ? "  (this device)" : "")
                 detail: item.modelData.kind === "toggle" ? "" : item.modelData.kind === "copy" ? item.modelData.value : item.modelData.d.ip4
                 active: item.modelData.kind === "device" && item.modelData.d.exitNode

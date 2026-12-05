@@ -472,7 +472,7 @@ Scope {
                                         anchors.leftMargin: 12
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: sessRow.modelData.name
-                                        color: sessRow.index === root.sessionIndex ? Theme.accent : Theme.fg
+                                        color: sessRow.index === root.sessionIndex ? Theme.primary : Theme.fg
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSize
                                         font.bold: sessRow.index === root.sessionIndex
@@ -484,7 +484,7 @@ Scope {
                                         anchors.verticalCenter: parent.verticalCenter
                                         visible: sessRow.index === root.sessionIndex
                                         text: "\u{F012C}" // check
-                                        color: Theme.accent
+                                        color: Theme.primary
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontSize
                                     }

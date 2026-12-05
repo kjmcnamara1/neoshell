@@ -7,11 +7,13 @@ import Quickshell.Io
 import qs.config
 import "weather.js" as W
 
-// Where the user is, for weather (and later gamma). [location] mode = "manual"
-// uses lat/lon from config. "auto" starts from the cached fix in
+// Where the user is, for weather, night light and the bar clock. A place
+// picked by hand (weather popup search, `nsh location set <name>`; ShellState
+// `locationPick`) wins until `nsh location auto`. Otherwise [location] mode =
+// "manual" uses lat/lon from config, and "auto" starts from the cached fix in
 // <state>/location.json, then asks an IP geolocation provider (falling back to
 // ip-api.com) and repeats every 6 h. Coordinates are rounded to 2 decimals.
-// nsh location get|refresh
+// nsh location get | refresh | set <place> | auto
 Singleton {
     id: root
 
@@ -19,7 +21,12 @@ Singleton {
     property real lat: 0
     property real lon: 0
     property string city: ""
-    property string source: "" // "config" | "ip" | "cache" | ""
+    property string source: "" // "picked" | "config" | "ip" | "cache" | ""
+    readonly property var pick: ShellState.get("locationPick", null)
+    // Place search results [{name, label, lat, lon, timezone}] (search()).
+    property var results: []
+    property bool searching: false
+    property string searchError: ""
 
     // Config.data is empty until nsh-config has run once.
     readonly property bool configured: Config.get("location", null) !== null
@@ -41,6 +48,11 @@ Singleton {
     }
 
     function apply(): void {
+        if (pick) {
+            timer.stop();
+            set(pick.lat, pick.lon, pick.city, "picked");
+            return;
+        }
         if (!configured)
             return;
         const mode = Config.get("location.mode", "auto");
@@ -51,7 +63,7 @@ Singleton {
             set(configLat, configLon, "", "config");
             return;
         }
-        if (source === "" || source === "config")
+        if (source === "" || source === "config" || source === "picked")
             loadCache();
         refresh();
     }
@@ -62,7 +74,31 @@ Singleton {
             set(c.lat, c.lon, c.city, "cache");
     }
 
+    // Use this place until cleared (null = back to config / auto).
+    function choose(place: var): void {
+        ShellState.set("locationPick", place ? {
+            lat: W.round2(place.lat),
+            lon: W.round2(place.lon),
+            city: place.name || place.city || ""
+        } : null);
+    }
+
+    function search(query: string): void {
+        searchError = "";
+        if (query.trim() === "") {
+            results = [];
+            return;
+        }
+        searching = true;
+        geocode.command = ["curl", "-fsS", "--max-time", "6", W.geocodeUrl(query)];
+        geocode.running = true;
+    }
+
     function refresh(): void {
+        if (pick) {
+            apply();
+            return;
+        }
         if (!configured || manual || busy)
             return;
         busy = true;
@@ -82,7 +118,7 @@ Singleton {
             return;
         }
         busy = false;
-        if (manual)
+        if (manual || pick)
             return;
         if (r.error) {
             failures++;
@@ -110,6 +146,40 @@ Singleton {
             city: city,
             source: source
         });
+    }
+
+    onPickChanged: apply()
+
+    // One search at a time; a newer query restarts it.
+    Process {
+        id: geocode
+
+        property var then: null
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.searching = false;
+                const r = W.parseGeocode(text);
+                if (r.error) {
+                    root.searchError = r.error;
+                    root.results = [];
+                } else {
+                    root.searchError = r.length === 0 ? "no place found" : "";
+                    root.results = r;
+                }
+                if (geocode.then) {
+                    const t = geocode.then;
+                    geocode.then = null;
+                    t(root.results);
+                }
+            }
+        }
+        onExited: code => {
+            if (code !== 0) {
+                root.searching = false;
+                root.searchError = "search failed (offline?)";
+            }
+        }
     }
 
     onConfiguredChanged: apply()
@@ -163,6 +233,21 @@ Singleton {
         }
         function refresh(): void {
             root.refresh();
+        }
+        // Search and take the first match (a city name, optionally ", country").
+        function set(place: string): string {
+            geocode.then = list => {
+                if (list.length > 0)
+                    root.choose(list[0]);
+                else
+                    console.warn("location: no place matches", place);
+            };
+            root.search(place);
+            return "searching " + place;
+        }
+        // Forget the picked place.
+        function auto(): void {
+            root.choose(null);
         }
     }
 }

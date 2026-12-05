@@ -5,6 +5,7 @@
 - License: MIT (`LICENSE`, unchanged)
 - Taken from the installed DMS plugin (`~/.config/DankMaterialShell/plugins/aiQuotas/`):
   `fetch-usage.sh`, `providers/lib.sh`, `providers/claude.sh`, `LICENSE`.
+  Plus `assets/claude-logo.svg` (provider logo in the bar's AI popup).
   Nothing else (no QML, no other providers, no status-line script).
 
 ## Local patches (`fetch-usage.sh` only)

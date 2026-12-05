@@ -256,7 +256,7 @@ Scope {
                         radius: height / 2
                         color: Qt.alpha(Theme.bg, 0.45)
                         border.width: 1
-                        border.color: histWin.reminderError !== "" ? Theme.urgent : Theme.accent
+                        border.color: histWin.reminderError !== "" ? Theme.urgent : Theme.primary
 
                         VimTextField {
                             id: reminderField

@@ -95,7 +95,7 @@ BarPopup {
                     width: parent.width * (root.dev ? root.dev.percentage : 0)
                     height: parent.height
                     radius: parent.radius
-                    color: root.dev && root.dev.percentage <= 0.1 ? Theme.urgent : root.dev && root.dev.percentage <= 0.25 ? Theme.warn : Theme.accent
+                    color: root.dev && root.dev.percentage <= 0.1 ? Theme.urgent : root.dev && root.dev.percentage <= 0.25 ? Theme.warn : Theme.primary
                 }
             }
 

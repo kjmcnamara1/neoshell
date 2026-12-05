@@ -318,7 +318,7 @@ BarPopup {
                 PopupText {
                     text: String.fromCodePoint(!root.primary ? 0xF0319 : root.primary.type === "ethernet" ? 0xF0317 : root.strengthGlyph(root.curWifi ? root.curWifi.signal : 0))
                     size: 8
-                    color: root.primary ? Theme.accent : Theme.muted
+                    color: root.primary ? Theme.primary : Theme.muted
                     anchors.verticalCenter: parent.verticalCenter
                 }
 

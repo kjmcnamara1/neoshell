@@ -4,7 +4,7 @@ import qs.theme
 // Horizontal fill bar, 0..1.
 Rectangle {
     property real value: 0
-    property color fill: Theme.accent
+    property color fill: Theme.primary
 
     height: 6
     radius: 3

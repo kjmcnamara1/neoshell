@@ -334,7 +334,7 @@ Scope {
                         width: ListView.view.width
                         height: 34
                         radius: 8
-                        color: index === root.sel ? Qt.alpha(Theme.accent, 0.18) : "transparent"
+                        color: index === root.sel ? Qt.alpha(Theme.primary, 0.18) : "transparent"
                         border.width: index === root.sel ? 1 : 0
                         border.color: Theme.primary
 
@@ -372,7 +372,7 @@ Scope {
                             anchors.leftMargin: 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: (row.modelData.name === Outputs.active ? "● " : "  ") + row.modelData.name
-                            color: row.modelData.name === Outputs.active ? Theme.accent : Theme.fg
+                            color: row.modelData.name === Outputs.active ? Theme.primary : Theme.fg
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize
                         }

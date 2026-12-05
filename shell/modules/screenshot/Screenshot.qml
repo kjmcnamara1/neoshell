@@ -339,7 +339,7 @@ Scope {
                 height: root.scrollRect ? root.scrollRect.height + 6 : 0
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.accent
+                border.color: Theme.primary
                 radius: 4
             }
         }
@@ -409,14 +409,14 @@ Scope {
                             width: label.implicitWidth + 20
                             height: label.implicitHeight + 10
                             radius: height / 2
-                            color: btnMouse.containsMouse ? Qt.alpha(Theme.accent, 0.35) : Qt.alpha(Theme.fg, 0.08)
+                            color: btnMouse.containsMouse ? Qt.alpha(Theme.primary, 0.35) : Qt.alpha(Theme.fg, 0.08)
 
                             Text {
                                 id: label
 
                                 anchors.centerIn: parent
                                 text: btn.modelData[0]
-                                color: btn.modelData[1] ? Theme.accent : Theme.fg
+                                color: btn.modelData[1] ? Theme.primary : Theme.fg
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSize
                                 font.bold: btn.modelData[1]
@@ -530,7 +530,7 @@ Scope {
                 width: deco.sRight - deco.sLeft + 4
                 height: deco.sBottom - deco.sTop + 4
                 color: "transparent"
-                border.color: root.scrollNext ? Theme.warn : Theme.accent
+                border.color: root.scrollNext ? Theme.warn : Theme.primary
                 border.width: root.target && root.target.kind === "region" ? 1 : 3
                 radius: root.target && root.target.kind === "window" ? 12 : 0
             }
@@ -541,7 +541,7 @@ Scope {
                 x: deco.cx
                 width: 1
                 height: parent.height
-                color: Qt.alpha(Theme.accent, 0.35)
+                color: Qt.alpha(Theme.primary, 0.35)
             }
 
             Rectangle {
@@ -549,7 +549,7 @@ Scope {
                 y: deco.cy
                 width: parent.width
                 height: 1
-                color: Qt.alpha(Theme.accent, 0.35)
+                color: Qt.alpha(Theme.primary, 0.35)
             }
 
             // size of the selection / target at the pointer
@@ -593,7 +593,7 @@ Scope {
                     spacing: 14
 
                     Repeater {
-                        model: [["Parse " + (root.purpose === "save" ? "off" : root.purpose.toUpperCase()), root.purpose === "save" ? Theme.muted : Theme.info], [root.mode === "smart" ? "Smart: click window/screen · drag region" : root.mode === "window" ? "Window" : root.mode === "output" ? "Screen" : "All screens", Theme.fg], ["Shape " + S.ASPECTS[root.aspect].label, root.ratio > 0 ? Theme.accent : Theme.muted], ["Scroll " + (root.scrollNext ? "on" : "off"), root.scrollNext ? Theme.warn : Theme.muted], ["Edit " + (root.editAfter ? "on" : "off"), root.editAfter ? Theme.accent : Theme.muted], ["? keys", Theme.muted]].filter(m => m[0] !== "")
+                        model: [["Parse " + (root.purpose === "save" ? "off" : root.purpose.toUpperCase()), root.purpose === "save" ? Theme.muted : Theme.info], [root.mode === "smart" ? "Smart: click window/screen · drag region" : root.mode === "window" ? "Window" : root.mode === "output" ? "Screen" : "All screens", Theme.fg], ["Shape " + S.ASPECTS[root.aspect].label, root.ratio > 0 ? Theme.primary : Theme.muted], ["Scroll " + (root.scrollNext ? "on" : "off"), root.scrollNext ? Theme.warn : Theme.muted], ["Edit " + (root.editAfter ? "on" : "off"), root.editAfter ? Theme.primary : Theme.muted], ["? keys", Theme.muted]].filter(m => m[0] !== "")
 
                         Text {
                             required property var modelData
@@ -634,7 +634,7 @@ Scope {
                             required property int index
 
                             text: modelData
-                            color: index % 2 === 0 ? Theme.accent : Theme.fg
+                            color: index % 2 === 0 ? Theme.primary : Theme.fg
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                             font.bold: index % 2 === 0
@@ -674,7 +674,7 @@ Scope {
                         radius: 10
                         color: Qt.alpha(Theme.bg, 0.8)
                         border.width: thumbMouse.containsMouse ? 2 : 1
-                        border.color: thumbMouse.containsMouse ? Theme.accent : Qt.alpha(Theme.fg, 0.2)
+                        border.color: thumbMouse.containsMouse ? Theme.primary : Qt.alpha(Theme.fg, 0.2)
                         rotation: thumbMouse.containsMouse ? 0 : (thumb.index % 2 === 0 ? -2 : 2)
                         scale: thumbMouse.containsMouse ? 1.06 : 1
 

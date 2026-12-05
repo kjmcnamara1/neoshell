@@ -1,12 +1,14 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.config
 import qs.services
 import qs.theme
 import "../../../services/ai.js" as A
 
 // AI quotas and local Claude Code usage (today/7d/30d, 30-day cost
-// sparkline, per-model table). Tab switches view, r refreshes.
+// sparkline, per-model table). Tab or a click on the tab switches view,
+// r refreshes.
 BarPopup {
     id: root
 
@@ -15,7 +17,7 @@ BarPopup {
 
     function tint(percent: real): color {
         const lv = A.level(percent, Ai.warnAt, Ai.urgentAt);
-        return lv === "urgent" ? Theme.urgent : lv === "warn" ? Theme.warn : Theme.accent;
+        return lv === "urgent" ? Theme.urgent : lv === "warn" ? Theme.warn : Theme.primary;
     }
 
     function cost(c: var): string {
@@ -71,12 +73,24 @@ BarPopup {
                 model: ["quotas", "usage"]
 
                 PopupText {
+                    id: tab
+
                     required property string modelData
 
                     text: modelData === "quotas" ? "Quotas" : "Usage"
                     size: 2
                     font.bold: root.view === modelData
-                    color: root.view === modelData ? Theme.accent : Theme.muted
+                    color: root.view === modelData ? Theme.primary : tabMouse.containsMouse ? Theme.fg : Theme.muted
+
+                    MouseArea {
+                        id: tabMouse
+
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.view = tab.modelData
+                    }
                 }
             }
         }
@@ -119,10 +133,37 @@ BarPopup {
                     anchors.fill: parent
                     spacing: 8
 
-                    PopupText {
-                        text: prov.modelData.label + (prov.modelData.plan ? "  ·  " + prov.modelData.plan : "") + (prov.modelData.stale ? "  (stale)" : "") + (prov.modelData.ok ? "" : "  — " + (prov.modelData.message || prov.modelData.status))
-                        font.bold: true
-                        size: 1
+                    Row {
+                        spacing: 8
+
+                        // Provider logo (helpers/aiquotas/assets/<id>-logo.svg, vendored
+                        // with the quota script); a robot glyph when there is none.
+                        Image {
+                            id: logo
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.fontSize + 5
+                            height: width
+                            sourceSize.width: width * 2
+                            sourceSize.height: height * 2
+                            source: Paths.helpersDir + "/aiquotas/assets/" + prov.modelData.id + "-logo.svg"
+                            visible: status === Image.Ready
+                        }
+
+                        PopupText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !logo.visible
+                            text: "\u{F06A9}"
+                            color: Theme.primary
+                            size: 4
+                        }
+
+                        PopupText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: prov.modelData.label + (prov.modelData.plan ? "  ·  " + prov.modelData.plan : "") + (prov.modelData.stale ? "  (stale)" : "") + (prov.modelData.ok ? "" : "  — " + (prov.modelData.message || prov.modelData.status))
+                            font.bold: true
+                            size: 1
+                        }
                     }
 
                     Repeater {
@@ -255,7 +296,7 @@ BarPopup {
                             width: parent.width
                             height: Math.max(1, parent.height * (bar.modelData.cost || 0) / spark.peak)
                             radius: 2
-                            color: Theme.accent
+                            color: Theme.primary
                         }
                     }
                 }

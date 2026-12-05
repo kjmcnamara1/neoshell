@@ -18,12 +18,12 @@ BarWidget {
         glyph: true
         // bell-off / bell-badge / bell-outline
         text: String.fromCodePoint(Notifs.dnd ? 0xF009B : Notifs.unread > 0 ? 0xF116B : 0xF009C)
-        color: root.idle ? root.tint : Notifs.dnd ? Theme.warn : Theme.accent
+        color: root.idle ? root.tint : Notifs.dnd ? Theme.warn : Theme.primary
     }
 
     BarText {
         visible: Notifs.unread > 0
         text: Notifs.unread
-        color: Notifs.dnd ? Theme.warn : Theme.accent
+        color: Notifs.dnd ? Theme.warn : Theme.primary
     }
 }

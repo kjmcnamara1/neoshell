@@ -6,7 +6,7 @@ Canvas {
     id: root
 
     property var values: []
-    property color color: Theme.accent
+    property color color: Theme.primary
     property int capacity: 60
 
     onValuesChanged: requestPaint()

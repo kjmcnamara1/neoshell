@@ -15,6 +15,6 @@ BarWidget {
         glyph: true
         // shield-lock / shield-off-outline
         text: String.fromCodePoint(Vpn.connected ? 0xF099D : 0xF099E)
-        color: Vpn.busy ? Theme.warn : Vpn.connected ? Theme.accent : Theme.muted
+        color: Vpn.busy ? Theme.warn : Vpn.connected ? Theme.primary : Theme.muted
     }
 }

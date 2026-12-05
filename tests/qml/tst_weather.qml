@@ -183,11 +183,82 @@ TestCase {
         compare(W.compass(90), "E");
         compare(W.compass(225), "SW");
         compare(W.compass(NaN), "");
-        const seg = W.smooth([{x: 0, y: 0}, {x: 10, y: 10}, {x: 20, y: 0}]);
+        const seg = W.smooth([
+            {
+                x: 0,
+                y: 0
+            },
+            {
+                x: 10,
+                y: 10
+            },
+            {
+                x: 20,
+                y: 0
+            }
+        ]);
         compare(seg.length, 2);
         compare([seg[0].x, seg[0].y, seg[1].x, seg[1].y], [10, 10, 20, 0]);
         compare(seg[0].c1x, 10 / 6, "first control point uses the clamped previous point");
         compare(seg[0].c2y, 10, "flat tangent at the peak");
-        compare(W.smooth([{x: 0, y: 0}]), []);
+        compare(W.smooth([
+            {
+                x: 0,
+                y: 0
+            }
+        ]), []);
+    }
+
+    function test_geocode() {
+        verify(W.geocodeUrl(" São Paulo ").endsWith("&name=S%C3%A3o%20Paulo"));
+        const r = W.parseGeocode(JSON.stringify({
+            results: [
+                {
+                    name: "Paris",
+                    admin1: "Île-de-France",
+                    country: "France",
+                    latitude: 48.85341,
+                    longitude: 2.3488,
+                    timezone: "Europe/Paris"
+                },
+                {
+                    name: "Paris",
+                    admin1: "Texas",
+                    country: "United States",
+                    latitude: 33.66,
+                    longitude: -95.55
+                },
+                {
+                    name: "Bad"
+                },
+                {
+                    name: "Monaco",
+                    admin1: "Monaco",
+                    country: "Monaco",
+                    latitude: 43.7,
+                    longitude: 7.4
+                }
+            ]
+        }));
+        compare(r.length, 3);
+        compare(r[0], {
+            name: "Paris",
+            label: "Paris, Île-de-France, France",
+            lat: 48.85,
+            lon: 2.35,
+            timezone: "Europe/Paris"
+        });
+        compare(r[1].timezone, "");
+        compare(r[2].label, "Monaco", "duplicate parts collapse");
+        compare(W.parseGeocode("{}"), []);
+        verify(W.parseGeocode("nope").error);
+    }
+
+    function test_atOffset() {
+        const d = new Date(Date.UTC(2026, 11, 5, 12, 0, 0));
+        const shifted = W.atOffset(d, 3600); // 13:00 at UTC+1
+        compare([shifted.getHours(), shifted.getMinutes()], [13, 0]);
+        compare(W.atOffset(d, null), d);
+        compare(W.atOffset(d, -5 * 3600).getHours(), 7);
     }
 }

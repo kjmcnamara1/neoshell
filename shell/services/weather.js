@@ -137,7 +137,8 @@ function parseForecast(text) {
     return {
         current: current,
         hourly: hourly,
-        daily: daily
+        daily: daily,
+        utcOffset: isNaN(num(j.utc_offset_seconds)) ? null : num(j.utc_offset_seconds)
     };
 }
 
@@ -261,4 +262,32 @@ function smooth(pts) {
         });
     }
     return out;
+}
+
+// Place search (Open-Meteo geocoding; no key).
+function geocodeUrl(query) {
+    return "https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=" + encodeURIComponent(String(query).trim());
+}
+
+// Geocoding response -> [{name, label, lat, lon, timezone}] or {error}.
+function parseGeocode(text) {
+    const p = parseJson(text);
+    if (p.error)
+        return p;
+    const list = Array.isArray(p.json.results) ? p.json.results : [];
+    return list.filter(g => !isNaN(num(g.latitude)) && !isNaN(num(g.longitude)) && typeof g.name === "string").map(g => ({
+                name: g.name,
+                label: [g.name, g.admin1, g.country].filter((v, i, a) => v && a.indexOf(v) === i).join(", "),
+                lat: round2(num(g.latitude)),
+                lon: round2(num(g.longitude)),
+                timezone: typeof g.timezone === "string" ? g.timezone : ""
+            }));
+}
+
+// `date` shown as wall-clock time at a place `offset` seconds from UTC (for
+// Qt.formatDateTime, which formats in local time). null offset = unchanged.
+function atOffset(date, offset) {
+    if (offset === null || offset === undefined || isNaN(offset))
+        return date;
+    return new Date(date.getTime() + (offset + date.getTimezoneOffset() * 60) * 1000);
 }

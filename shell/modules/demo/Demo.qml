@@ -173,7 +173,7 @@ Scope {
                         highlightMoveDuration: Theme.dur(120)
                         highlight: Rectangle {
                             radius: 8
-                            color: Qt.alpha(Theme.accent, 0.22)
+                            color: Qt.alpha(Theme.primary, 0.22)
                         }
 
                         delegate: Text {

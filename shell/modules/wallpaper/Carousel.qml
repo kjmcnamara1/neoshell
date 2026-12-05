@@ -72,8 +72,7 @@ Scope {
                         const p = W.pick(Wallpaper.images, Wallpaper.focusedPath(), Math.random());
                         Wallpaper.setAll(p);
                         strip.currentIndex = W.clamp(Wallpaper.images.indexOf(p), n);
-                    }
-                    else if (name === "from_wallpaper")
+                    } else if (name === "from_wallpaper")
                         ShellState.set("themeFromWallpaper", !Config.fromWallpaper);
                     else if (name === "help")
                         hints.expanded = !hints.expanded;
@@ -119,7 +118,7 @@ Scope {
 
                         Text {
                             text: "theme: " + Theme.name + (Config.fromWallpaper ? " · from wallpaper" : "")
-                            color: Config.fromWallpaper ? Theme.accent : Theme.muted
+                            color: Config.fromWallpaper ? Theme.primary : Theme.muted
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSize - 1
                         }

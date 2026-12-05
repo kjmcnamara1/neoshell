@@ -13,11 +13,11 @@ BarWidget {
     BarText {
         glyph: true
         text: String.fromCodePoint(0xF06B0) // update
-        color: Theme.accent
+        color: Theme.primary
     }
 
     BarText {
         text: Updates.count
-        color: Theme.accent
+        color: Theme.primary
     }
 }

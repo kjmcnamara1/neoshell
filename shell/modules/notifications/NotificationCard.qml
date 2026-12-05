@@ -32,7 +32,7 @@ Item {
             return i;
         return Quickshell.iconPath(i, true);
     }
-    readonly property color urgencyColor: rec.urgency === "critical" ? Theme.urgent : (rec.urgency === "low" ? Theme.muted : Theme.accent)
+    readonly property color urgencyColor: rec.urgency === "critical" ? Theme.urgent : (rec.urgency === "low" ? Theme.muted : Theme.primary)
 
     signal clicked
     signal dismissed
@@ -223,7 +223,7 @@ Item {
                                 width: parent.width
                                 height: pickLabel.implicitHeight + 8
                                 radius: 6
-                                color: pick.index === root.pickerIndex ? Qt.alpha(Theme.accent, 0.25) : "transparent"
+                                color: pick.index === root.pickerIndex ? Qt.alpha(Theme.primary, 0.25) : "transparent"
 
                                 Text {
                                     id: pickLabel

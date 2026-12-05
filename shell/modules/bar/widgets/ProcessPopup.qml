@@ -26,7 +26,7 @@ BarPopup {
     readonly property real usage: kind === "cpu" ? SysStats.cpu : SysStats.mem
     readonly property color levelColor: {
         const lv = SysStats.level(kind, usage);
-        return lv === "urgent" ? Theme.urgent : lv === "warn" ? Theme.warn : Theme.accent;
+        return lv === "urgent" ? Theme.urgent : lv === "warn" ? Theme.warn : Theme.primary;
     }
     property string status: ""
     property int selPid: -1 // the selection follows its process across re-sorts

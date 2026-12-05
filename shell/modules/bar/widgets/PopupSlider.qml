@@ -70,7 +70,7 @@ Item {
             width: parent.width * Math.max(0, Math.min(1, root.value))
             height: parent.height
             radius: parent.radius
-            color: root.dim ? Theme.muted : root.level >= 0 ? Qt.alpha(Theme.fg, 0.55) : Theme.accent
+            color: root.dim ? Theme.muted : root.level >= 0 ? Qt.alpha(Theme.fg, 0.55) : Theme.primary
         }
 
         Rectangle {

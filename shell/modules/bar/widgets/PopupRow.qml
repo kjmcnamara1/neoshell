@@ -48,7 +48,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 24
         text: root.glyph
-        color: root.active ? Theme.accent : root.dim ? Theme.muted : Theme.fg
+        color: root.active ? Theme.primary : root.dim ? Theme.muted : Theme.fg
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 3
     }
@@ -61,7 +61,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
         elide: Text.ElideRight
-        color: root.active ? Theme.accent : root.dim ? Theme.muted : Theme.fg
+        color: root.active ? Theme.primary : root.dim ? Theme.muted : Theme.fg
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize
     }

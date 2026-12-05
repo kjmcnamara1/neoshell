@@ -12,7 +12,7 @@ BarWidget {
     BarText {
         glyph: true
         text: Config.get("bar.logo", "")
-        color: Theme.accent
+        color: Theme.primary
         font.pixelSize: Theme.fontSize + 6
     }
 }

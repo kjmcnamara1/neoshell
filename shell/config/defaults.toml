@@ -86,6 +86,9 @@ enabled = true
 height = 40 # px (DMS's default bar thickness)
 # Qt date format (https://doc.qt.io/qt-6/qdatetime.html#toString).
 clock = "ddd d • HH:mm"
+# Show the local time of a place picked in the weather popup (`/` there, or
+# `nsh location set <name>`) instead of this machine's time zone.
+clockFollowsLocation = true
 # Nerd Font glyph of the `logo` widget (Arch).
 logo = "\uf303"
 # Widget ids per section, in order. The center section always sits at the
@@ -251,6 +254,8 @@ dbPath = "" # cliphist db; "" = cliphist's default (~/.cache/cliphist/db)
 # Where you are, for weather. "auto" looks up your public IP's location (cached in
 # the state dir, refreshed every 6 h; a VPN shows its exit's city). "manual" uses
 # lat/lon below and makes no lookup. Coordinates are rounded to 2 decimals.
+# A place picked by hand (weather popup `/`, `nsh location set <name>`) wins
+# over both until `nsh location auto`.
 [location]
 mode = "auto" # "auto" | "manual"
 lat = 0.0 # manual only

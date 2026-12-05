@@ -21,6 +21,8 @@ Singleton {
     property var hourly: [] // 24 × { time, temp, code, precipProb }
     property var daily: [] // 7 × { date, min, max, code, precipProb }
     property real updatedAt: 0 // epoch ms of the data shown
+    // The forecast place's offset from UTC in seconds (timezone=auto), or null.
+    property var utcOffset: null
 
     readonly property bool configured: Config.get("weather", null) !== null
     readonly property int intervalMs: Math.max(1, Config.get("weather.interval", 15)) * 60000
@@ -77,6 +79,7 @@ Singleton {
         current = r.current;
         hourly = r.hourly;
         daily = r.daily;
+        utcOffset = r.utcOffset;
         updatedAt = at;
         ready = true;
         return true;

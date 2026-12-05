@@ -13,7 +13,7 @@ Row {
     property int bars: 6
     property real barWidth: 3
     property real maxHeight: 16
-    property color color: Theme.accent
+    property color color: Theme.primary
     property var values: []
 
     spacing: 2

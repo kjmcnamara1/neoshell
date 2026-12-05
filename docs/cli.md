@@ -149,7 +149,9 @@ everything else to the running shell as `qs ipc call <target> <function> [args]`
 | `nsh updates check` / `run` | Check now / run `[updates] command` in a terminal. |
 | `nsh updates status` → | Pending pacman, AUR and mise updates. |
 | `nsh weather refresh` / `get` → | Weather now / the cached forecast. |
-| `nsh location refresh` / `get` → | Location for weather and night light. |
+| `nsh location refresh` / `get` → | Location for weather, night light and the clock. |
+| `nsh location set <place>` → | Use a place by name (first geocoding match; `Paris, France`) until `auto`. |
+| `nsh location auto` | Back to config / IP location. |
 | `nsh ai refresh` / `summary` → | AI quotas and Claude Code usage. |
 | `nsh demo toggle` / `open` / `close` | The reference surface (dev). |
 
