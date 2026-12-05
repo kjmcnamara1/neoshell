@@ -482,11 +482,13 @@ Scope {
                         }
                     }
 
+                    // Full panel width: the selection shades edge to edge.
                     ListView {
                         id: list
 
                         visible: !win.collapsed
-                        width: parent.width
+                        x: -panel.padding
+                        width: parent.width + 2 * panel.padding
                         height: parent.height - y - hints.height - 12
                         clip: true
                         model: root.items
@@ -497,8 +499,7 @@ Scope {
                         }
                         highlightMoveDuration: Theme.dur(100)
                         highlight: Rectangle {
-                            radius: 8
-                            color: Qt.alpha(Theme.accent, 0.22)
+                            color: Qt.alpha(Theme.fg, 0.09)
                         }
 
                         delegate: Item {
@@ -509,14 +510,49 @@ Scope {
 
                             width: ListView.view.width
                             height: row.modelData.thumb ? 64 : 44
+                            // Opens a submenu with l / → (desktop actions, colour formats).
+                            readonly property bool hasActions: !root.subItems && ((row.modelData.entry && row.modelData.entry.actions && row.modelData.entry.actions.length > 0) || root.route.provider.name === "colors")
 
                             Component.onCompleted: if (row.modelData.thumb)
                                 Clipboard.requestThumb(row.modelData.thumb, row.modelData.clipId)
 
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: rowMouse.containsMouse && !row.ListView.isCurrentItem
+                                color: Qt.alpha(Theme.fg, 0.05)
+                            }
+
+                            MouseArea {
+                                id: rowMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    list.currentIndex = row.index;
+                                    root.activate(row.index, {
+                                        ctrl: false
+                                    });
+                                }
+                            }
+
+                            Text {
+                                id: chevron
+
+                                anchors.right: parent.right
+                                anchors.rightMargin: panel.padding
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: row.hasActions
+                                text: "\u{F0142}"
+                                color: Qt.alpha(Theme.muted, 0.8)
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize + 2
+                            }
+
                             Item {
                                 id: iconBox
 
-                                x: 8
+                                x: panel.padding
                                 width: row.modelData.thumb ? 88 : 28
                                 height: row.modelData.thumb ? 52 : 28
                                 anchors.verticalCenter: parent.verticalCenter
@@ -551,8 +587,8 @@ Scope {
                             Column {
                                 anchors.left: iconBox.right
                                 anchors.leftMargin: 12
-                                anchors.right: parent.right
-                                anchors.rightMargin: 8
+                                anchors.right: chevron.visible ? chevron.left : parent.right
+                                anchors.rightMargin: chevron.visible ? 8 : panel.padding
                                 anchors.verticalCenter: parent.verticalCenter
 
                                 Text {

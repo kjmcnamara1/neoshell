@@ -13,8 +13,8 @@ import "outputsedit.js" as E
 // Monitor-profile switcher (neoshell:outputs), opened by `nsh outputs toggle`.
 // Left: the selected profile's layout as scaled rectangles (the live layout when
 // there are no profiles). Right: profiles; j/k select, Enter apply, n saves the
-// current layout as a new profile, r renames a saved one (Enter keeps, Esc
-// cancels), dd deletes a saved one, y copies its TOML.
+// current layout as a new profile, i renames a saved one (cursor at the end;
+// c clears the name first; Enter keeps, Esc cancels), dd deletes a saved one, y copies its TOML.
 // `e` edits a copy of the selected profile (or the live layout): Tab picks the
 // output, hjkl moves it 10 px snapping to neighbour edges (HJKL 1 px, no snap),
 // +/- scale, m mode, r rotate, Space on/off, s saves (a config profile is saved
@@ -52,6 +52,7 @@ Scope {
     property var previewed: null // the layout the preview last sent
     property int editIndex: 0
     property bool renaming: false
+    property bool renameClear: false // `c`: start from an empty name
     property string renameText: ""
     readonly property bool editing: draft !== null
     readonly property var shownOutputs: editing ? draft : selected ? selected.outputs : Outputs.listing.current
@@ -148,9 +149,10 @@ Scope {
             Outputs.remove(selected.name);
         else if (name === "yank")
             Outputs.yank(selected.name);
-        else if (name === "rename" && selected.source === "state")
+        else if ((name === "insert" || name === "clear_name") && selected.source === "state") {
+            renameClear = name === "clear_name";
             renaming = true;
-        else if (name === "rename")
+        } else if (name === "insert" || name === "clear_name")
             Outputs.lastError = "config.toml profiles are renamed in config.toml";
     }
 
@@ -358,8 +360,8 @@ Scope {
                             onTextChanged: if (row.editingName)
                                 root.renameText = text
                             onVisibleChanged: if (visible) {
-                                text = row.modelData.name;
-                                selectAll();
+                                text = root.renameClear ? "" : row.modelData.name;
+                                cursorPosition = text.length;
                                 forceActiveFocus();
                             }
                         }
@@ -480,8 +482,12 @@ Scope {
                             label: "save current"
                         },
                         {
-                            action: "rename",
+                            action: "insert",
                             label: "rename"
+                        },
+                        {
+                            action: "clear_name",
+                            label: "new name"
                         },
                         {
                             action: "dismiss",

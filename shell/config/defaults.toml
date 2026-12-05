@@ -136,9 +136,10 @@ spotlightSources = ["apps", "windows", "files"] # provider names
 # lights the window under the pointer; click = that window, click outside
 # windows = that screen, drag = region. m/M mode (smart, window, screen, all),
 # Tab/Shift+Tab shape (free, 1:1, 3:4, 16:9), s scrolling capture (draw the
-# region, scroll the page, Enter), e edit after, r last region, Ctrl+a whole
-# screen, v/hjkl/o keyboard region, Enter capture, Space recent shots (click to
-# edit), ? keys, Esc cancel. `window`/`output`/`all` capture at once (focused).
+# region, scroll the page, Enter), p/P parse (off, OCR text, QR code), e edit
+# after, r last region, Ctrl+a whole screen, v/hjkl/o keyboard region, Enter
+# capture, Space recent shots (click to edit), ? keys, Esc cancel.
+# `window`/`output`/`all` capture at once (focused window / output).
 [modules.screenshot]
 enabled = true
 
@@ -399,7 +400,7 @@ pin = ["P"] # vpn: pin/unpin a server
 [keys.outputs]
 new = ["n"] # save the current layout as a new profile
 edit = ["e"]
-rename = ["r"] # saved (state) profiles only
+clear_name = ["c"] # rename a saved profile from an empty name (i renames, cursor at the end)
 
 # Switcher edit mode (replaces [keys.normal]; `close` from there discards edits).
 [keys.outputs_edit]

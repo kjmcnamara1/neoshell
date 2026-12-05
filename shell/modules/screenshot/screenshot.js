@@ -186,6 +186,10 @@ function regionKey(key, text, ctrl) {
         return "mode_prev";
     if (text === "s" || text === "S")
         return "scroll";
+    if (text === "p")
+        return "parse";
+    if (text === "P")
+        return "parse_prev";
     if (text === "r" || text === "R")
         return "restore";
     if (key === Qt.Key_Space)
@@ -198,6 +202,14 @@ function regionKey(key, text, ctrl) {
 // Capture modes `m` cycles through. smart: click a window = that window, click
 // elsewhere = that output, drag = region.
 const MODES = ["smart", "window", "output", "all"];
+
+// What a capture is for (`p` cycles): save the image, or read text / a QR code.
+const PURPOSES = ["save", "ocr", "qr"];
+
+function nextPurpose(p, step) {
+    const i = PURPOSES.indexOf(p);
+    return PURPOSES[((i < 0 ? 0 : i) + step + PURPOSES.length) % PURPOSES.length];
+}
 
 function nextMode(mode, step) {
     const i = MODES.indexOf(mode);

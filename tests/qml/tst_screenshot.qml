@@ -172,7 +172,12 @@ TestCase {
         compare(S.regionKey(Qt.Key_M, "M"), "mode_prev");
         compare(S.regionKey(Qt.Key_S, "s"), "scroll");
         compare(S.regionKey(Qt.Key_R, "r"), "restore");
+        compare(S.regionKey(Qt.Key_P, "p"), "parse");
+        compare(S.regionKey(Qt.Key_P, "P"), "parse_prev");
         compare(S.regionKey(Qt.Key_X, "x"), "");
+        compare(S.nextPurpose("save", 1), "ocr");
+        compare(S.nextPurpose("qr", 1), "save");
+        compare(S.nextPurpose("save", -1), "qr");
     }
 
     function test_modes() {

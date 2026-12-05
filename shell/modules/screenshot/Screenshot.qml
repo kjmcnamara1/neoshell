@@ -17,7 +17,8 @@ import "../../components/freeze.js" as F
 // pointer; click = that window, click outside windows = that output, drag =
 // region (captured on release). m / M cycle smart → window → output → all;
 // Tab / Shift+Tab lock the region shape (free, 1:1, 3:4, 16:9) even mid-drag;
-// s toggles a scrolling capture for the next region; e toggles "edit after"
+// s toggles a scrolling capture for the next region; p / P cycle what the shot
+// is for: save → OCR (text to the clipboard) → QR (decoded); e toggles "edit after"
 // (satty); r restores the last region; Ctrl+a selects the output; v anchors /
 // hjkl moves (HJKL 1 px) / o swaps corners / Enter captures from the
 // keyboard; Space shows recent shots on the right (click one to edit it);
@@ -166,6 +167,8 @@ Scope {
             mode = S.nextMode(mode, cmd === "mode" ? 1 : -1);
         else if (cmd === "scroll")
             scrollNext = !scrollNext;
+        else if (cmd === "parse" || cmd === "parse_prev")
+            purpose = S.nextPurpose(purpose, cmd === "parse" ? 1 : -1);
         else if (cmd === "edit")
             editAfter = !editAfter;
         else if (cmd === "help")
@@ -590,7 +593,7 @@ Scope {
                     spacing: 14
 
                     Repeater {
-                        model: [[root.purpose === "save" ? "" : root.purpose.toUpperCase(), Theme.accent2], [root.mode === "smart" ? "Smart: click window/screen · drag region" : root.mode === "window" ? "Window" : root.mode === "output" ? "Screen" : "All screens", Theme.fg], ["Shape " + S.ASPECTS[root.aspect].label, root.ratio > 0 ? Theme.accent : Theme.muted], ["Scroll " + (root.scrollNext ? "on" : "off"), root.scrollNext ? Theme.warn : Theme.muted], ["Edit " + (root.editAfter ? "on" : "off"), root.editAfter ? Theme.accent : Theme.muted], ["? keys", Theme.muted]].filter(m => m[0] !== "")
+                        model: [["Parse " + (root.purpose === "save" ? "off" : root.purpose.toUpperCase()), root.purpose === "save" ? Theme.muted : Theme.accent2], [root.mode === "smart" ? "Smart: click window/screen · drag region" : root.mode === "window" ? "Window" : root.mode === "output" ? "Screen" : "All screens", Theme.fg], ["Shape " + S.ASPECTS[root.aspect].label, root.ratio > 0 ? Theme.accent : Theme.muted], ["Scroll " + (root.scrollNext ? "on" : "off"), root.scrollNext ? Theme.warn : Theme.muted], ["Edit " + (root.editAfter ? "on" : "off"), root.editAfter ? Theme.accent : Theme.muted], ["? keys", Theme.muted]].filter(m => m[0] !== "")
 
                         Text {
                             required property var modelData
@@ -624,7 +627,7 @@ Scope {
                     rowSpacing: 4
 
                     Repeater {
-                        model: ["Click", "window (screen outside windows)", "Drag", "region", "m / M", "mode: smart, window, screen, all", "Tab / ⇧Tab", "shape: free, 1:1, 3:4, 16:9", "s", "scrolling capture (then draw a region)", "e", "open the shot in the editor", "r", "restore last region", "Ctrl+a", "whole screen", "v · hjkl · o", "anchor · move · swap corner", "Enter", "capture", "Space", "recent shots", "Esc", "cancel"]
+                        model: ["Click", "window (screen outside windows)", "Drag", "region", "m / M", "mode: smart, window, screen, all", "Tab / ⇧Tab", "shape: free, 1:1, 3:4, 16:9", "s", "scrolling capture (then draw a region)", "p / P", "parse: off, OCR text, QR code", "e", "open the shot in the editor", "r", "restore last region", "Ctrl+a", "whole screen", "v · hjkl · o", "anchor · move · swap corner", "Enter", "capture", "Space", "recent shots", "Esc", "cancel"]
 
                         Text {
                             required property string modelData
