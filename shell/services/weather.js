@@ -67,14 +67,14 @@ function parseLocation(text) {
 }
 
 function forecastUrl(lat, lon, units) {
-    let url = "https://api.open-meteo.com/v1/forecast" + "?latitude=" + round2(lat) + "&longitude=" + round2(lon) + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m,relative_humidity_2m,pressure_msl,cloud_cover,uv_index,visibility,precipitation" + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" + "&forecast_days=7&timezone=auto";
+    let url = "https://api.open-meteo.com/v1/forecast" + "?latitude=" + round2(lat) + "&longitude=" + round2(lon) + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m,relative_humidity_2m,pressure_msl,cloud_cover,uv_index,visibility,precipitation" + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" + "&forecast_days=14&timezone=auto";
     if (units === "imperial")
         url += "&temperature_unit=fahrenheit&wind_speed_unit=mph";
     return url;
 }
 
 // Open-Meteo forecast response -> { current, hourly, daily } or { error }.
-// hourly: the 24 hours from the current hour on (times are local, timezone=auto).
+// hourly: the 72 hours from the current hour on; daily: up to 14 days (times are local, timezone=auto).
 // A missing precipitation probability reads as 0.
 function parseForecast(text) {
     const p = parseJson(text);
@@ -113,7 +113,7 @@ function parseForecast(text) {
     if (start < 0)
         start = h.time.length;
     const hourly = [];
-    for (let i = start; i < h.time.length && hourly.length < 24; i++)
+    for (let i = start; i < h.time.length && hourly.length < 72; i++)
         hourly.push({
             time: h.time[i],
             temp: num(at(h.temperature_2m, i)),
@@ -123,7 +123,7 @@ function parseForecast(text) {
         });
 
     const daily = [];
-    for (let i = 0; i < d.time.length && daily.length < 7; i++)
+    for (let i = 0; i < d.time.length && daily.length < 14; i++)
         daily.push({
             date: d.time[i],
             min: num(at(d.temperature_2m_min, i)),

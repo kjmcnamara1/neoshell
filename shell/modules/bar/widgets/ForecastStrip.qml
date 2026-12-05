@@ -9,6 +9,9 @@ import "../../../services/weather.js" as W
 // the temperature(s) and the rain chance, over a smoothed temperature curve
 // (two curves, max and min, when `low` is set). `items` are Weather.hourly or
 // Weather.daily entries; `label(item)` and `high(item)` / `low(item)` read them.
+// `selected` (column, -1 none) is shaded primary, `nowIndex` (the current
+// hour/day's column, -1 when scrolled away) faintly. Click → picked(i),
+// wheel → shifted(±1).
 Item {
     id: root
 
@@ -17,6 +20,11 @@ Item {
     property var high: it => it.temp
     property var low: null
     property var isDay: it => true
+    property int selected: -1
+    property int nowIndex: -1
+
+    signal picked(int index)
+    signal shifted(int steps)
     readonly property real colW: items.length > 0 ? width / items.length : width
     readonly property real graphTop: Theme.s(58)
     readonly property real graphH: Theme.s(54)
@@ -39,6 +47,34 @@ Item {
     }
 
     implicitHeight: graphTop + graphH + Theme.s(44)
+
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => root.shifted(event.angleDelta.y > 0 || event.angleDelta.x > 0 ? -1 : 1)
+    }
+
+    // Column highlights under the curve: selection, then "now".
+    Repeater {
+        model: root.items.length
+
+        Rectangle {
+            required property int index
+
+            x: index * root.colW + 2
+            width: root.colW - 4
+            height: root.height
+            radius: 10
+            color: index === root.selected ? Qt.alpha(Theme.primary, 0.2) : index === root.nowIndex ? Qt.alpha(Theme.fg, 0.06) : "transparent"
+            border.width: index === root.nowIndex ? 1 : 0
+            border.color: Qt.alpha(Theme.fg, 0.1)
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: Theme.dur(90)
+                }
+            }
+        }
+    }
 
     Canvas {
         id: graph
@@ -113,6 +149,12 @@ Item {
             x: index * root.colW
             width: root.colW
             height: root.height
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.picked(col.index)
+            }
 
             PopupText {
                 anchors.horizontalCenter: parent.horizontalCenter

@@ -394,13 +394,13 @@ clear_name = ["c"] # greeter user row: type a new name
 # Bar popup extras on top of [keys.normal] (x / dd = dismiss: process
 # popups send SIGTERM, X = kill sends SIGKILL; y copies).
 [keys.popup]
-prev_page = ["H", "["] # calendar: month; media: seek -30 s
+prev_page = ["H", "["] # calendar: month; media: seek -30 s; weather: earlier
 next_page = ["L", "]"]
 next_track = ["n"] # media
 prev_track = ["p"]
 next_year = ["J"] # calendar
 prev_year = ["K"]
-today = ["t"]
+today = ["t"] # calendar: today; weather: reset selection and forecast scroll
 week_numbers = ["w"]
 play_pause = ["Space"]
 volume_up = ["+", "="]

@@ -1,14 +1,19 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell
 import qs.components
 import qs.services
 import qs.theme
 import "../../../services/weather.js" as W
 
 // Weather in the DMS layout: current conditions at a glance (top left), the
-// details (top right), then the next 8 hours and 7 days as horizontal strips
-// over smoothed temperature curves. Units follow [weather] units.
+// details (top right), then 8 hours and 7 days as horizontal strips over
+// smoothed temperature curves. Units follow [weather] units.
+// Keys: j/k pick a row (details ×2, hourly, daily), h/l a cell, Enter copies
+// it; H/L move the selected forecast (both when none) later/earlier in time
+// (the current hour/day keeps a faint outline); t resets. Click selects too,
+// the wheel over a strip moves it.
 // `/` (or clicking the place name) searches for another place: type, j/k,
 // Enter uses it for weather and the bar clock; the first row goes back to
 // automatic location. Esc leaves the search.
@@ -44,12 +49,98 @@ BarPopup {
         placeField.forceActiveFocus();
     }
 
+    // Selection: "" | "d0" | "d1" (detail rows) | "hourly" | "daily", and a column.
+    property string selSec: ""
+    property int selCol: 0
+    property int hourOff: 0
+    property int dayOff: 0
+    property string copied: ""
+    readonly property var rowsOrder: ["d0", "d1", "hourly", "daily"]
+    readonly property var hourItems: Weather.hourly.slice(hourOff, hourOff + 8)
+    readonly property var dayItems: Weather.daily.slice(dayOff, dayOff + 7)
+    readonly property var detailItems: Weather.ready ? [["Feels", Math.round(c.apparent) + "°"], ["Wind", fmt(c.wind, imperial ? " mph" : " km/h", 0) + " " + W.compass(c.windDir)], ["UV", fmt(c.uv, "", 1)], ["Clouds", fmt(c.cloud, "%", 0)], ["Humid", fmt(c.humidity, "%", 0)], ["Press", fmt(c.pressure, " hPa", 0)], ["Vis", isNaN(c.visibility) ? "—" : imperial ? (c.visibility / 5280).toFixed(1) + " mi" : (c.visibility / 1000).toFixed(1) + " km"], ["Sun", today ? clock(today.sunrise) + "–" + clock(today.sunset) : "—"]] : []
+
+    function colsOf(sec: string): int {
+        return sec === "hourly" ? hourItems.length : sec === "daily" ? dayItems.length : 4;
+    }
+
+    function moveRow(d: int): void {
+        const i = rowsOrder.indexOf(selSec);
+        selSec = rowsOrder[i < 0 ? (d > 0 ? 0 : rowsOrder.length - 1) : Math.max(0, Math.min(rowsOrder.length - 1, i + d))];
+        selCol = Math.min(selCol, colsOf(selSec) - 1);
+    }
+
+    function shift(sec: string, d: int): void {
+        if (sec === "hourly")
+            hourOff = Math.max(0, Math.min(Math.max(0, Weather.hourly.length - 8), hourOff + d));
+        else if (sec === "daily")
+            dayOff = Math.max(0, Math.min(Math.max(0, Weather.daily.length - 7), dayOff + d));
+    }
+
+    // h/l; in a forecast row, stepping past an edge scrolls it.
+    function moveCol(d: int): void {
+        if (selSec === "")
+            moveRow(1);
+        const n = colsOf(selSec), next = selCol + d;
+        if ((selSec === "hourly" || selSec === "daily") && (next < 0 || next >= n))
+            shift(selSec, next < 0 ? next : next - n + 1);
+        selCol = Math.max(0, Math.min(n - 1, next));
+    }
+
+    function reset(): void {
+        selSec = "";
+        selCol = 0;
+        hourOff = 0;
+        dayOff = 0;
+    }
+
+    function selectedText(): string {
+        if (selSec === "d0" || selSec === "d1") {
+            const d = detailItems[(selSec === "d1" ? 4 : 0) + selCol];
+            return d ? d[0] + ": " + d[1] : "";
+        }
+        const it = selSec === "hourly" ? hourItems[selCol] : selSec === "daily" ? dayItems[selCol] : null;
+        if (!it)
+            return "";
+        const rain = it.precipProb > 0 ? ", rain " + it.precipProb + "%" : "";
+        return selSec === "hourly" ? day(it.time.slice(0, 10)) + " " + it.time.slice(11, 16) + ": " + Math.round(it.temp) + deg + ", " + Weather.describe(it.code) + rain : day(it.date) + " " + it.date + ": " + Math.round(it.max) + "° / " + Math.round(it.min) + deg + ", " + Weather.describe(it.code) + rain;
+    }
+
+    function copySelected(): void {
+        const t = selectedText();
+        if (t === "")
+            return;
+        Quickshell.clipboardText = t;
+        copied = "Copied: " + t;
+        copiedTimer.restart();
+    }
+
     function key(name: string, count: int): bool {
         if (name === "insert") {
             openSearch();
             return true;
         }
-        return false;
+        if (searching)
+            return false;
+        if (name === "down" || name === "up")
+            moveRow(name === "down" ? count : -count);
+        else if (name === "left" || name === "right")
+            moveCol(name === "right" ? count : -count);
+        else if (name === "first" || name === "last") {
+            if (selSec === "")
+                moveRow(1);
+            selCol = name === "first" ? 0 : colsOf(selSec) - 1;
+        } else if (name === "prev_page" || name === "next_page") {
+            const d = name === "next_page" ? count : -count;
+            for (const sec of (selSec === "hourly" || selSec === "daily" ? [selSec] : ["hourly", "daily"]))
+                shift(sec, d);
+        } else if (name === "today")
+            reset();
+        else if (name === "activate")
+            copySelected();
+        else
+            return false;
+        return true;
     }
 
     function activate(i: int): void {
@@ -60,11 +151,31 @@ BarPopup {
         nav.mode = "normal";
     }
 
-    width: Theme.s(640)
+    width: Theme.s(680)
     count: searching ? places.length : 0
     hasInput: searching
     spacing: Theme.s(14)
     hints: [
+        {
+            action: "down",
+            label: "select"
+        },
+        {
+            action: "activate",
+            label: "copy"
+        },
+        {
+            action: "next_page",
+            label: "later"
+        },
+        {
+            action: "prev_page",
+            label: "earlier"
+        },
+        {
+            action: "today",
+            label: "reset"
+        },
         {
             action: "insert",
             label: "change place"
@@ -82,6 +193,13 @@ BarPopup {
             if (root.nav.mode === "normal" && root.places.length === 0)
                 root.searching = false;
         }
+    }
+
+    Timer {
+        id: copiedTimer
+
+        interval: 2500
+        onTriggered: root.copied = ""
     }
 
     Timer {
@@ -166,7 +284,7 @@ BarPopup {
 
         // at a glance
         Item {
-            width: parent.width / 2
+            width: parent.width * 0.4
             height: parent.height
 
             Row {
@@ -179,7 +297,7 @@ BarPopup {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Weather.ready ? Weather.icon(root.c.code, root.c.isDay) : ""
                     color: Weather.ready ? Weather.color(root.c.code, root.c.isDay) : Theme.fg
-                    size: 34
+                    size: 68
                 }
 
                 Column {
@@ -187,27 +305,28 @@ BarPopup {
 
                     PopupText {
                         text: Weather.ready ? Math.round(root.c.temp) + root.deg : ""
-                        size: 20
+                        size: 40
                         font.bold: true
                     }
 
                     PopupText {
                         text: Weather.ready ? Weather.describe(root.c.code) : ""
+                        size: 4
                     }
 
                     PopupText {
                         visible: root.today !== null
                         text: root.today ? "↑" + Math.round(root.today.max) + "°  ↓" + Math.round(root.today.min) + "°" : ""
                         color: Theme.muted
-                        size: -1
+                        size: 2
                     }
                 }
             }
         }
 
-        // details: two columns of KEY over value
+        // details: four columns of KEY over value
         Item {
-            width: parent.width / 2
+            width: parent.width * 0.6
             height: parent.height
 
             Column {
@@ -219,10 +338,11 @@ BarPopup {
                 // Place name; click (or /) to change it.
                 PopupText {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "\u{F034E} " + (Location.city || "Unknown location")
+                    text: "\u{F034E} " + (Location.city || "Unknown location").toUpperCase()
                     color: cityMouse.containsMouse ? Theme.primary : Theme.fg
                     font.bold: true
-                    size: 4
+                    font.letterSpacing: 1
+                    size: 6
 
                     MouseArea {
                         id: cityMouse
@@ -237,33 +357,57 @@ BarPopup {
 
                 Grid {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    columns: 2
-                    columnSpacing: Theme.s(12)
-                    rowSpacing: Theme.s(8)
+                    columns: 4
+                    columnSpacing: Theme.s(4)
+                    rowSpacing: Theme.s(6)
 
                     Repeater {
-                        model: Weather.ready ? [["Feels", Math.round(root.c.apparent) + "°"], ["Humid", root.fmt(root.c.humidity, "%", 0)], ["Wind", root.fmt(root.c.wind, root.imperial ? " mph" : " km/h", 0) + " " + W.compass(root.c.windDir)], ["Pressure", root.fmt(root.c.pressure, " hPa", 0)], ["UV index", root.fmt(root.c.uv, "", 1)], ["Clouds", root.fmt(root.c.cloud, "%", 0)], ["Vis", isNaN(root.c.visibility) ? "—" : root.imperial ? (root.c.visibility / 5280).toFixed(1) + " mi" : (root.c.visibility / 1000).toFixed(1) + " km"], ["Sun", root.today ? root.clock(root.today.sunrise) + " · " + root.clock(root.today.sunset) : "—"]] : []
+                        model: root.detailItems
 
-                        Column {
+                        Rectangle {
                             id: cell
 
                             required property var modelData
+                            required property int index
+                            readonly property bool isSel: root.selSec === (index < 4 ? "d0" : "d1") && root.selCol === index % 4
 
-                            width: Theme.s(124)
+                            width: Theme.s(96)
+                            height: cellCol.implicitHeight + Theme.s(8)
+                            radius: 8
+                            color: isSel ? Qt.alpha(Theme.primary, 0.2) : cellMouse.containsMouse ? Qt.alpha(Theme.primary, 0.1) : "transparent"
 
-                            PopupText {
+                            Column {
+                                id: cellCol
+
+                                anchors.centerIn: parent
                                 width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                text: cell.modelData[0].toUpperCase()
-                                color: Theme.muted
-                                font.bold: true
-                                size: -3
+
+                                PopupText {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: cell.modelData[0].toUpperCase()
+                                    color: Theme.muted
+                                    font.bold: true
+                                    size: -3
+                                }
+
+                                PopupText {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: cell.modelData[1]
+                                }
                             }
 
-                            PopupText {
-                                width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                text: cell.modelData[1]
+                            MouseArea {
+                                id: cellMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.selSec = cell.index < 4 ? "d0" : "d1";
+                                    root.selCol = cell.index % 4;
+                                }
                             }
                         }
                     }
@@ -274,29 +418,52 @@ BarPopup {
 
     PopupSection {
         visible: Weather.ready && !root.searching
-        text: "NEXT 8 HOURS"
+        text: "\u{F0150}  Hourly"
     }
 
     ForecastStrip {
         visible: Weather.ready && !root.searching
         width: root.width
-        items: Weather.hourly.slice(0, 8)
-        label: it => it.time.slice(11, 16)
+        items: root.hourItems
+        label: it => it === Weather.hourly[0] ? "Now" : it.time.slice(11, 16)
         high: it => it.temp
         isDay: it => it.isDay
+        nowIndex: -root.hourOff
+        selected: root.selSec === "hourly" ? root.selCol : -1
+        onPicked: i => {
+            root.selSec = "hourly";
+            root.selCol = i;
+        }
+        onShifted: d => root.shift("hourly", d)
     }
 
     PopupSection {
         visible: Weather.ready && !root.searching
-        text: "7 DAYS"
+        text: "\u{F00ED}  Daily"
     }
 
     ForecastStrip {
         visible: Weather.ready && !root.searching
         width: root.width
-        items: Weather.daily
+        items: root.dayItems
         label: it => root.day(it.date)
         high: it => it.max
         low: it => it.min
+        nowIndex: -root.dayOff
+        selected: root.selSec === "daily" ? root.selCol : -1
+        onPicked: i => {
+            root.selSec = "daily";
+            root.selCol = i;
+        }
+        onShifted: d => root.shift("daily", d)
+    }
+
+    PopupText {
+        visible: root.copied !== ""
+        width: root.width
+        elide: Text.ElideRight
+        text: root.copied
+        color: Theme.muted
+        size: -1
     }
 }

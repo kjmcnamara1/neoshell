@@ -114,14 +114,14 @@ TestCase {
         f.current.time = "2026-12-04T00:00";
         f.hourly.time = [];
         f.daily.time = [];
-        for (let i = 0; i < 48; i++)
-            f.hourly.time.push("2026-12-0" + (4 + Math.floor(i / 24)) + "T" + String(i % 24).padStart(2, "0") + ":00");
-        for (let i = 0; i < 9; i++)
-            f.daily.time.push("2026-12-" + String(4 + i).padStart(2, "0"));
+        for (let i = 0; i < 100; i++)
+            f.hourly.time.push(new Date(Date.UTC(2026, 11, 4, i)).toISOString().slice(0, 16));
+        for (let i = 0; i < 20; i++)
+            f.daily.time.push(new Date(Date.UTC(2026, 11, 4 + i)).toISOString().slice(0, 10));
         const r = W.parseForecast(JSON.stringify(f));
-        compare(r.hourly.length, 24);
-        compare(r.hourly[23].time, "2026-12-04T23:00");
-        compare(r.daily.length, 7);
+        compare(r.hourly.length, 72);
+        compare(r.hourly[71].time, "2026-12-06T23:00");
+        compare(r.daily.length, 14);
     }
 
     function test_parseForecastErrors() {
