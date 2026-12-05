@@ -7,7 +7,7 @@ import Quickshell.Services.Pipewire
 import qs.config
 
 // Microphone / camera use and a soft kill switch.
-// In use: a PipeWire capture stream that is not a monitor (cava, meters), or
+// In use: a PipeWire capture stream that is not a monitor or meter, or
 // any of our processes holding /dev/video* (fuser, every 3 s).
 // Blocked (ShellState `privacyBlock`, survives restarts): every audio source
 // is kept muted, and with [privacy] blockCamera WirePlumber's camera monitors
@@ -18,7 +18,9 @@ Singleton {
     id: root
 
     readonly property var captureStreams: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio) // qmllint disable missing-property
-    readonly property var micStreams: captureStreams.filter(n => n.ready && n.properties["stream.capture.sink"] !== "true" && !String(n.properties["media.class"] || "").includes("Video"))
+    // Not monitors (cava, sink meters) and not peak meters (stream.monitor:
+    // Quickshell's own level bars, pavucontrol).
+    readonly property var micStreams: captureStreams.filter(n => n.ready && n.properties["stream.capture.sink"] !== "true" && n.properties["stream.monitor"] !== "true" && !String(n.properties["media.class"] || "").includes("Video"))
     readonly property var sources: Pipewire.nodes.values.filter(n => !n.isStream && !n.isSink && n.audio) // qmllint disable missing-property
     readonly property bool micInUse: micStreams.length > 0
     property bool cameraInUse: false

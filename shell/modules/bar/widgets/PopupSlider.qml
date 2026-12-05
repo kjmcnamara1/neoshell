@@ -2,6 +2,8 @@ import QtQuick
 import qs.theme
 
 // A 0–1 slider line in a bar popup; h/l adjust it through the popup's adjust().
+// `level` (0–1, < 0 = none) draws a live meter over the fill, scaled to the
+// set value so it never passes it (volume bars).
 Rectangle {
     id: root
 
@@ -10,6 +12,8 @@ Rectangle {
     property string detail: Math.round(value * 100) + "%"
     property bool selected: false
     property bool dim: false
+    property real level: -1
+    property color levelColor: Theme.accent2
 
     signal moved(real value)
     signal clicked
@@ -48,15 +52,29 @@ Rectangle {
         anchors.right: detailText.left
         anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        height: 6
-        radius: 3
+        height: root.level >= 0 ? 10 : 6
+        radius: height / 2
         color: Qt.alpha(Theme.fg, 0.15)
 
         Rectangle {
             width: parent.width * Math.max(0, Math.min(1, root.value))
             height: parent.height
             radius: parent.radius
-            color: root.dim ? Theme.muted : Theme.accent
+            color: root.dim ? Theme.muted : root.level >= 0 ? Qt.alpha(Theme.fg, 0.55) : Theme.accent
+        }
+
+        Rectangle {
+            visible: root.level >= 0 && !root.dim
+            width: parent.width * Math.max(0, Math.min(1, root.value)) * Math.max(0, Math.min(1, root.level))
+            height: parent.height
+            radius: parent.radius
+            color: root.levelColor
+
+            Behavior on width {
+                NumberAnimation {
+                    duration: 60
+                }
+            }
         }
 
         MouseArea {

@@ -359,6 +359,8 @@ random = ["r"]
 [keys.popup]
 prev_page = ["H", "["] # calendar: month; media: seek -30 s
 next_page = ["L", "]"]
+next_track = ["n"] # media
+prev_track = ["p"]
 next_year = ["J"] # calendar
 prev_year = ["K"]
 today = ["t"]
@@ -371,7 +373,7 @@ kill = ["X"]
 toggle = ["T"] # network: Wi-Fi radio; bluetooth/tailscale/vpn: power
 speedtest = ["s"]
 qr = ["Q"]
-pin = ["p"] # vpn: pin/unpin a server
+pin = ["P"] # vpn: pin/unpin a server
 
 # Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
 [keys.outputs]

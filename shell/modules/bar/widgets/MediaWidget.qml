@@ -2,9 +2,14 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Services.Mpris
+import qs.config
+import qs.services
 import qs.theme
 
-// Active MPRIS player (the first playing one, else the first); hidden when none.
+// Active MPRIS player (the first playing one, else the first); hidden when
+// none. Play/pause glyph (click toggles), cava bars (flat when paused or
+// muted) and the first `[bar] mediaTitle` characters of the title. Click
+// elsewhere opens every player with seek, volume and output device.
 BarWidget {
     id: root
 
@@ -12,23 +17,37 @@ BarWidget {
         const all = Mpris.players.values; // qmllint disable missing-property
         return all.find(p => p.isPlaying) ?? all[0] ?? null;
     }
+    readonly property int titleChars: Config.get("bar.mediaTitle", 10)
+    readonly property string title: player ? (player.trackTitle || player.identity) : ""
+    readonly property bool sinkMuted: Audio.sink !== null && Audio.sink.audio !== null && Audio.sink.audio.muted
 
     shown: player !== null
 
     popup: Component {
-        MediaPopup {
-            widget: root
-        }
+        MediaPopup {}
     }
 
     BarText {
         glyph: true
-        text: String.fromCodePoint(root.player && root.player.isPlaying ? 0xF040A : 0xF03E4) // play / pause
+        text: String.fromCodePoint(root.player && root.player.isPlaying ? 0xF03E4 : 0xF040A) // pause / play
         color: Theme.accent
+
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -4
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (root.player && root.player.canTogglePlaying)
+                root.player.togglePlaying()
+        }
+    }
+
+    CavaBars {
+        anchors.verticalCenter: parent.verticalCenter
+        active: root.player !== null && root.player.isPlaying && !root.sinkMuted && root.visible
+        maxHeight: Math.round((root.bar ? root.bar.barHeight : 40) * 0.4)
     }
 
     BarText {
-        width: Math.min(implicitWidth, 260)
-        text: root.player ? [root.player.trackArtist, root.player.trackTitle || root.player.identity].filter(s => s).join(" – ") : ""
+        text: root.title.length > root.titleChars ? root.title.slice(0, root.titleChars).trim() + "…" : root.title
     }
 }
