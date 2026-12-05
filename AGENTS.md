@@ -27,6 +27,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - quickshell logs a Qt 6.12.0-vs-6.12.1 build mismatch warning. It's harmless unless crashes appear (then rebuild quickshell).
 
 ## Gotchas
+- New or changed IPC functions and `nsh` subcommands go in `docs/cli.md` (`tests/test_docs_cli.py` checks every IPC function is there).
 - `IpcHandler` functions need typed args **and** return type (`string int bool real color void`), or they silently don't register. Check with `nsh ipc show`.
 - Calling qs directly, put `--` before the target (`qs -p … ipc call -- osd show …`), or a function named `show` is parsed as `ipc show`. `bin/nsh` already does this.
 - Singletons are created on first use, so one that owns an `IpcHandler` must be listed in `shell.qml`'s `services`, or its target never exists.

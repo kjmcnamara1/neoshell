@@ -15,6 +15,7 @@ another shell owning those services). The greeter is not installed by default.
 - Contributor/agent notes: `AGENTS.md`
 - Dev: `mise trust && mise install`, then `mise run check`, `mise run run`
 - Config: `~/.config/neoshell/config.toml` (every option documented in `shell/config/defaults.toml`)
+- CLI and IPC: `docs/cli.md` (every `nsh` subcommand and IPC function)
 
 `helpers/aiquotas/` is vendored MIT code from agneswd/dms-ai-quotas (see its `VENDORED.md`).
 Licensed MIT, see `LICENSE`.
