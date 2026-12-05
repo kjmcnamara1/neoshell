@@ -379,7 +379,7 @@ BarPopup {
             }
 
             PopupSection {
-                visible: (rowItem.r.kind === "device" && rowItem.index === 0) || (rowItem.r.kind === "speedtest" && root.rows[rowItem.index - 1].kind !== "speedtest")
+                visible: (rowItem.r.kind === "device" && rowItem.index === 0) || (rowItem.r.kind === "speedtest" && rowItem.index > 0)
                 text: rowItem.r.kind === "device" ? "INTERFACES" : ""
             }
 
