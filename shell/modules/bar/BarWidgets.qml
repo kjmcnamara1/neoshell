@@ -10,6 +10,9 @@ QtObject {
 
     property var bar: null
 
+    property Component battery: BatteryWidget {
+        bar: registry.bar
+    }
     property Component vpn: VpnWidget {
         bar: registry.bar
     }

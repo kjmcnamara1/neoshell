@@ -304,14 +304,12 @@ BarPopup {
     // Details of the active connection.
     Card {
         width: root.width
-        height: details.implicitHeight + 28
+        height: details.implicitHeight + 2 * padding
 
         Column {
             id: details
 
-            x: 12
-            y: 10
-            width: parent.width - 24
+            width: parent.width
             spacing: 3
 
             Row {

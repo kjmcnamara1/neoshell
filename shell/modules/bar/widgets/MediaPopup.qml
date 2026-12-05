@@ -162,7 +162,7 @@ BarPopup {
             readonly property var sink: root.sinkOf(stream)
 
             width: root.width
-            height: col.implicitHeight + 20
+            height: col.implicitHeight + 2 * padding
             selected: root.current === index
 
             MouseArea {
@@ -173,9 +173,7 @@ BarPopup {
             Column {
                 id: col
 
-                x: 12
-                y: 10
-                width: parent.width - 24
+                width: parent.width
                 spacing: 4
 
                 Row {

@@ -101,6 +101,8 @@ cpuWarn = 0.7
 cpuUrgent = 0.9
 memWarn = 0.75
 memUrgent = 0.9
+batteryWarn = 25 # % left: battery turns warn colour
+batteryUrgent = 10 # %: urgent colour
 mediaTitle = 10 # characters of the track title shown next to the visualiser
 updatesInterval = 60 # minutes between update checks (pacman/AUR via yay, mise tools)
 
