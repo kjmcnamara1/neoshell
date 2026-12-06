@@ -428,8 +428,9 @@ clear_name = ["c"] # greeter user row: type a new name
 [keys.popup]
 prev_page = ["H", "["] # calendar: month; media: seek -30 s; weather: earlier
 next_page = ["L", "]"]
-next_track = ["n"] # media
+next_track = ["n"] # media: next/previous track (MPRIS players only)
 prev_track = ["p"]
+mute = ["m"] # media: mute the selected stream
 next_year = ["J"] # calendar
 prev_year = ["K"]
 today = ["t"] # calendar: today; weather: reset selection and forecast scroll

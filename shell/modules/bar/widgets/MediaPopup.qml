@@ -1,16 +1,18 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import qs.services
 import qs.theme
 
 // Every playback source as a card: MPRIS players first, then PipeWire
-// playback streams no player owns (games, browsers without MPRIS, …). j/k
+// playback streams no player owns (games, browsers without MPRIS, …) that were
+// audible lately or are muted. MediaStreams pairs players with streams. j/k
 // selects one. Space play/pause, h/l seek ∓5 s, H/L ∓30 s, n/p next/previous
-// track (players), +/- volume, Enter moves its audio to the next output
-// device. Volume is the source's PipeWire stream when found, else MPRIS.
+// track (players), +/- volume, m mutes its stream, Enter (or l on the list)
+// lists every output device, Enter on one moves its audio there, h closes the
+// list. Volume is the source's PipeWire stream when found, else MPRIS.
 BarPopup {
     id: root
 
@@ -18,34 +20,44 @@ BarPopup {
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio) // qmllint disable missing-property
     // [{player (or null), stream (or null)}]
     readonly property var entries: {
-        const owned = players.map(p => streamOf(p));
+        const owned = players.map(p => MediaStreams.streamOf(p));
         return players.map((p, i) => ({
                     player: p,
                     stream: owned[i]
-                })).concat(streams.filter(st => owned.indexOf(st) < 0).map(st => ({
+                })).concat(streams.filter(st => owned.indexOf(st) < 0 && MediaStreams.shown(st)).map(st => ({
                     player: null,
                     stream: st
                 })));
     }
-    readonly property var entry: entries[current] ?? null
-    readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio) // qmllint disable missing-property
+    property var expanded: null // player (or stream) whose output list is open
+    // [{entry: index into entries, sink: null for the card, else an output row}]
+    readonly property var rows: {
+        const out = [];
+        entries.forEach((e, i) => {
+            out.push({
+                entry: i,
+                sink: null
+            });
+            if ((e.player ?? e.stream) === expanded)
+                for (const s of outputs)
+                    out.push({
+                        entry: i,
+                        sink: s
+                    });
+        });
+        return out;
+    }
+    readonly property var row: rows[current] ?? null
+    readonly property var entry: row ? entries[row.entry] : null
+    readonly property var sinks: MediaStreams.sinks
+    readonly property var outputs: ["default"].concat(sinks) // "default": follow the default sink
 
-    // The playback stream of a player, matched on application name/binary.
-    function streamOf(p: var): var {
-        if (!p)
-            return null;
-        const keys = [p.identity, p.desktopEntry, p.dbusName.replace("org.mpris.MediaPlayer2.", "").split(".")[0]].filter(s => s).map(s => String(s).toLowerCase());
-        return streams.find(n => {
-            const names = [n.properties["application.name"], n.properties["application.process.binary"], n.properties["application.id"]].filter(s => s).map(s => String(s).toLowerCase());
-            return names.some(a => keys.some(k => a.includes(k) || k.includes(a)));
-        }) ?? null;
+    function outName(o: var): string {
+        return o === "default" ? "default" : o.name;
     }
 
-    function sinkOf(stream: var): var {
-        if (!stream)
-            return null;
-        const target = String(stream.properties["target.object"] || stream.properties["node.target"] || "");
-        return sinks.find(s => s.name === target || String(s.id) === target) ?? null;
+    function rowOf(i: int): int {
+        return rows.findIndex(r => r.entry === i && !r.sink);
     }
 
     function seek(p: var, s: real): void {
@@ -61,14 +73,19 @@ BarPopup {
             p.volume = Math.max(0, Math.min(1, p.volume + d));
     }
 
-    // Move the player's stream to the next sink (pipewire-pulse does the move).
-    function nextOutput(e: var): void {
-        const st = e ? e.stream : null;
-        if (!st || sinks.length === 0)
+    function mute(e: var): void {
+        if (e && e.stream && e.stream.audio)
+            e.stream.audio.muted = !e.stream.audio.muted;
+    }
+
+    function toggleOutputs(i: int): void {
+        const e = entries[i], k = e ? e.player ?? e.stream : null;
+        if (!k)
             return;
-        const cur = sinks.indexOf(sinkOf(st));
-        const next = sinks[(cur + 1) % sinks.length];
-        Quickshell.execDetached(["sh", "-c", 'idx=$(pactl -f json list sink-inputs | jq -r --arg id "$1" \'.[] | select(.properties["object.id"] == $id) | .index\' | head -1); [ -n "$idx" ] && pactl move-sink-input "$idx" "$2"', "sh", String(st.id), next.name]);
+        expanded = expanded === k ? null : k;
+        // Opening lands on the current output; closing returns to the card.
+        const now = MediaStreams.outputOf(e.player, e.stream);
+        current = rowOf(i) + 1 + (expanded ? outputs.findIndex(o => outName(o) === now) : -1);
     }
 
     function key(name: string, count: int): bool {
@@ -77,6 +94,14 @@ BarPopup {
             return false;
         if (name === "volume_up" || name === "volume_down")
             volume(e, (name === "volume_up" ? 0.05 : -0.05) * count);
+        else if (name === "mute")
+            mute(e);
+        else if (name === "left" && row.sink)
+            toggleOutputs(row.entry);
+        else if (name === "right" && row.sink)
+            activate(current);
+        else if (row.sink)
+            return false;
         else if (!p)
             return false;
         else if (name === "play_pause" && p.canTogglePlaying)
@@ -93,12 +118,18 @@ BarPopup {
     }
 
     function activate(i: int): void {
-        nextOutput(entries[i]);
+        const r = rows[i];
+        if (!r)
+            return;
+        if (r.sink)
+            MediaStreams.choose(entries[r.entry].player, entries[r.entry].stream, outName(r.sink));
+        toggleOutputs(r.entry);
     }
 
     function adjust(i: int, delta: int): void {
-        if (entries[i] && entries[i].player)
-            seek(entries[i].player, 5 * delta);
+        const r = rows[i], p = r && !r.sink ? entries[r.entry].player : null;
+        if (p)
+            seek(p, 5 * delta);
     }
 
     function time(s: real): string {
@@ -107,7 +138,7 @@ BarPopup {
     }
 
     width: Theme.s(440)
-    count: entries.length
+    count: rows.length
     hints: [
         {
             action: "play_pause",
@@ -126,6 +157,10 @@ BarPopup {
             label: "volume"
         },
         {
+            action: "mute",
+            label: "mute"
+        },
+        {
             action: "next_track",
             label: "next"
         },
@@ -135,7 +170,7 @@ BarPopup {
         },
         {
             action: "activate",
-            label: "output device"
+            label: "outputs"
         },
         {
             action: "close",
@@ -145,6 +180,15 @@ BarPopup {
 
     PwObjectTracker {
         objects: root.streams.concat(root.sinks)
+    }
+
+    // Whether streams follow the default sink lives in PipeWire metadata; poll while open.
+    Timer {
+        running: true
+        repeat: true
+        interval: 3000
+        triggeredOnStart: true
+        onTriggered: MediaStreams.refreshPins()
     }
 
     // MPRIS does not push position; poll while open.
@@ -175,16 +219,18 @@ BarPopup {
             required property int index
             readonly property var player: modelData.player
             readonly property var stream: modelData.stream
-            readonly property var sink: root.sinkOf(stream)
+            readonly property string output: MediaStreams.outputOf(player, stream) // "default", a sink name or ""
+            readonly property var sink: root.sinks.find(n => n.name === output) ?? (output === "default" ? Pipewire.defaultAudioSink : null)
             readonly property string streamName: stream ? String(stream.properties["application.name"] || stream.description || stream.name) : ""
+            readonly property int row: root.rowOf(index)
 
             width: root.width
             height: col.implicitHeight + 2 * padding
-            selected: root.current === index
+            selected: root.current === row
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: root.current = card.index
+                onClicked: root.current = card.row
             }
 
             Column {
@@ -249,8 +295,10 @@ BarPopup {
                     bleed: 0
                     width: parent.width
                     visible: card.stream !== null || (card.player !== null && card.player.volumeSupported)
-                    glyph: String.fromCodePoint(0xF057E)
+                    glyph: String.fromCodePoint(dim ? 0xF0581 : 0xF057E)
+                    dim: card.stream !== null && card.stream.audio !== null && card.stream.audio.muted
                     value: card.stream && card.stream.audio ? Math.min(1, card.stream.audio.volume) : card.player ? card.player.volume : 0
+                    onClicked: root.mute(card.modelData)
                     onMoved: v => {
                         if (card.stream && card.stream.audio)
                             card.stream.audio.volume = v;
@@ -262,11 +310,33 @@ BarPopup {
                 PopupRow {
                     bleed: 0
                     width: parent.width
-                    visible: card.stream !== null
+                    visible: card.stream !== null || card.player !== null
                     glyph: String.fromCodePoint(0xF04C3)
-                    label: card.sink ? (card.sink.description || card.sink.name) : "Default output"
+                    readonly property string sinkName: card.sink ? (card.sink.description || card.sink.nickname || card.sink.name) : ""
+
+                    label: card.output === "default" || !sinkName ? "Default output" + (sinkName ? "  ·  " + sinkName : "") : sinkName
                     chevron: true
-                    onClicked: root.nextOutput(card.modelData)
+                    onClicked: root.toggleOutputs(card.index)
+                }
+
+                Repeater {
+                    model: (card.player ?? card.stream) === root.expanded ? root.outputs : []
+
+                    PopupRow {
+                        required property var modelData
+                        required property int index
+                        readonly property var node: modelData === "default" ? Pipewire.defaultAudioSink : modelData
+                        readonly property string nodeName: node ? (node.description || node.nickname || node.name) : ""
+
+                        bleed: 0
+                        indent: 24
+                        glyph: String.fromCodePoint(0xF04C3)
+                        label: modelData === "default" ? "Default output" + (nodeName ? "  ·  " + nodeName : "") : nodeName
+                        active: root.outName(modelData) === card.output
+                        detail: active ? "current" : ""
+                        selected: root.current === card.row + 1 + index
+                        onClicked: root.activate(card.row + 1 + index)
+                    }
                 }
             }
         }

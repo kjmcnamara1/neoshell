@@ -471,8 +471,9 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 | -------------- | ------------ | ------------------------------------------------------------- |
 | `prev_page`    | `["H", "["]` | Calendar: month; media: seek -30 s; weather: earlier          |
 | `next_page`    | `["L", "]"]` | Next page                                                     |
-| `next_track`   | `["n"]`      | Media                                                         |
+| `next_track`   | `["n"]`      | Media: next/previous track (MPRIS players only)               |
 | `prev_track`   | `["p"]`      | Prev track                                                    |
+| `mute`         | `["m"]`      | Media: mute the selected stream                               |
 | `next_year`    | `["J"]`      | Calendar                                                      |
 | `prev_year`    | `["K"]`      | Prev year                                                     |
 | `today`        | `["t"]`      | Calendar: today; weather: reset selection and forecast scroll |
