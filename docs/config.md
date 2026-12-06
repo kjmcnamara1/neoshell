@@ -231,7 +231,7 @@ Idle stages (`nsh idle status|inhibit true|toggleInhibit`): dim → lock → dpm
 
 | Key            | Default                                                             | Description                                                                                                                               |
 | -------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `dim`          | `30`                                                                | Seconds of idle before each stage, counted from the previous stage (0 = off). `dim` is how long before the lock the screens start to dim. |
+| `dim`          | `5`                                                                 | Seconds of idle before each stage, counted from the previous stage (0 = off). `dim` is how long before the lock the screens start to dim. |
 | `lock`         | `300`                                                               | See `dim`.                                                                                                                                |
 | `dpms`         | `300`                                                               | After lock                                                                                                                                |
 | `suspend`      | `1200`                                                              | After dpms                                                                                                                                |
