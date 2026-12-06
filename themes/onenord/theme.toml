@@ -4,13 +4,11 @@ mode = "dark"
 bg = "#2E3440"
 surface = "#3B4252"
 overlay = "#4C566A"
-fg = "#C8D0E0"
+fg = "#E5E9F0"
 muted = "#919CB4"
+primary = "#81A1C1" # selection, focus rings, the open popup's widget
 accent = "#88C0D0"
-# selection, focus rings, the open popup's widget
-primary = "#81A1C1"
-# secondary highlights (active workspace, weekends, mode chips)
-accent2 = "#EBCB8B"
+accent2 = "#EBCB8B" # secondary highlights (active workspace, weekends, mode chips)
 info = "#B48EAD"
 ok = "#A3BE8C"
 warn = "#D08F70"
