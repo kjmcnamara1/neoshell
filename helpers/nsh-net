@@ -7,11 +7,12 @@
   nsh-net device DEV up|down
   nsh-net radio on|off      Wi-Fi radio
   nsh-net qr SSID OUT.png   QR code to join SSID (qrencode)
-  nsh-net speedtest         download/upload Mbps and latency (Ookla CLI, else Cloudflare)
+  nsh-net speedtest         download/upload Mbps and latency (fast.com)
 Every command prints one JSON object with "ok"; failures carry "error".
 """
 
 import concurrent.futures
+import http.client
 import json
 import os
 import re
@@ -19,12 +20,15 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 
 DEVICE_TYPES = ("ethernet", "wifi")
 
 
 def nmcli(*args, check=True, stdin=None, timeout=30):
-    p = subprocess.run(["nmcli", *args], input=stdin, capture_output=True, text=True, timeout=timeout, check=False)
+    p = subprocess.run(
+        ["nmcli", *args], input=stdin, capture_output=True, text=True, timeout=timeout, check=False
+    )
     if check and p.returncode != 0:
         raise RuntimeError((p.stderr or p.stdout).strip() or f"nmcli exited {p.returncode}")
     return p.stdout
@@ -88,7 +92,7 @@ def read_int(path):
     try:
         with open(path) as f:
             return int(f.read().strip())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return 0
 
 
@@ -96,7 +100,9 @@ def ping_ms(host):
     if not host:
         return None
     try:
-        p = subprocess.run(["ping", "-c1", "-W1", "-n", host], capture_output=True, text=True, timeout=3, check=False)
+        p = subprocess.run(
+            ["ping", "-c1", "-W1", "-n", host], capture_output=True, text=True, timeout=3, check=False
+        )
     except subprocess.TimeoutExpired:
         return None
     m = re.search(r"time=([\d.]+)", p.stdout)
@@ -105,7 +111,9 @@ def ping_ms(host):
 
 def device_details(dev):
     out = {}
-    for line in nmcli("-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP6.ADDRESS,GENERAL.HWADDR", "device", "show", dev, check=False).splitlines():
+    for line in nmcli(
+        "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP6.ADDRESS,GENERAL.HWADDR", "device", "show", dev, check=False
+    ).splitlines():
         key, _, val = line.partition(":")
         val = val.replace("\\:", ":")
         if key.startswith("IP4.ADDRESS") and "ip4" not in out:
@@ -141,7 +149,20 @@ def status():
     radio = nmcli("-t", "radio", "wifi", check=False).strip() == "enabled"
     wifi = []
     if radio and any(d["type"] == "wifi" for d in devices):
-        wifi = parse_wifi(nmcli("-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY,FREQ,CHAN,BSSID", "device", "wifi", "list", "--rescan", "no", check=False), known)
+        wifi = parse_wifi(
+            nmcli(
+                "-t",
+                "-f",
+                "IN-USE,SSID,SIGNAL,SECURITY,FREQ,CHAN,BSSID",
+                "device",
+                "wifi",
+                "list",
+                "--rescan",
+                "no",
+                check=False,
+            ),
+            known,
+        )
     primary = next((d for d in devices if d["connected"] and d.get("gateway")), None)
     return {
         "ok": True,
@@ -149,7 +170,10 @@ def status():
         "wifiRadio": radio,
         "devices": devices,
         "wifi": wifi,
-        "ping": {"gateway": ping_ms(primary.get("gateway") if primary else ""), "internet": ping_ms("1.1.1.1") if primary else None},
+        "ping": {
+            "gateway": ping_ms(primary.get("gateway") if primary else ""),
+            "internet": ping_ms("1.1.1.1") if primary else None,
+        },
     }
 
 
@@ -169,8 +193,12 @@ def wifi_qr_text(ssid, security, psk):
 def qr(ssid, out):
     if not shutil.which("qrencode"):
         raise RuntimeError("qrencode is not installed")
-    sec = nmcli("-s", "-g", "802-11-wireless-security.key-mgmt", "connection", "show", "id", ssid, check=False).strip()
-    psk = nmcli("-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", ssid, check=False).strip()
+    sec = nmcli(
+        "-s", "-g", "802-11-wireless-security.key-mgmt", "connection", "show", "id", ssid, check=False
+    ).strip()
+    psk = nmcli(
+        "-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", ssid, check=False
+    ).strip()
     if sec and not psk:
         raise RuntimeError(f"no saved password for {ssid} (NetworkManager would not reveal it)")
     text = wifi_qr_text(ssid, sec, psk)
@@ -183,7 +211,9 @@ def connect_with_password(ssid, password, known):
     """Join a secured network without the password in argv: make the profile,
     then hand the secret to `connection up` through passwd-file on stdin."""
     sec = ""
-    for line in nmcli("-t", "-f", "SSID,SECURITY", "device", "wifi", "list", "--rescan", "no", check=False).splitlines():
+    for line in nmcli(
+        "-t", "-f", "SSID,SECURITY", "device", "wifi", "list", "--rescan", "no", check=False
+    ).splitlines():
         f = split_terse(line)
         if len(f) >= 2 and f[0] == ssid:
             sec = f[1]
@@ -193,10 +223,21 @@ def connect_with_password(ssid, password, known):
     created = False
     if not known:
         key_mgmt = "sae" if "WPA3" in sec and "WPA2" not in sec else "wpa-psk"
-        nmcli("connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", key_mgmt)
+        nmcli(
+            "connection", "add", "type", "wifi", "con-name", ssid, "ssid", ssid, "wifi-sec.key-mgmt", key_mgmt
+        )
         created = True
     try:
-        nmcli("connection", "up", "id", ssid, "passwd-file", "/dev/stdin", stdin=f"802-11-wireless-security.psk:{password}\n", timeout=60)
+        nmcli(
+            "connection",
+            "up",
+            "id",
+            ssid,
+            "passwd-file",
+            "/dev/stdin",
+            stdin=f"802-11-wireless-security.psk:{password}\n",
+            timeout=60,
+        )
     except RuntimeError:
         if created:
             nmcli("connection", "delete", "id", ssid, check=False)
@@ -206,7 +247,17 @@ def connect_with_password(ssid, password, known):
 def curl_speed(args, stdin=None, max_time=15):
     """(download B/s, upload B/s, TCP connect s, bytes) of one curl transfer."""
     p = subprocess.run(
-        ["curl", "-sf", "-o", "/dev/null", "-w", "%{speed_download} %{speed_upload} %{time_namelookup} %{time_connect} %{size_download} %{size_upload}", "--max-time", str(max_time), *args],
+        [
+            "curl",
+            "-sf",
+            "-o",
+            "/dev/null",
+            "-w",
+            "%{speed_download} %{speed_upload} %{time_namelookup} %{time_connect} %{size_download} %{size_upload}",
+            "--max-time",
+            str(max_time),
+            *args,
+        ],
         input=stdin,
         capture_output=True,
         timeout=max_time + 10,
@@ -219,48 +270,90 @@ def curl_speed(args, stdin=None, max_time=15):
     return down, up, connect - dns, got + sent
 
 
-def parallel_mbps(make_args, streams=6, stdin=None):
-    """Aggregate Mbps of `streams` simultaneous transfers: one TCP stream
-    spends most of a short test in slow start and under-reads fast links."""
-    with concurrent.futures.ThreadPoolExecutor(streams) as pool:
-        t0 = time.monotonic()
-        res = list(pool.map(lambda _: curl_speed(make_args(), stdin=stdin), range(streams)))
-        wall = time.monotonic() - t0
-    return round(sum(r[3] for r in res) * 8 / wall / 1e6, 1)
+CHUNK = 25 * 1024 * 1024  # fast.com servers answer at most 25 MiB per request
 
 
-def ookla():
-    """Ookla's CLI (ookla-speedtest-bin) if that is what `speedtest` is."""
-    exe = shutil.which("speedtest")
-    if not exe:
-        return None
+def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
+    """Mbps over `seconds` of `streams` keep-alive connections per URL, each
+    repeating 25 MiB GETs (or POSTs) like fast.com; bytes in the first
+    `warmup` seconds (TCP slow start) are not counted."""
+    t0 = time.monotonic()
+    stop, start = t0 + seconds, t0 + warmup
+    body = os.urandom(CHUNK) if upload else b""
+
+    def stream(url):
+        u = urllib.parse.urlsplit(url)
+        conn = http.client.HTTPSConnection(u.netloc, timeout=10)
+        counted = 0
+        try:
+            while time.monotonic() < stop:
+                if upload:
+                    conn.putrequest("POST", u.path.replace("/speedtest", "/speedtest/range/0-0", 1) + "?" + u.query)
+                    conn.putheader("Content-Length", str(len(body)))
+                    conn.endheaders()
+                    view = memoryview(body)
+                    for i in range(0, len(view), 65536):
+                        if time.monotonic() >= stop:
+                            return counted
+                        conn.send(view[i : i + 65536])
+                        if time.monotonic() > start:
+                            counted += min(65536, len(view) - i)
+                    conn.getresponse().read()
+                else:
+                    conn.request("GET", u.path.replace("/speedtest", f"/speedtest/range/0-{CHUNK - 1}", 1) + "?" + u.query)
+                    resp = conn.getresponse()
+                    while chunk := resp.read(65536):
+                        if time.monotonic() > start:
+                            counted += len(chunk)
+                        if time.monotonic() >= stop:
+                            return counted
+        except (OSError, http.client.HTTPException):
+            pass  # a dropped stream keeps what it counted
+        finally:
+            conn.close()
+        return counted
+
+    jobs = [u for u in urls for _ in range(streams)]
+    with concurrent.futures.ThreadPoolExecutor(len(jobs)) as pool:
+        total = sum(pool.map(stream, jobs))
+    return round(total * 8 / (seconds - warmup) / 1e6, 1)
+
+
+def fast_targets():
+    """fast.com's test servers (Netflix OCAs) and the client's ISP/location,
+    with the API token fast.com's own page script carries."""
+    page = subprocess.run(["curl", "-sf", "--max-time", "10", "https://fast.com/"], capture_output=True, text=True, timeout=20, check=False).stdout
+    m = re.search(r"app-[0-9a-f]+\.js", page)
+    if not m:
+        raise RuntimeError("fast.com: page script not found")
+    js = subprocess.run(["curl", "-sf", "--max-time", "10", f"https://fast.com/{m.group(0)}"], capture_output=True, text=True, timeout=20, check=False).stdout
+    m = re.search(r'token:"([A-Za-z0-9]+)"', js)
+    if not m:
+        raise RuntimeError("fast.com: API token not found")
+    api = f"https://api.fast.com/netflix/speedtest/v2?https=true&token={m.group(1)}&urlCount=5"
+    out = subprocess.run(["curl", "-sf", "--max-time", "10", api], capture_output=True, text=True, timeout=20, check=False).stdout
     try:
-        if "Ookla" not in subprocess.run([exe, "--version"], check=False, capture_output=True, text=True, timeout=5).stdout:
-            return None  # python speedtest-cli has the same name, other flags
-        p = subprocess.run([exe, "--accept-license", "--accept-gdpr", "-f", "json"], check=False, capture_output=True, text=True, timeout=90)
-        d = json.loads(p.stdout)
-    except (subprocess.SubprocessError, OSError, ValueError):
-        return None
-    if "download" not in d:
-        return None
-    return {
-        "ok": True,
-        "down": round(d["download"]["bandwidth"] * 8 / 1e6, 1),
-        "up": round(d["upload"]["bandwidth"] * 8 / 1e6, 1),
-        "latency": round(d["ping"]["latency"]),
-        "server": d["server"]["location"],
-    }
+        d = json.loads(out)
+        urls = [t["url"] for t in d["targets"]]
+    except (ValueError, KeyError, TypeError) as e:
+        raise RuntimeError("fast.com: unexpected API answer") from e
+    if not urls:
+        raise RuntimeError("fast.com: no test servers")
+    return urls, d["targets"][0].get("location", {}).get("city", "")
 
 
 def speedtest():
-    res = ookla()
-    if res:
-        return res
-    base = "https://speed.cloudflare.com"
-    latency = min(curl_speed([f"{base}/__down?bytes=0"])[2] for _ in range(5))
-    down = parallel_mbps(lambda: [f"{base}/__down?bytes=50000000"])
-    up = parallel_mbps(lambda: ["--data-binary", "@-", f"{base}/__up"], stdin=os.urandom(25_000_000))
-    return {"ok": True, "down": down, "up": up, "latency": round(latency * 1000), "server": "Cloudflare"}
+    """fast.com: its 3 nearest servers, 3 streams each, 8 s down then 8 s up."""
+    urls, city = fast_targets()
+    urls = urls[:3]
+    latency = min(curl_speed([urls[0].replace("/speedtest", "/speedtest/range/0-0", 1)])[2] for _ in range(5))
+    return {
+        "ok": True,
+        "down": timed_mbps(urls, upload=False),
+        "up": timed_mbps(urls, upload=True),
+        "latency": round(latency * 1000),
+        "server": "fast.com" + (f" · {city}" if city else ""),
+    }
 
 
 def main(argv):
