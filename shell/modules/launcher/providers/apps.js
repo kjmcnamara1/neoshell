@@ -17,6 +17,7 @@ function launch(e, ctx, inTerminal) {
 
 const provider = {
     name: "apps",
+    pinnable: true,
     prefix: [""],
     hint: "Search apps",
     query: (text, ctx) => L.rank(ctx.apps.filter(e => !e.noDisplay).map(item), text,

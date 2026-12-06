@@ -375,6 +375,7 @@ prev_section = ["Shift+Tab"]
 dismiss = ["x", "d d"]
 wipe = ["X"] # clipboard: press twice to delete all history
 yank = ["y"]
+pin = ["P"] # favourite: vpn popup, app and unicode launchers
 help = ["?"]
 
 # INSERT mode: any surface with a text field. Unbound keys type text.
@@ -389,6 +390,7 @@ next_section = ["Tab"]
 prev_section = ["Shift+Tab"]
 delete_word = ["Ctrl+w"]
 delete_line = ["Ctrl+u"]
+pin = ["Ctrl+s"] # pin/unpin without leaving the filter field
 
 # Notification popups and history, on top of [keys.normal] (X = wipe clears
 # the selected app's group).
@@ -431,7 +433,6 @@ kill = ["X"]
 toggle = ["T"] # network: Wi-Fi radio; bluetooth/tailscale/vpn: power
 speedtest = ["s"]
 qr = ["Q"]
-pin = ["P"] # vpn: pin/unpin a server
 
 # Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
 [keys.outputs]

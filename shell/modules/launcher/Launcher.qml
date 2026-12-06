@@ -92,17 +92,19 @@ Scope {
 
     function context(gen: int): var {
         return {
-            apps: DesktopEntries.applications.values, // qmllint disable missing-property
+            apps: DesktopEntries.applications.values // qmllint disable missing-property
+            ,
             windows: Niri.windows,
             unicode: root.unicode,
             binds: root.binds,
             colors: ShellState.get("colorHistory", []),
             frecency: root.frecency,
+            pins: root.pinsFor(root.route.provider),
             now: Date.now(),
             home: Paths.home,
             shell: Paths.env("SHELL", "/bin/sh"),
             terminal: root.terminal,
-            deliver: items => root.store = L.deliver(root.store, gen, items),
+            deliver: items => root.store = L.deliver(root.store, gen, root.withPins(items)),
             run: (key, argv, cb) => {
                 root.stopJob(key);
                 const job = jobComponent.createObject(root, {
@@ -148,7 +150,36 @@ Scope {
         const gen = store.gen;
         const res = route.provider.query(route.query, context(gen));
         if (res !== null)
-            store = L.deliver(store, gen, res);
+            store = L.deliver(store, gen, withPins(res));
+    }
+
+    // Favourites per provider (apps, unicode): ShellState `launcherPins`,
+    // { <provider>: [item id, …] }. P / Ctrl+s toggles; pinned rows list first.
+    readonly property var pins: ShellState.get("launcherPins", ({}))
+
+    function pinsFor(p: var): var {
+        return p && p.pinnable ? (pins[p.name] ?? []) : [];
+    }
+
+    function withPins(items: var): var {
+        return route.provider.pinnable ? L.pinFirst(items, pinsFor(route.provider)) : items;
+    }
+
+    function togglePin(index: int): void {
+        const it = items[index];
+        if (!it || subItems || !route.provider.pinnable)
+            return;
+        const next = Object.assign({}, pins);
+        next[route.provider.name] = L.togglePin(pinsFor(route.provider), it.id);
+        ShellState.set("launcherPins", next);
+        const gen = store.gen;
+        const res = route.provider.query(route.query, context(gen));
+        if (res === null)
+            return;
+        const fresh = withPins(res);
+        const i = fresh.findIndex(x => x.id === it.id); // follow the row to its new place
+        keepIndex = i >= 0 ? i : index;
+        store = L.deliver(store, gen, fresh);
     }
 
     function activate(index: int, mods: var): void {
@@ -375,6 +406,8 @@ Scope {
                         });
                     else if (name === "dismiss")
                         root.remove(list.currentIndex);
+                    else if (name === "pin")
+                        root.togglePin(list.currentIndex);
                     else if (name === "wipe")
                         root.wipe();
                     else if (name === "yank" && list.currentItem) {
@@ -552,6 +585,19 @@ Scope {
                                 font.pixelSize: Theme.fontSize + 2
                             }
 
+                            Text {
+                                id: pinMark
+
+                                anchors.right: chevron.visible ? chevron.left : parent.right
+                                anchors.rightMargin: chevron.visible ? 8 : panel.padding
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: !!row.modelData.pinned
+                                text: "\u{F0403}"
+                                color: Theme.primary
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize
+                            }
+
                             Item {
                                 id: iconBox
 
@@ -590,8 +636,8 @@ Scope {
                             Column {
                                 anchors.left: iconBox.right
                                 anchors.leftMargin: 12
-                                anchors.right: chevron.visible ? chevron.left : parent.right
-                                anchors.rightMargin: chevron.visible ? 8 : panel.padding
+                                anchors.right: pinMark.visible ? pinMark.left : chevron.visible ? chevron.left : parent.right
+                                anchors.rightMargin: pinMark.visible || chevron.visible ? 8 : panel.padding
                                 anchors.verticalCenter: parent.verticalCenter
 
                                 Text {
@@ -688,6 +734,10 @@ Scope {
                             {
                                 action: "yank",
                                 label: "copy"
+                            },
+                            {
+                                action: "pin",
+                                label: list.currentItem && root.items[list.currentIndex] && root.items[list.currentIndex].pinned ? "unpin" : "pin"
                             },
                             {
                                 action: "normal",

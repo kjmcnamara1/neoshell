@@ -55,6 +55,23 @@ function fuzzyFields(query, fields) {
     return best;
 }
 
+// --- pins ------------------------------------------------------------------
+
+// Pinned ids first, in pin order, each marked `pinned`; the rest keep their order.
+function pinFirst(items, pins) {
+    if (!pins || pins.length === 0)
+        return items;
+    const at = new Map(pins.map((id, i) => [id, i]));
+    const top = items.filter(it => at.has(it.id)).sort((a, b) => at.get(a.id) - at.get(b.id)).map(it => Object.assign({}, it, {
+        pinned: true
+    }));
+    return top.concat(items.filter(it => !at.has(it.id)));
+}
+
+function togglePin(pins, id) {
+    return pins.indexOf(id) >= 0 ? pins.filter(p => p !== id) : pins.concat([id]);
+}
+
 // --- frecency -------------------------------------------------------------
 
 const HALF_LIFE_MS = 14 * 24 * 3600 * 1000;

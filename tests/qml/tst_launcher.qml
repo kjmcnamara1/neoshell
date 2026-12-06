@@ -231,7 +231,9 @@ TestCase {
         compare(ctx.log[0], ["launched", "firefox"]);
         p.activate(p.query("htop", ctx)[0], {}, ctx);
         compare(ctx.log[2], ["exec", ["wezterm", "-e", "htop"]], "terminal apps run in $TERMINAL");
-        p.activate(res[0], {ctrl: true}, ctx);
+        p.activate(res[0], {
+            ctrl: true
+        }, ctx);
         compare(ctx.log[4][0], "exec", "Ctrl+Enter forces a terminal");
         compare(fx.executed, 1);
         const acts = p.actions(res[0], ctx);
@@ -325,11 +327,15 @@ TestCase {
         compare(p.copyText(dir), "/home/u/Projects/neoshell");
         p.activate(dir, {}, ctx);
         compare(ctx.log, [["exec", ["xdg-open", "/home/u/Projects/neoshell"]]]);
-        p.activate(dir, {ctrl: true}, ctx);
+        p.activate(dir, {
+            ctrl: true
+        }, ctx);
         compare(ctx.log[1][1].slice(-2), ["sh", "/home/u/Projects/neoshell"]);
         compare(ctx.log[1][1].slice(0, ctx.terminal.length), ctx.terminal);
         const file = items.find(i => i.path === "/home/u/src/neo.txt");
-        p.activate(file, {ctrl: true}, ctx);
+        p.activate(file, {
+            ctrl: true
+        }, ctx);
         verify(ctx.log[2][1].indexOf('exec ${VISUAL:-${EDITOR:-vi}} "$1"') >= 0);
     }
 
@@ -507,5 +513,25 @@ TestCase {
         compare(res[0].subtitle, "Print");
         p.activate(res[0], {}, ctx);
         compare(ctx.log, [["exec", ["sh", "-c", "grim"]]]);
+    }
+
+    function test_pins() {
+        const items = [{id: "a"}, {id: "b"}, {id: "c"}, {id: "d"}];
+        compare(L.pinFirst(items, []), items);
+        const got = L.pinFirst(items, ["d", "x", "b"]);
+        compare(got.map(it => it.id), ["d", "b", "a", "c"]);
+        compare(got.map(it => !!it.pinned), [true, true, false, false]);
+        verify(!items[1].pinned); // input untouched
+        compare(L.togglePin(["a"], "b"), ["a", "b"]);
+        compare(L.togglePin(["a", "b"], "a"), ["b"]);
+    }
+
+    function test_unicode_pins() {
+        const uni = L.byName(R.list, "unicode");
+        verify(uni.pinnable);
+        const entries = [["→", "rightwards arrow"], ["←", "leftwards arrow"], ["✓", "check mark"]];
+        compare(uni.query("", {unicode: entries, pins: []}), []);
+        compare(uni.query(" ", {unicode: entries, pins: ["u:✓", "u:→"]}).map(it => it.char).sort(), ["→", "✓"].sort());
+        compare(uni.query("check", {unicode: entries, pins: []})[0].id, "u:✓");
     }
 }

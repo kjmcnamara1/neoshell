@@ -17,13 +17,23 @@ function search(entries, text) {
             scored.push([s, e]);
     }
     scored.sort((a, b) => b[0] - a[0]);
-    return scored.slice(0, LIMIT).map(x => ({
-        id: "u:" + x[1][0],
-        title: x[1][1],
-        subtitle: x[1][2] || "U+" + x[1][0].codePointAt(0).toString(16).toUpperCase().padStart(4, "0"),
-        glyph: x[1][0],
-        char: x[1][0]
-    }));
+    return scored.slice(0, LIMIT).map(x => item(x[1]));
+}
+
+function item(e) {
+    return {
+        id: "u:" + e[0],
+        title: e[1],
+        subtitle: e[2] || "U+" + e[0].codePointAt(0).toString(16).toUpperCase().padStart(4, "0"),
+        glyph: e[0],
+        char: e[0]
+    };
+}
+
+// Empty query: the pinned characters (the launcher puts them in pin order).
+function pinned(entries, pins) {
+    const want = new Set(pins);
+    return want.size === 0 ? [] : entries.filter(e => want.has("u:" + e[0])).map(item);
 }
 
 const provider = {
@@ -31,7 +41,8 @@ const provider = {
     prefix: [":"],
     hint: "Unicode & emoji",
     debounce: 60,
-    query: (text, ctx) => search(ctx.unicode, text),
+    pinnable: true,
+    query: (text, ctx) => String(text).trim() ? search(ctx.unicode, text) : pinned(ctx.unicode, ctx.pins),
     activate: (it, mods, ctx) => ctx.copy(it.char),
     copyText: it => it.char
 };

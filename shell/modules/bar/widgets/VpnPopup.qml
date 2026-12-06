@@ -212,34 +212,42 @@ BarPopup {
         boundsBehavior: Flickable.StopAtBounds
         onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-        delegate: Column {
+        // ListView resets a delegate's x, so the padding is inside it.
+        delegate: Item {
             id: rowItem
 
             required property var modelData
             required property int index
             readonly property string group: root.group(modelData)
 
-            x: Theme.popupPadding
-            width: list.width - 2 * Theme.popupPadding
+            width: list.width
+            height: rowCol.height
 
-            PopupSection {
-                visible: rowItem.index > 0 && rowItem.group !== root.group(root.rows[rowItem.index - 1])
-                topPadding: 6
-                bottomPadding: 2
-                text: rowItem.group
-            }
+            Column {
+                id: rowCol
 
-            PopupRow {
-                readonly property var modelData: rowItem.modelData
+                x: Theme.popupPadding
+                width: parent.width - 2 * Theme.popupPadding
 
-                glyph: modelData.kind === "state" ? String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D) : modelData.kind === "fastest" || modelData.kind === "feature" ? String.fromCodePoint(modelData.value === "--tor" ? 0xF0A3C : modelData.value === "--securecore" ? 0xF0498 : modelData.value === "--p2p" ? 0xF0BE0 : modelData.value === "--random" ? 0xF049D : 0xF04C5) : modelData.kind === "country" ? root.flag(modelData.value) : String.fromCodePoint(modelData.kind === "server" ? 0xF048B : 0xF0F1D)
-                label: modelData.kind === "state" ? (Vpn.busy ? "Working…" : Vpn.connected ? Vpn.connection : "Disconnected") : modelData.label
-                detail: modelData.kind === "state" ? "" : modelData.pinned || Vpn.isPinned(modelData) ? "\u{F0403}" : ""
-                toggle: modelData.kind === "state" ? (Vpn.connected ? 1 : 0) : -1
-                selected: root.current === rowItem.index
-                onClicked: {
-                    root.current = rowItem.index;
-                    root.activate(rowItem.index);
+                PopupSection {
+                    visible: rowItem.index > 0 && rowItem.group !== root.group(root.rows[rowItem.index - 1])
+                    topPadding: 6
+                    bottomPadding: 2
+                    text: rowItem.group
+                }
+
+                PopupRow {
+                    readonly property var modelData: rowItem.modelData
+
+                    glyph: modelData.kind === "state" ? String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D) : modelData.kind === "fastest" || modelData.kind === "feature" ? String.fromCodePoint(modelData.value === "--tor" ? 0xF0A3C : modelData.value === "--securecore" ? 0xF0498 : modelData.value === "--p2p" ? 0xF0BE0 : modelData.value === "--random" ? 0xF049D : 0xF04C5) : modelData.kind === "country" ? root.flag(modelData.value) : String.fromCodePoint(modelData.kind === "server" ? 0xF048B : 0xF0F1D)
+                    label: modelData.kind === "state" ? (Vpn.busy ? "Working…" : Vpn.connected ? Vpn.connection : "Disconnected") : modelData.label
+                    detail: modelData.kind === "state" ? "" : modelData.pinned || Vpn.isPinned(modelData) ? "\u{F0403}" : ""
+                    toggle: modelData.kind === "state" ? (Vpn.connected ? 1 : 0) : -1
+                    selected: root.current === rowItem.index
+                    onClicked: {
+                        root.current = rowItem.index;
+                        root.activate(rowItem.index);
+                    }
                 }
             }
         }

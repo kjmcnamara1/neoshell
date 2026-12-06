@@ -395,24 +395,26 @@ Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`, `
 | `dismiss`        | `["x", "d d"]`           | Dismiss                                             |
 | `wipe`           | `["X"]`                  | Clipboard: press twice to delete all history        |
 | `yank`           | `["y"]`                  | Yank                                                |
+| `pin`            | `["P"]`                  | Favourite: vpn popup, app and unicode launchers     |
 | `help`           | `["?"]`                  | Help                                                |
 
 ## `[keys.insert]`
 
 INSERT mode: any surface with a text field. Unbound keys type text.
 
-| Key              | Default                        | Description    |
-| ---------------- | ------------------------------ | -------------- |
-| `normal`         | `["Escape"]`                   | Normal         |
-| `down`           | `["Ctrl+j", "Ctrl+n", "Down"]` | Down           |
-| `up`             | `["Ctrl+k", "Ctrl+p", "Up"]`   | Up             |
-| `activate`       | `["Return"]`                   | Activate       |
-| `activate_alt`   | `["Ctrl+Return"]`              | Activate alt   |
-| `activate_paste` | `["Shift+Return"]`             | Activate paste |
-| `next_section`   | `["Tab"]`                      | Next section   |
-| `prev_section`   | `["Shift+Tab"]`                | Prev section   |
-| `delete_word`    | `["Ctrl+w"]`                   | Delete word    |
-| `delete_line`    | `["Ctrl+u"]`                   | Delete line    |
+| Key              | Default                        | Description                                |
+| ---------------- | ------------------------------ | ------------------------------------------ |
+| `normal`         | `["Escape"]`                   | Normal                                     |
+| `down`           | `["Ctrl+j", "Ctrl+n", "Down"]` | Down                                       |
+| `up`             | `["Ctrl+k", "Ctrl+p", "Up"]`   | Up                                         |
+| `activate`       | `["Return"]`                   | Activate                                   |
+| `activate_alt`   | `["Ctrl+Return"]`              | Activate alt                               |
+| `activate_paste` | `["Shift+Return"]`             | Activate paste                             |
+| `next_section`   | `["Tab"]`                      | Next section                               |
+| `prev_section`   | `["Shift+Tab"]`                | Prev section                               |
+| `delete_word`    | `["Ctrl+w"]`                   | Delete word                                |
+| `delete_line`    | `["Ctrl+u"]`                   | Delete line                                |
+| `pin`            | `["Ctrl+s"]`                   | Pin/unpin without leaving the filter field |
 
 ## `[keys.notifications]`
 
@@ -473,7 +475,6 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 | `toggle`       | `["T"]`      | Network: Wi-Fi radio; bluetooth/tailscale/vpn: power          |
 | `speedtest`    | `["s"]`      | Speedtest                                                     |
 | `qr`           | `["Q"]`      | Qr                                                            |
-| `pin`          | `["P"]`      | Vpn: pin/unpin a server                                       |
 
 ## `[keys.outputs]`
 
