@@ -171,8 +171,8 @@ Scope {
         target: Outputs
     }
 
-    LazyLoader {
-        active: Outputs.switcherOpen
+    GlassLoader {
+        open: Outputs.switcherOpen
 
         GlassWindow {
             id: win

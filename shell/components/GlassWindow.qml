@@ -17,8 +17,10 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "neoshell:" + module
     mask: shadow > 0 && glass ? panelRegion : null
+    // The compositor blur cannot fade, so it shows only while the glass is
+    // mostly opaque (GlassFade); it pops in and out half-way through.
     BackgroundEffect.blurRegion: Region {
-        item: root.glass
+        item: root.glass && root.glass.opacity > 0.5 ? root.glass : null
         radius: root.glass ? root.glass.radius : 0
     }
 

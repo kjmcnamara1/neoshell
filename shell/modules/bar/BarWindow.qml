@@ -262,8 +262,32 @@ GlassWindow {
     GlassWindow {
         id: popupWin
 
+        // The widget whose popup is on screen: follows win.popupWidget, but
+        // holds the last one while the popup fades out after closing.
+        property var shownWidget: null
+        readonly property var wantedWidget: win.visible ? win.popupWidget : null
+        property GlassFade fade: GlassFade {
+            target: popupPanel
+            onFinished: if (!popupWin.wantedWidget)
+                popupWin.shownWidget = null
+        }
+        onWantedWidgetChanged: {
+            if (wantedWidget) {
+                const wasHidden = shownWidget === null;
+                shownWidget = wantedWidget;
+                if (wasHidden)
+                    fade.fadeIn();
+                else if (!fade.showing) { // reopened mid fade-out
+                    fade.showing = true;
+                    fade.restart();
+                }
+            } else if (shownWidget) {
+                fade.fadeOut();
+            }
+        }
+
         readonly property real anchorX: {
-            const w = win.popupWidget;
+            const w = shownWidget;
             if (!w)
                 return 0;
             const x = w.mapToItem(null, 0, 0).x + w.width / 2 - popupPanel.width / 2;
@@ -274,7 +298,7 @@ GlassWindow {
         glass: popupPanel
         shadow: Theme.shadow
         screen: win.modelData
-        visible: win.visible && win.popupWidget !== null
+        visible: shownWidget !== null
         anchors.top: true
         anchors.left: true
         // The linter cannot resolve Quickshell's Margins value type across modules.
@@ -310,6 +334,7 @@ GlassWindow {
 
             x: popupWin.inset
             y: popupWin.inset
+            transformOrigin: Item.Top
             padding: Theme.popupPadding
             width: column.width + 2 * padding
             height: column.implicitHeight + 2 * padding
@@ -331,10 +356,10 @@ GlassWindow {
                     active: popupWin.visible
                     // INSERT: the popup's text field (a FocusScope chain) gets the keys.
                     focus: vimNav.mode === "insert"
-                    sourceComponent: win.popupWidget ? win.popupWidget.popup : null
+                    sourceComponent: popupWin.shownWidget ? popupWin.shownWidget.popup : null
                     onLoaded: {
                         const p = item as BarPopup;
-                        p.widget = win.popupWidget;
+                        p.widget = popupWin.shownWidget;
                         p.nav = vimNav;
                         vimNav.reset();
                     }

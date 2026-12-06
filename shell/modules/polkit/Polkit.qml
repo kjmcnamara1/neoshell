@@ -80,8 +80,8 @@ Scope {
         onCloseRequested: adapter.cancel()
     }
 
-    LazyLoader {
-        active: root.open
+    GlassLoader {
+        open: root.open
 
         GlassWindow {
             id: win

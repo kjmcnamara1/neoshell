@@ -15,8 +15,8 @@ import "../../services/wallpaper.js" as W
 Scope {
     id: root
 
-    LazyLoader {
-        active: Wallpaper.carouselOpen
+    GlassLoader {
+        open: Wallpaper.carouselOpen
 
         GlassWindow {
             id: win

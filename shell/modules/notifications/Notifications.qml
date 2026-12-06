@@ -60,8 +60,8 @@ Scope {
     readonly property int maxPopups: Config.get("notifications.maxPopups", 5)
 
     // ---- popups ----
-    LazyLoader {
-        active: Notifs.popups.length > 0 && !Notifs.historyOpen
+    GlassLoader {
+        open: Notifs.popups.length > 0 && !Notifs.historyOpen
 
         GlassWindow {
             id: popWin
@@ -138,8 +138,8 @@ Scope {
     }
 
     // ---- history panel ----
-    LazyLoader {
-        active: Notifs.historyOpen
+    GlassLoader {
+        open: Notifs.historyOpen
 
         GlassWindow {
             id: histWin

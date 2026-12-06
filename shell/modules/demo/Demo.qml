@@ -35,8 +35,8 @@ Scope {
         }
     }
 
-    LazyLoader {
-        active: root.open
+    GlassLoader {
+        open: root.open
 
         GlassWindow {
             id: win
