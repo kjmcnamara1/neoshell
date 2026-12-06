@@ -437,6 +437,7 @@ speedtest = ["s"]
 qr = ["Q"]
 
 # Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
+group = ["a"] # cpu/memory: group processes by app (l expands, h collapses)
 [keys.outputs]
 new = ["n"] # save the current layout as a new profile
 edit = ["e"]

@@ -480,6 +480,7 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 
 Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
 
+| `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)   |
 | Key          | Default | Description                                                              |
 | ------------ | ------- | ------------------------------------------------------------------------ |
 | `new`        | `["n"]` | Save the current layout as a new profile                                 |

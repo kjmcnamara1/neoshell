@@ -3,10 +3,16 @@
   nsh-procs watch [--interval S] [--limit N]   (until stdin closes / killed)
   nsh-procs once [--limit N]
 Each line: {"mem": {"total","used","swapTotal","swapUsed"} (bytes),
-  "cpu": 0-1 total, "procs": [{"pid","name","cmd","cpu","mem"}]}
+  "cpu": 0-1 total, "procs": [{"pid","name","cmd","cpu","mem","app"}],
+  "apps": [{"pid","name","cpu","mem","count"}]}
 `cpu` per process is a share of all cores (0-1) since the previous sample
 (0 on the first); `mem` is RSS bytes. Sorted by mem; the popup re-sorts.
 Kernel threads and processes that vanish mid-read are skipped.
+`app` is the pid of the process's app: its topmost ancestor below a session
+boundary (systemd, niri, a login, or an interactive shell, so commands run in
+a terminal are their own apps). Roots that the user manager started in the
+same app scope merge (a launcher wrapper and the helpers it detached). `apps`
+totals every member; every member of a listed app is in `procs`.
 """
 
 import json
@@ -45,14 +51,56 @@ def cpu_jiffies(text):
 
 
 def parse_stat(text):
-    """/proc/<pid>/stat -> (comm, utime+stime ticks, rss pages, is_kthread)."""
+    """/proc/<pid>/stat -> (comm, ppid, tty_nr, utime+stime ticks, rss pages, is_kthread)."""
     lp, rp = text.index("("), text.rindex(")")
     comm = text[lp + 1 : rp]
     rest = text[rp + 2 :].split()
     flags = int(rest[6])
     ticks = int(rest[11]) + int(rest[12])
     rss = int(rest[21])
-    return comm, ticks, rss, bool(flags & 0x00200000)  # PF_KTHREAD
+    return comm, int(rest[1]), int(rest[4]), ticks, rss, bool(flags & 0x00200000)  # PF_KTHREAD
+
+
+MANAGERS = {"systemd", "init"}
+BOUNDARIES = MANAGERS | {"niri", "greetd", "login", "sshd", "tmux: server", "zellij"}
+SHELLS = {"sh", "bash", "dash", "zsh", "fish", "ksh", "tcsh", "nu", "elvish", "xonsh"}
+
+
+def scope(text):
+    """/proc/<pid>/cgroup -> its systemd app scope ("" when not in one)."""
+    leaf = text.strip().rsplit("/", 1)[-1]
+    return leaf if leaf.startswith("app-") and leaf.endswith(".scope") else ""
+
+
+def app_roots(info):
+    """{pid: {"ppid","comm","tty","scope"}} -> {pid: app root pid}."""
+
+    def boundary(pid):
+        p = info.get(pid)
+        return p is None or pid <= 1 or p["comm"] in BOUNDARIES or (p["comm"] in SHELLS and p["tty"] != 0)
+
+    roots = {}
+    for pid in info:
+        chain, cur = [], pid
+        while cur not in roots and not boundary(info[cur]["ppid"]) and cur not in chain:
+            chain.append(cur)
+            cur = info[cur]["ppid"]
+        root = roots.get(cur, cur)
+        for c in chain:
+            roots[c] = root
+        roots[cur] = root
+
+    # Merge roots the user manager started into one app scope.
+    def managed(pid):
+        p = info[pid]
+        parent = info.get(p["ppid"])
+        return p["scope"] and (p["ppid"] <= 1 or (parent is not None and parent["comm"] in MANAGERS))
+
+    first, merged = {}, {}
+    for pid in sorted(set(roots.values())):
+        if managed(pid):
+            merged[pid] = first.setdefault(info[pid]["scope"], pid)
+    return {pid: merged.get(r, r) for pid, r in roots.items()}
 
 
 def read(path):
@@ -65,18 +113,21 @@ def sample(prev, prev_total, limit):
     dt = total - prev_total if prev_total else 0
     cur = {}
     procs = []
+    info = {}
     for d in os.listdir("/proc"):
         if not d.isdigit():
             continue
         try:
-            comm, ticks, rss, kthread = parse_stat(read(f"/proc/{d}/stat"))
+            comm, ppid, tty, ticks, rss, kthread = parse_stat(read(f"/proc/{d}/stat"))
             if kthread:
                 continue
             cmd = read(f"/proc/{d}/cmdline").replace("\0", " ").strip()
+            cgroup = scope(read(f"/proc/{d}/cgroup"))
         except OSError, ValueError, IndexError:
             continue
         pid = int(d)
         cur[pid] = ticks
+        info[pid] = {"ppid": ppid, "comm": comm, "tty": tty, "scope": cgroup}
         cpu = (ticks - prev[pid]) / dt if dt > 0 and pid in prev else 0.0
         exe = cmd.split(" ", 1)[0].rsplit("/", 1)[-1] if cmd else ""
         # comm is cut to 15 chars; prefer the executable name when it extends it.
@@ -84,13 +135,28 @@ def sample(prev, prev_total, limit):
         procs.append(
             {"pid": pid, "name": name, "cmd": cmd[:200], "cpu": round(min(1.0, cpu), 4), "mem": rss * PAGE}
         )
+    roots = app_roots(info)
+    apps = {}
+    for p in procs:
+        p["app"] = roots[p["pid"]]
+        a = apps.setdefault(p["app"], {"pid": p["app"], "name": "", "cpu": 0.0, "mem": 0, "count": 0})
+        a["cpu"] += p["cpu"]
+        a["mem"] += p["mem"]
+        a["count"] += 1
+        if p["pid"] == p["app"]:
+            a["name"] = p["name"]
     procs.sort(key=lambda p: p["mem"], reverse=True)
     by_cpu = sorted(procs, key=lambda p: p["cpu"], reverse=True)[:limit]
-    keep = {p["pid"] for p in procs[:limit]} | {p["pid"] for p in by_cpu}
+    top = sorted(apps.values(), key=lambda a: a["mem"], reverse=True)[: limit // 2]
+    top += sorted(apps.values(), key=lambda a: a["cpu"], reverse=True)[: limit // 2]
+    shown = {a["pid"] for a in top} | {p["app"] for p in procs[:limit]} | {p["app"] for p in by_cpu}
+    for a in apps.values():
+        a["cpu"] = round(min(1.0, a["cpu"]), 4)
     out = {
         "mem": meminfo(read("/proc/meminfo")),
         "cpu": round((busy - sample.busy) / dt, 4) if dt > 0 else 0.0,
-        "procs": [p for p in procs if p["pid"] in keep],
+        "procs": [p for p in procs if p["app"] in shown],
+        "apps": [apps[pid] for pid in sorted(shown)],
     }
     sample.busy = busy
     return out, cur, total
