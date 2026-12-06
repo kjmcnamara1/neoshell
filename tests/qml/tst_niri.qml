@@ -43,9 +43,75 @@ TestCase {
             app_id: "brave",
             workspace_id: 11,
             is_focused: true,
-            is_urgent: false
+            is_urgent: false,
+            is_floating: false,
+            pos: null
         });
         compare(N.focusedWindow(s).id, 101);
+    }
+
+    function test_outputApps() {
+        const win = (id, app, ws, pos, extra) => Object.assign({
+                id: id,
+                app_id: app,
+                workspace_id: ws,
+                layout: {
+                    pos_in_scrolling_layout: pos
+                }
+            }, extra || {});
+        let s = N.reduce(N.empty(), {
+            WorkspacesChanged: {
+                workspaces: [
+                    {
+                        id: 2,
+                        idx: 2,
+                        output: "A",
+                        is_active: false
+                    },
+                    {
+                        id: 1,
+                        idx: 1,
+                        output: "A",
+                        is_active: true
+                    },
+                    {
+                        id: 3,
+                        idx: 1,
+                        output: "B",
+                        is_active: true
+                    }
+                ]
+            }
+        });
+        s = N.reduce(s, {
+            WindowsChanged: {
+                windows: [win(10, "term", 1, [2, 1]), win(11, "web", 1, [1, 1]), win(12, "term", 1, [2, 2], {
+                        is_focused: true
+                    }), win(13, "float", 1, null), win(14, "float", 2, [1, 1], {
+                        is_urgent: true
+                    }), win(15, "web", 2, [2, 1]), win(16, "other", 3, [1, 1])]
+            }
+        });
+        const apps = N.outputApps(s, "A");
+        compare(apps.map(a => a.app_id), ["web", "term", "float", "web"]);
+        compare(apps.map(a => a.count), [1, 2, 2, 1]);
+        compare(apps[1].ids, [10, 12]);
+        compare(apps[1].focused, true);
+        compare(apps[2].ids, [13, 14]);
+        compare(apps[2].urgent, true);
+        compare(apps[2].active, true);
+        compare(apps[3].active, false);
+        compare(N.outputApps(s, "B").map(a => a.app_id), ["other"]);
+        compare(N.outputApps(s, "C"), []);
+    }
+
+    function test_windowLayoutsChanged() {
+        let s = N.reduce(N.empty(), JSON.parse('{"WindowsChanged":{"windows":[{"id":1,"app_id":"a","workspace_id":1,"layout":{"pos_in_scrolling_layout":[2,1]}}]}}'));
+        compare(s.windows[0].pos, [2, 1]);
+        s = N.reduce(s, JSON.parse('{"WindowLayoutsChanged":{"changes":[[1,{"pos_in_scrolling_layout":[1,1]}],[9,{}]]}}'));
+        compare(s.windows[0].pos, [1, 1]);
+        s = N.reduce(s, JSON.parse('{"WindowLayoutsChanged":{"changes":[[1,{"pos_in_scrolling_layout":null}]]}}'));
+        compare(s.windows[0].pos, null);
     }
 
     function test_activateOtherOutputFocuses() {

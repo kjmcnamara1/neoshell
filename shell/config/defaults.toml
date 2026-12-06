@@ -94,14 +94,14 @@ logo = "\uf303"
 # Widget ids per section, in order. The center section always sits at the
 # exact middle; centerLeft/centerRight hug it. Available: logo, workspaces,
 # title, clock (opens the calendar), weather, media, updates, mic, camera, idle,
-# notifications, nightlight, tray, ai, cpu, mem, network, bluetooth,
+# notifications, nightlight, windows (app icons of this screen's windows), tray, ai, cpu, mem, network, bluetooth,
 # tailscale, vpn, battery, audio, power.
 # Widgets in centerLeft are hidden until hovered (muted) unless active.
 left = ["logo", "workspaces", "title"]
 centerLeft = ["mic", "camera", "idle", "notifications", "nightlight"]
 center = ["clock"]
 centerRight = ["weather", "updates", "media"]
-right = ["tray", "ai", "cpu", "mem", "vpn", "tailscale", "network", "bluetooth", "battery", "audio"]
+right = ["windows", "tray", "ai", "cpu", "mem", "vpn", "tailscale", "network", "bluetooth", "battery", "audio"]
 workspaceLabels = false # print workspace names/indices inside the pills
 # Wheel anywhere on the bar (audio and nightlight keep theirs for volume and
 # temperature): up/down switches this screen's workspace, sideways (or Shift +

@@ -37,6 +37,11 @@ Singleton {
         return N.outputWorkspaces(state, output);
     }
 
+    // One output's windows as an app strip (niri.js outputApps).
+    function outputApps(output: string): var {
+        return N.outputApps(state, output);
+    }
+
     // Focus a workspace by id. Never `focus-monitor` first: niri warps the
     // cursor to the monitor centre on that action. A bar click has already
     // made its output active, so niri switches in place without a warp.

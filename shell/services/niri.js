@@ -6,7 +6,8 @@
 // state = {
 //   focusedOutput: "DP-2" | "",
 //   workspaces: [{id, idx, name, output, is_active, is_focused, is_urgent, active_window_id}],
-//   windows:    [{id, title, app_id, workspace_id, is_focused, is_urgent}],
+//   windows:    [{id, title, app_id, workspace_id, is_focused, is_urgent,
+//                 is_floating, pos: [column, row] | null (1-based; null floating)}],
 //   layouts:    {names: ["English (US)"], current: 0},
 // }
 
@@ -42,8 +43,15 @@ function pickWindow(w) {
         app_id: w.app_id ?? "",
         workspace_id: w.workspace_id ?? null,
         is_focused: !!w.is_focused,
-        is_urgent: !!w.is_urgent
+        is_urgent: !!w.is_urgent,
+        is_floating: !!w.is_floating,
+        pos: layoutPos(w.layout)
     };
+}
+
+function layoutPos(layout) {
+    const p = layout ? layout.pos_in_scrolling_layout : null;
+    return Array.isArray(p) && p.length === 2 ? [p[0], p[1]] : null;
 }
 
 function withState(state, patch) {
@@ -142,6 +150,17 @@ function reduce(state, ev) {
             windows: state.windows.filter(w => w.id !== ev.WindowClosed.id)
         });
 
+    if (ev.WindowLayoutsChanged) {
+        const pos = {};
+        for (const c of ev.WindowLayoutsChanged.changes || [])
+            pos[c[0]] = layoutPos(c[1]);
+        return withState(state, {
+            windows: mapWindows(state, w => w.id in pos ? {
+                    pos: pos[w.id]
+                } : {})
+        });
+    }
+
     if (ev.WindowFocusChanged) {
         const id = ev.WindowFocusChanged.id ?? null;
         return withState(state, {
@@ -201,6 +220,40 @@ function outputWorkspaces(state, output) {
             urgent: ws.is_urgent || wins.some(w => w.is_urgent)
         });
     });
+}
+
+// This output's windows as an app strip: workspaces in idx order, tiled windows
+// by column then row, floating ones after them; neighbouring windows of the
+// same app collapse into one entry. [{app_id, ids, count, focused, urgent,
+// active (on the output's active workspace)}]
+function outputApps(state, output) {
+    const out = [];
+    for (const ws of state.workspaces.filter(w => w.output === output)) {
+        const wins = state.windows.filter(w => w.workspace_id === ws.id).sort((a, b) => {
+            const pa = a.pos || [Infinity, Infinity], pb = b.pos || [Infinity, Infinity];
+            return pa[0] - pb[0] || pa[1] - pb[1] || a.id - b.id;
+        });
+        for (const w of wins) {
+            const last = out[out.length - 1];
+            if (last && last.app_id === w.app_id) {
+                last.ids.push(w.id);
+                last.count++;
+                last.focused = last.focused || w.is_focused;
+                last.urgent = last.urgent || w.is_urgent;
+                last.active = last.active || ws.is_active;
+            } else {
+                out.push({
+                    app_id: w.app_id,
+                    ids: [w.id],
+                    count: 1,
+                    focused: w.is_focused,
+                    urgent: w.is_urgent,
+                    active: ws.is_active
+                });
+            }
+        }
+    }
+    return out;
 }
 
 // Id of the workspace `dir` (+1 down, -1 up) from `output`'s active one, or
