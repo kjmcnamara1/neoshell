@@ -38,11 +38,17 @@ everything else to the running shell as `qs ipc call <target> <function> [args]`
 
 ### bar
 
-| Call                               |                                                                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `nsh bar toggle` / `show` / `hide` | Hide or show the bar on every output (persists).                                                                                                             |
-| `nsh bar popup <widget id>` →      | Toggle that widget's popup on the focused output (`clock`, `weather`, `media`, `audio`, `network`, `mem` …); a widget without a popup gets its click action. |
-| `nsh bar close`                    | Close the open popup.                                                                                                                                        |
+| Call                               |                                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `nsh bar toggle` / `show` / `hide` | Hide or show the bar on every output (persists).                                                              |
+| `nsh bar popup <widget id>` →      | Toggle that widget's popup on the focused output (ids below); a widget without a popup gets its click action. |
+| `nsh bar close`                    | Close the open popup.                                                                                         |
+
+The widget has to be in the focused output's bar, or the call returns an error.
+
+- With a popup: `ai`, `audio`, `battery`, `bluetooth`, `clock` (calendar), `cpu`, `mem`, `media`, `network`, `nightlight`, `tailscale`, `tray` (the tray items, then the chosen one's menu), `updates`, `vpn`, `weather`.
+- Without a popup (the call does the click action): `camera` (block or unblock the camera), `idle` (toggle the idle inhibitor), `logo` (open the launcher), `mic` (mute or unmute the mic), `notifications` (open or close the notification centre).
+- No action: `title`, `workspaces`.
 
 ### launcher
 
