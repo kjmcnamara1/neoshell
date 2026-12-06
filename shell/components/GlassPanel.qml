@@ -17,6 +17,8 @@ Item {
     property real tintAlpha: Theme.glassAlpha
     property real padding: 0
     property real shadow: 0
+    // Borderless (the bar): no hairline border and no top highlight.
+    property bool flush: false
     default property alias content: body.data
 
     Item {
@@ -71,7 +73,7 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: Qt.alpha(root.tint, root.tintAlpha)
-        border.width: 1
+        border.width: root.flush ? 0 : 1
         border.color: Qt.alpha(Theme.fg, Theme.glassBorder)
     }
 
@@ -83,6 +85,7 @@ Item {
         anchors.leftMargin: root.radius
         anchors.rightMargin: root.radius
         height: 1
+        visible: !root.flush
         color: Qt.alpha(Theme.fg, Theme.glassHighlight)
     }
 

@@ -34,7 +34,7 @@ BarWidget {
             height: Math.round(root.thick * (root.labels ? 0.62 : 0.5))
             width: Math.round(root.thick * (active ? 1.05 : 0.7) * (root.labels ? 1.15 : 1))
             radius: height / 2
-            color: modelData.urgent ? Theme.urgent : active ? (root.focusedOutput ? Theme.info : Qt.alpha(Theme.info, 0.55)) : hovered ? Qt.alpha(Theme.fg, 0.55) : modelData.occupied ? Qt.alpha(Theme.fg, 0.4) : Qt.alpha(Theme.fg, 0.18)
+            color: modelData.urgent ? Theme.urgent : active ? (root.focusedOutput ? Theme.accent2 : Qt.alpha(Theme.info, 0.55)) : hovered ? Qt.alpha(Theme.fg, 0.55) : modelData.occupied ? Qt.alpha(Theme.fg, 0.4) : Qt.alpha(Theme.fg, 0.18)
 
             Behavior on width {
                 NumberAnimation {

@@ -147,6 +147,7 @@ GlassWindow {
 
         anchors.fill: parent
         radius: 0
+        flush: true
 
         // The gaps between widgets: wheel only (widgets forward theirs).
         MouseArea {
