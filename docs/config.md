@@ -149,13 +149,15 @@ Screenshots (nsh screenshot region|scroll|window|output|all|ocr|qr) over a froze
 
 ## `[screenshot]`
 
-| Key         | Default                    | Description                                          |
-| ----------- | -------------------------- | ---------------------------------------------------- |
-| `dir`       | `"~/Pictures/Screenshots"` | Files are %Y-%m-%d_%H-%M-%S.png; also copied         |
-| `mode`      | `"smart"`                  | Overlay start mode: smart \| window \| output \| all |
-| `editAfter` | `false`                    | Open each shot in satty                              |
-| `notify`    | `true`                     | Notification with Edit / Open after each shot        |
-| `recent`    | `6`                        | Shots on the recent shelf                            |
+| Key         | Default                    | Description                                                      |
+| ----------- | -------------------------- | ---------------------------------------------------------------- |
+| `dir`       | `"~/Pictures/Screenshots"` | Files are %Y-%m-%d_%H-%M-%S.png; also copied                     |
+| `mode`      | `"smart"`                  | Overlay start mode: smart \| window \| output \| all             |
+| `editAfter` | `false`                    | Open each shot in the editor                                     |
+| `editor`    | `"satty"`                  | Edit: satty (saves in place) or any command taking the file path |
+| `viewer`    | `"xdg-open"`               | Open: command taking the file path                               |
+| `notify`    | `true`                     | Notification with Edit / Open after each shot                    |
+| `recent`    | `6`                        | Shots on the recent shelf                                        |
 
 ## `[modules.colorpicker]`
 

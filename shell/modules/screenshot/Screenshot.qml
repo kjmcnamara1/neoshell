@@ -33,6 +33,8 @@ Scope {
     property int aspect: 0
     property bool scrollNext: false
     property bool editAfter: false
+    // Editor/viewer commands for the helper (edit, and the notification's Edit/Open).
+    readonly property var shotEnv: ["env", "NSH_SHOT_EDITOR=" + Config.get("screenshot.editor", "satty"), "NSH_SHOT_VIEWER=" + Config.get("screenshot.viewer", "xdg-open")]
     property bool help: false
     property var sel: S.create(0, 0)
     property var pressAt: null
@@ -139,7 +141,7 @@ Scope {
     function remember(path: string): void {
         ShellState.set("screenshotRecent", [path].concat(recent.filter(p => p !== path)).slice(0, Config.get("screenshot.recent", 6)));
         if (editAfter)
-            Quickshell.execDetached([Paths.helper("nsh-screenshot"), "edit", path]);
+            Quickshell.execDetached(root.shotEnv.concat([Paths.helper("nsh-screenshot"), "edit", path]));
     }
 
     function startScroll(r: var): void {
@@ -241,7 +243,7 @@ Scope {
         onTriggered: {
             if (job.running)
                 return;
-            job.command = ["env", "NSH_SHOT_DIR=" + root.dir, "NSH_SHOT_NOTIFY=" + (Config.get("screenshot.notify", true) && root.purpose === "save" ? "1" : "0"), Paths.helper("nsh-screenshot")].concat(root.pending);
+            job.command = root.shotEnv.concat(["NSH_SHOT_DIR=" + root.dir, "NSH_SHOT_NOTIFY=" + (Config.get("screenshot.notify", true) && root.purpose === "save" ? "1" : "0"), Paths.helper("nsh-screenshot")]).concat(root.pending);
             job.running = true;
         }
     }
@@ -293,7 +295,7 @@ Scope {
                 try {
                     const r = JSON.parse(text);
                     if (r.ok) {
-                        Quickshell.execDetached(["env", "NSH_SHOT_NOTIFY=" + (Config.get("screenshot.notify", true) ? "1" : "0"), Paths.helper("nsh-screenshot"), "saved", r.path]);
+                        Quickshell.execDetached(root.shotEnv.concat(["NSH_SHOT_NOTIFY=" + (Config.get("screenshot.notify", true) ? "1" : "0"), Paths.helper("nsh-screenshot"), "saved", r.path]));
                         root.remember(r.path);
                     } else if (r.error !== "cancelled") {
                         console.warn("neoshell screenshot: scroll:", r.error);
@@ -703,7 +705,7 @@ Scope {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 overlay.active = false;
-                                Quickshell.execDetached([Paths.helper("nsh-screenshot"), "edit", thumb.modelData]);
+                                Quickshell.execDetached(root.shotEnv.concat([Paths.helper("nsh-screenshot"), "edit", thumb.modelData]));
                             }
                         }
                     }

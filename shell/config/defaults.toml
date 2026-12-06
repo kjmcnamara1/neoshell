@@ -157,7 +157,9 @@ enabled = true
 [screenshot]
 dir = "~/Pictures/Screenshots" # files are %Y-%m-%d_%H-%M-%S.png; also copied
 mode = "smart" # overlay start mode: smart | window | output | all
-editAfter = false # open each shot in satty
+editAfter = false # open each shot in the editor
+editor = "satty" # Edit: satty (saves in place) or any command taking the file path
+viewer = "xdg-open" # Open: command taking the file path
 notify = true # notification with Edit / Open after each shot
 recent = 6 # shots on the recent shelf
 
