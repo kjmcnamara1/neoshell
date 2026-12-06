@@ -38,14 +38,24 @@ Variants {
 
             anchors.fill: parent
             color: "black"
-            opacity: win.target
+            opacity: 0
+        }
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Idle.dimmed ? Math.max(0, Idle.dimSeconds * 1000) : Theme.dur(150)
-                    easing.type: Easing.InOutQuad
-                }
-            }
+        // Started by hand, not a Behavior: a Behavior's duration binding can
+        // still hold the dim length when activity starts the fade back out.
+        NumberAnimation {
+            id: fade
+
+            target: shade
+            property: "opacity"
+            easing.type: Easing.InOutQuad
+        }
+
+        onTargetChanged: {
+            fade.stop();
+            fade.to = target;
+            fade.duration = Idle.dimmed ? Math.max(0, Idle.dimSeconds * 1000) : Theme.dur(150);
+            fade.start();
         }
     }
 }
