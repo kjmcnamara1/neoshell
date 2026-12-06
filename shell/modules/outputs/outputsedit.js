@@ -82,6 +82,16 @@ function toggle(outputs, i) {
     return out;
 }
 
+// Focus-at-startup on output i only (again on the same output clears it).
+function focus(outputs, i) {
+    var out = copy(outputs);
+    var on = out[i].focus !== true;
+    out.forEach(function (o) { delete o.focus; });
+    if (on)
+        out[i].focus = true;
+    return out;
+}
+
 // modes: the output's available modes ("WxH@R"), from the live outputs.
 function nextMode(outputs, i, modes) {
     var out = copy(outputs);

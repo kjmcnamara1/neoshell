@@ -310,7 +310,8 @@ target = "" # "" = ~/.config/niri/neoshell/outputs.kdl
 # [outputs.profiles.desk]
 # outputs = [
 #   { id = "Dell Inc. DELL S3221QS ABC123", mode = "3840x2160@59.997", scale = 1.5,
-#     position = [0, 0], transform = "normal", vrr = false, enabled = true },
+#     position = [0, 0], transform = "normal", vrr = false, enabled = true,
+#     focus = true }, # niri focuses this output at startup (switcher: f)
 # ]
 [outputs.profiles]
 
@@ -452,5 +453,6 @@ scale_down = ["-"]
 next_mode = ["m"]
 rotate = ["r"]
 toggle_output = ["Space"]
+focus_output = ["f"] # focus this output when niri starts
 save = ["s"]
 help = ["?"]

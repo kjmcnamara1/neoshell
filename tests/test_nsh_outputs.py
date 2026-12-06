@@ -20,17 +20,39 @@ out = importlib.util.module_from_spec(spec)
 loader.exec_module(out)
 
 NIRI = {
-    "DP-1": {"name": "DP-1", "make": "Dell Inc.", "model": "DELL S3221QS", "serial": "AAA111",
-             "modes": [{"width": 3840, "height": 2160, "refresh_rate": 59997, "is_preferred": True}],
-             "current_mode": 0, "vrr_supported": True, "vrr_enabled": True,
-             "logical": {"x": 0, "y": 1080, "width": 2560, "height": 1440, "scale": 1.5, "transform": "Normal"}},
-    "DP-3": {"name": "DP-3", "make": "Acer Technologies", "model": "S241HL", "serial": None,
-             "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000, "is_preferred": True}],
-             "current_mode": None, "vrr_supported": False, "vrr_enabled": False, "logical": None},
-    "HDMI-A-1": {"name": "HDMI-A-1", "make": "Unknown", "model": "Unknown", "serial": None,
-                 "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000, "is_preferred": True}],
-                 "current_mode": 0, "vrr_supported": False, "vrr_enabled": False,
-                 "logical": {"x": 2560, "y": 0, "width": 1080, "height": 1920, "scale": 1.0, "transform": "Flipped90"}},
+    "DP-1": {
+        "name": "DP-1",
+        "make": "Dell Inc.",
+        "model": "DELL S3221QS",
+        "serial": "AAA111",
+        "modes": [{"width": 3840, "height": 2160, "refresh_rate": 59997, "is_preferred": True}],
+        "current_mode": 0,
+        "vrr_supported": True,
+        "vrr_enabled": True,
+        "logical": {"x": 0, "y": 1080, "width": 2560, "height": 1440, "scale": 1.5, "transform": "Normal"},
+    },
+    "DP-3": {
+        "name": "DP-3",
+        "make": "Acer Technologies",
+        "model": "S241HL",
+        "serial": None,
+        "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000, "is_preferred": True}],
+        "current_mode": None,
+        "vrr_supported": False,
+        "vrr_enabled": False,
+        "logical": None,
+    },
+    "HDMI-A-1": {
+        "name": "HDMI-A-1",
+        "make": "Unknown",
+        "model": "Unknown",
+        "serial": None,
+        "modes": [{"width": 1920, "height": 1080, "refresh_rate": 60000, "is_preferred": True}],
+        "current_mode": 0,
+        "vrr_supported": False,
+        "vrr_enabled": False,
+        "logical": {"x": 2560, "y": 0, "width": 1080, "height": 1920, "scale": 1.0, "transform": "Flipped90"},
+    },
 }
 
 
@@ -52,10 +74,20 @@ class Pure(unittest.TestCase):
 
     def test_render(self):
         kdl = out.render(out.from_niri(NIRI))
-        self.assertIn('output "Dell Inc. DELL S3221QS AAA111" {\n    mode "3840x2160@59.997"\n    scale 1.5\n'
-                      '    transform "normal"\n    position x=0 y=1080\n    variable-refresh-rate\n}', kdl)
+        self.assertIn(
+            'output "Dell Inc. DELL S3221QS AAA111" {\n    mode "3840x2160@59.997"\n    scale 1.5\n'
+            '    transform "normal"\n    position x=0 y=1080\n    variable-refresh-rate\n}',
+            kdl,
+        )
         self.assertIn('output "Acer Technologies S241HL Unknown" {\n    off\n}', kdl)
         self.assertIn('transform "flipped-90"', kdl)
+        self.assertNotIn("focus-at-startup", kdl)
+
+    def test_render_focus(self):
+        kdl = out.render([{"id": "x", "focus": True}])
+        self.assertIn("position x=0 y=0\n    focus-at-startup\n}", kdl)
+        with self.assertRaises(out.OutputsError):
+            out.check_output({"id": "x", "focus": "yes"}, "t")
 
     def test_kdl_escapes_quotes(self):
         self.assertEqual(out.kdl_str('a "b"\\'), '"a \\"b\\"\\\\"')
@@ -90,16 +122,24 @@ class Cli(unittest.TestCase):
         self.niri = self.tmp / "niri.json"
         self.niri.write_text(json.dumps(NIRI))
         self.target = self.tmp / "out" / "outputs.kdl"
-        self.env = dict(os.environ, NEOSHELL_CONFIG_DIR=str(self.tmp / "cfg"),
-                        NEOSHELL_STATE_DIR=str(self.tmp / "state"),
-                        NEOSHELL_OUTPUTS_TARGET=str(self.target))
+        self.env = dict(
+            os.environ,
+            NEOSHELL_CONFIG_DIR=str(self.tmp / "cfg"),
+            NEOSHELL_STATE_DIR=str(self.tmp / "state"),
+            NEOSHELL_OUTPUTS_TARGET=str(self.target),
+        )
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
     def nsh(self, *args, ok=True):
-        p = subprocess.run([str(HELPER), *args, "--niri-json", str(self.niri)], capture_output=True, text=True,
-                           env=self.env, check=False)
+        p = subprocess.run(
+            [str(HELPER), *args, "--niri-json", str(self.niri)],
+            capture_output=True,
+            text=True,
+            env=self.env,
+            check=False,
+        )
         self.assertEqual(p.returncode, 0 if ok else 1, p.stdout + p.stderr)
         return p.stdout
 
@@ -126,29 +166,43 @@ class Cli(unittest.TestCase):
         self.assertIn("already exists", self.nsh("rename", "work", "--to", "couch", ok=False))
         self.assertIn("letters, digits", self.nsh("rename", "work", "--to", "a b", ok=False))
         self.assertIn("no saved profile", self.nsh("rename", "desk", "--to", "x", ok=False))
-        (self.tmp / "cfg" / "config.toml").write_text('[outputs.profiles.cfg]\noutputs = [{ id = "HDMI-A-1" }]\n')
+        (self.tmp / "cfg" / "config.toml").write_text(
+            '[outputs.profiles.cfg]\noutputs = [{ id = "HDMI-A-1" }]\n'
+        )
         self.assertIn("rename it there", self.nsh("rename", "cfg", "--to", "y", ok=False))
 
     def test_save_given_outputs(self):
-        edited = [{"id": "HDMI-A-1", "enabled": True, "scale": 2.0, "position": [10, 0], "transform": "90",
-                   "size": [1, 1]}]
+        edited = [
+            {
+                "id": "HDMI-A-1",
+                "enabled": True,
+                "scale": 2.0,
+                "position": [10, 0],
+                "transform": "90",
+                "size": [1, 1],
+            }
+        ]
         self.nsh("save", "edited", "--outputs-json", json.dumps(edited))
         saved = json.loads(self.nsh("list"))["profiles"][0]["outputs"]
         self.assertEqual(saved, [{k: v for k, v in edited[0].items() if k != "size"}])
         self.assertIn("expected a list", self.nsh("save", "x", "--outputs-json", "{}", ok=False))
-        self.assertIn("unknown transform", self.nsh("save", "x", "--outputs-json", '[{"id": "a", "transform": "9"}]',
-                                                    ok=False))
+        self.assertIn(
+            "unknown transform",
+            self.nsh("save", "x", "--outputs-json", '[{"id": "a", "transform": "9"}]', ok=False),
+        )
 
     def test_config_profile_wins_and_is_protected(self):
         (self.tmp / "cfg" / "config.toml").write_text(
-            '[outputs.profiles.desk]\noutputs = [{ id = "HDMI-A-1", scale = 2.0 }]\n')
+            '[outputs.profiles.desk]\noutputs = [{ id = "HDMI-A-1", scale = 2.0 }]\n'
+        )
         self.assertIn("defined in config.toml", self.nsh("save", "desk", ok=False))
         self.assertIn("defined in config.toml", self.nsh("delete", "desk", ok=False))
         self.assertIn("scale 2", self.nsh("render", "desk"))
 
     def test_invalid_kdl_is_not_installed(self):
         (self.tmp / "cfg" / "config.toml").write_text(
-            '[outputs.profiles.bad]\noutputs = [{ id = "X", mode = "not-a-mode" }]\n')
+            '[outputs.profiles.bad]\noutputs = [{ id = "X", mode = "not-a-mode" }]\n'
+        )
         self.assertIn("niri validate failed", self.nsh("apply", "bad", ok=False))
         self.assertFalse(self.target.exists())
         self.assertEqual(list(self.target.parent.iterdir()), [])

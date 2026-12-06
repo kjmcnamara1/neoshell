@@ -10,7 +10,8 @@ A profile is a list of outputs, each matched by niri's "make model serial"
 name (the connector name only when make and model are both unknown):
   {"id": "Dell Inc. DELL S3221QS ABC123", "enabled": true,
    "mode": "3840x2160@59.997", "scale": 1.5, "position": [0, 1080],
-   "transform": "normal", "vrr": false}
+   "transform": "normal", "vrr": false, "focus": true}
+(`focus`: niri focuses this output at startup; the first one listed wins.)
 Profiles come from config `[outputs.profiles.<name>] outputs = [...]` and from
 <state>/outputs.toml (`[[profiles.<name>.outputs]]`, written by save/delete).
 A config profile wins over a state one of the same name and cannot be deleted.
@@ -33,9 +34,14 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEFAULT_TARGET = "~/.config/niri/neoshell/outputs.kdl"
 TRANSFORMS = {
-    "Normal": "normal", "90": "90", "180": "180", "270": "270",
-    "Flipped": "flipped", "Flipped90": "flipped-90",
-    "Flipped180": "flipped-180", "Flipped270": "flipped-270",
+    "Normal": "normal",
+    "90": "90",
+    "180": "180",
+    "270": "270",
+    "Flipped": "flipped",
+    "Flipped90": "flipped-90",
+    "Flipped180": "flipped-180",
+    "Flipped270": "flipped-270",
 }
 KDL_TRANSFORMS = set(TRANSFORMS.values())
 
@@ -46,7 +52,8 @@ class OutputsError(Exception):
 
 def state_file() -> Path:
     base = os.environ.get("NEOSHELL_STATE_DIR") or os.path.join(
-        os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "neoshell")
+        os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "neoshell"
+    )
     return Path(base) / "outputs.toml"
 
 
@@ -70,22 +77,28 @@ def from_niri(outputs: dict) -> list:
         if cur is not None and 0 <= cur < len(modes):
             m = modes[cur]
             mode = f"{m['width']}x{m['height']}@{fmt_refresh(m['refresh_rate'])}"
-        out.append({
-            "id": output_id(o),
-            "connector": o["name"],
-            "enabled": log is not None,
-            "mode": mode,
-            "scale": float(log["scale"]) if log else 1.0,
-            "position": [int(log["x"]), int(log["y"])] if log else [0, 0],
-            "size": [int(log["width"]), int(log["height"])] if log else [0, 0],
-            "transform": TRANSFORMS.get(log["transform"], "normal") if log else "normal",
-            "vrr": bool(o.get("vrr_enabled")),
-            "modes": list(dict.fromkeys(f"{m['width']}x{m['height']}@{fmt_refresh(m['refresh_rate'])}" for m in modes)),
-        })
+        out.append(
+            {
+                "id": output_id(o),
+                "connector": o["name"],
+                "enabled": log is not None,
+                "mode": mode,
+                "scale": float(log["scale"]) if log else 1.0,
+                "position": [int(log["x"]), int(log["y"])] if log else [0, 0],
+                "size": [int(log["width"]), int(log["height"])] if log else [0, 0],
+                "transform": TRANSFORMS.get(log["transform"], "normal") if log else "normal",
+                "vrr": bool(o.get("vrr_enabled")),
+                "modes": list(
+                    dict.fromkeys(
+                        f"{m['width']}x{m['height']}@{fmt_refresh(m['refresh_rate'])}" for m in modes
+                    )
+                ),
+            }
+        )
     return sorted(out, key=lambda x: x["id"])
 
 
-PROFILE_KEYS = ("id", "enabled", "mode", "scale", "position", "transform", "vrr")
+PROFILE_KEYS = ("id", "enabled", "mode", "scale", "position", "transform", "vrr", "focus")
 
 
 def clean(o: dict) -> dict:
@@ -101,6 +114,8 @@ def check_output(o, where: str) -> dict:
     pos = o.get("position", [0, 0])
     if not (isinstance(pos, list) and len(pos) == 2 and all(isinstance(v, int) for v in pos)):
         raise OutputsError(f"{where}: position must be [x, y] integers")
+    if not isinstance(o.get("focus", False), bool):
+        raise OutputsError(f"{where}: focus must be true or false")
     return o
 
 
@@ -125,6 +140,8 @@ def render(outputs: list) -> str:
             lines.append(f"    position x={int(x)} y={int(y)}")
             if o.get("vrr"):
                 lines.append("    variable-refresh-rate")
+            if o.get("focus"):
+                lines.append("    focus-at-startup")
         lines.append("}")
         lines.append("")
     return "\n".join(lines)
@@ -164,7 +181,9 @@ def read_niri(path: str | None) -> dict:
     if path:
         return json.loads(Path(path).read_text())
     try:
-        proc = subprocess.run(["niri", "msg", "--json", "outputs"], capture_output=True, text=True, timeout=10, check=False)
+        proc = subprocess.run(
+            ["niri", "msg", "--json", "outputs"], capture_output=True, text=True, timeout=10, check=False
+        )
     except FileNotFoundError as e:
         raise OutputsError("niri not found") from e
     if proc.returncode != 0:
@@ -204,9 +223,11 @@ def load_state() -> dict:
 def write_state(profiles: dict) -> None:
     path = state_file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = "# Monitor profiles saved by neoshell (nsh outputs save). Config\n" \
-           "# [outputs.profiles.<name>] wins over a profile of the same name here.\n\n" \
-           + toml_profiles(profiles, "profiles")
+    text = (
+        "# Monitor profiles saved by neoshell (nsh outputs save). Config\n"
+        "# [outputs.profiles.<name>] wins over a profile of the same name here.\n\n"
+        + toml_profiles(profiles, "profiles")
+    )
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".outputs-", suffix=".toml")
     with os.fdopen(fd, "w") as f:
         f.write(text)
@@ -233,7 +254,9 @@ def niri_validate(kdl: Path) -> None:
         wrap = Path(d) / "wrap.kdl"
         wrap.write_text(f"include {kdl_str(str(kdl))}\n")
         try:
-            proc = subprocess.run(["niri", "validate", "-c", str(wrap)], capture_output=True, text=True, timeout=30, check=False)
+            proc = subprocess.run(
+                ["niri", "validate", "-c", str(wrap)], capture_output=True, text=True, timeout=30, check=False
+            )
         except FileNotFoundError as e:
             raise OutputsError("niri not found; refusing to install an unvalidated .kdl") from e
     if proc.returncode != 0:
@@ -268,8 +291,13 @@ def run(args) -> dict | str:
         name = match(profiles, [o["id"] for o in current], args.prefer)
         if args.cmd == "match":
             return {"ok": True, "profile": name}
-        return {"ok": True, "current": current, "match": name, "target": str(target_path(cfg)),
-                "profiles": [{"name": n, "source": source[n], "outputs": profiles[n]} for n in sorted(profiles)]}
+        return {
+            "ok": True,
+            "current": current,
+            "match": name,
+            "target": str(target_path(cfg)),
+            "profiles": [{"name": n, "source": source[n], "outputs": profiles[n]} for n in sorted(profiles)],
+        }
     name = args.name
     if not name:
         raise OutputsError(f"{args.cmd}: profile name required")
@@ -326,7 +354,9 @@ def run(args) -> dict | str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["current", "list", "match", "save", "delete", "rename", "toml", "render", "apply"])
+    ap.add_argument(
+        "cmd", choices=["current", "list", "match", "save", "delete", "rename", "toml", "render", "apply"]
+    )
     ap.add_argument("name", nargs="?", default="")
     ap.add_argument("--prefer", default="", help="list/match: keep this profile when several match")
     ap.add_argument("--outputs-json", default="", help="save: store these outputs instead of the live layout")

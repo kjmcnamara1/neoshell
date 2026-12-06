@@ -42,14 +42,18 @@ TestCase {
 
     function test_scale() {
         compare(E.scale(two, 0, 1)[0].scale, 1.25);
-        compare(E.scale([{
+        compare(E.scale([
+            {
                 id: "a",
                 scale: 0.5
-            }], 0, -1)[0].scale, 0.5);
-        compare(E.scale([{
+            }
+        ], 0, -1)[0].scale, 0.5);
+        compare(E.scale([
+            {
                 id: "a",
                 scale: 4
-            }], 0, 1)[0].scale, 4);
+            }
+        ], 0, 1)[0].scale, 4);
     }
 
     function test_rotateCycles() {
@@ -68,16 +72,28 @@ TestCase {
         compare(E.toggle(E.toggle(two, 0), 0)[0].enabled, true);
     }
 
+    function test_focus() {
+        const f = E.focus(E.focus(two, 0), 1);
+        compare(f[0].focus, undefined);
+        compare(f[1].focus, true);
+        compare(E.focus(f, 1)[1].focus, undefined);
+        compare(two[0].focus, undefined);
+    }
+
     function test_nextMode() {
         const modes = ["1000x500@60.000", "800x600@60.000"];
-        compare(E.nextMode([{
+        compare(E.nextMode([
+            {
                 id: "a",
                 mode: "1000x500@60.000"
-            }], 0, modes)[0].mode, "800x600@60.000");
-        compare(E.nextMode([{
+            }
+        ], 0, modes)[0].mode, "800x600@60.000");
+        compare(E.nextMode([
+            {
                 id: "a",
                 mode: "odd"
-            }], 0, modes)[0].mode, "1000x500@60.000");
+            }
+        ], 0, modes)[0].mode, "1000x500@60.000");
         compare(E.nextMode(two, 0, [])[0].mode, "1000x500");
     }
 

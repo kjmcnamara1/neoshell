@@ -106,6 +106,8 @@ Scope {
             setDraft(E.rotate(draft, i));
         else if (name === "toggle_output")
             setDraft(E.toggle(draft, i));
+        else if (name === "focus_output") // no live preview: niri reads it only at startup
+            draft = E.focus(draft, i);
         else if (name === "next_mode")
             setDraft(E.nextMode(draft, i, modesById[draft[i].id]));
         else if (name === "save") {
@@ -413,7 +415,7 @@ Scope {
                     anchors.bottom: hints.top
                     anchors.bottomMargin: 8
                     elide: Text.ElideMiddle
-                    text: root.editOut ? [V.shortName(root.editOut.id), root.editOut.enabled === false ? "off" : root.editOut.mode || "auto mode", "×" + (root.editOut.scale || 1), root.editOut.transform || "normal", (root.editOut.position || [0, 0]).join(",")].join("  ·  ") : Outputs.lastError !== "" ? Outputs.lastError : "applies to " + Outputs.listing.target
+                    text: root.editOut ? [V.shortName(root.editOut.id), root.editOut.enabled === false ? "off" : root.editOut.mode || "auto mode", "×" + (root.editOut.scale || 1), root.editOut.transform || "normal", (root.editOut.position || [0, 0]).join(",")].concat(root.editOut.focus ? ["focus"] : []).join("  ·  ") : Outputs.lastError !== "" ? Outputs.lastError : "applies to " + Outputs.listing.target
                     color: root.editing ? Theme.fg : Outputs.lastError !== "" ? Theme.urgent : Theme.muted
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize - 2
@@ -459,6 +461,10 @@ Scope {
                         {
                             action: "toggle_output",
                             label: "on/off"
+                        },
+                        {
+                            action: "focus_output",
+                            label: "startup focus"
                         },
                         {
                             action: "save",

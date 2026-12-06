@@ -326,7 +326,8 @@ Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-output
 [outputs.profiles.desk]
 outputs = [
   { id = "Dell Inc. DELL S3221QS ABC123", mode = "3840x2160@59.997", scale = 1.5,
-    position = [0, 0], transform = "normal", vrr = false, enabled = true },
+    position = [0, 0], transform = "normal", vrr = false, enabled = true,
+    focus = true }, # niri focuses this output at startup (switcher: f)
 ]
 ```
 
@@ -504,5 +505,6 @@ Switcher edit mode (replaces [keys.normal]; `close` from there discards edits).
 | `next_mode`     | `["m"]`                | Next mode                               |
 | `rotate`        | `["r"]`                | Rotate                                  |
 | `toggle_output` | `["Space"]`            | Toggle output                           |
+| `focus_output`  | `["f"]`                | Focus this output when niri starts      |
 | `save`          | `["s"]`                | Save                                    |
 | `help`          | `["?"]`                | Help                                    |
