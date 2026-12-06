@@ -7,9 +7,9 @@ import "freeze.js" as F
 
 // A frozen frame on every output: one fullscreen Overlay-layer surface per screen
 // (namespace neoshell:<module>) showing a non-live ScreencopyView taken at open,
-// keyboard Exclusive on `keyScreen`. Holds no mode logic: it reports the pointer
-// and keys in global logical points through its signals, and the user moves
-// `cursorX/Y` and draws through `decoration` (one instance per output; it gets
+// all keyboard Exclusive; `keyScreen` follows the one niri focuses. Holds no mode
+// logic: it reports the pointer and keys in global logical points through its
+// signals, and the user moves `cursorX/Y` and draws through `decoration` (one instance per output; it gets
 // `frame` = {screen, view, x, y} once that output's frame is captured).
 // hjkl/arrows nudge by plainStep, HJKL/Shift+arrows by shiftStep; Esc/q/right
 // click cancel.
@@ -72,7 +72,9 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "neoshell:" + root.module
-            WlrLayershell.keyboardFocus: modelData === root.keyScreen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // niri only honours Exclusive on the active output (which follows the pointer),
+            // so every output's frame asks for the keyboard and keyScreen tracks who got it.
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             ScreencopyView {
                 id: view
@@ -115,6 +117,10 @@ Scope {
             }
 
             Item {
+                readonly property bool keyboardFocused: Window.active
+                onKeyboardFocusedChanged: if (keyboardFocused)
+                    root.keyScreen = win.modelData
+
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: event => root.handleKey(event)
