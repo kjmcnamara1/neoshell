@@ -12,6 +12,7 @@ or indented on the lines after it) describes that key; a block above a
 """
 
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -200,7 +201,10 @@ def main():
     text = SRC.read_text()
     sections = parse(text)
     check_complete(sections, text)
-    doc = render(sections)
+    # Same formatter as `mise run fmt`, so --check agrees with formatted docs.
+    doc = subprocess.run(
+        ["prettierd", str(OUT)], input=render(sections), capture_output=True, text=True, check=True
+    ).stdout
     if "--check" in sys.argv[1:]:
         if not OUT.exists() or OUT.read_text() != doc:
             print("docs/config.md is stale: run `mise run gen:config-docs`", file=sys.stderr)

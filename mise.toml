@@ -11,6 +11,7 @@
 shellcheck = "0.11.0"
 shfmt = "3.15.0"
 ruff = "0.17.6"
+"npm:@fsouza/prettierd" = "0.29.0"
 
 [env]
 NEOSHELL_ROOT = "{{config_root}}"
@@ -59,7 +60,7 @@ ruff check $py tests
 '''
 
 [tasks.fmt]
-description = "Format QML, shell and python in place"
+description = "Format QML, shell, python and markdown in place"
 run = '''
 set -eu
 find shell tests/qml -name '*.qml' -print0 2>/dev/null | xargs -0 -r "$QT_BIN/qmlformat" -i
@@ -67,6 +68,9 @@ sh=$(grep -rlE '^#!/usr/bin/env (bash|sh)' bin helpers tests dev 2>/dev/null || 
 [ -z "$sh" ] || shfmt -w -i 4 $sh
 py=$(grep -rlE '^#!/usr/bin/env python3' bin helpers 2>/dev/null || true)
 ruff format $py tests
+git ls-files -co --exclude-standard '*.md' | while read -r f; do
+    out=$(prettierd "$f" <"$f") && printf '%s\n' "$out" >"$f"
+done
 '''
 
 [tasks."gen:unicode"]

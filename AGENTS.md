@@ -5,6 +5,7 @@ Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1
 Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle/polkit/notifications/clipboard/wallpaper default off until cutover; greeter not installed). Next: M15 cutover with the owner.
 
 ## Workflow (mise is the only task runner)
+
 - `mise trust && mise install` once; `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
 - `mise run check` (lint + test + niri validation) must be green before calling anything done.
 - Tests: python `tests/test_*.py` (unittest; one file: `python3 -m unittest tests.test_nsh_config` from the repo root), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.
@@ -13,6 +14,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - `mise run run` / `stop` / `logs` manage the dev instance in the live session. The shell always runs by real path (`qs -p <repo>/shell/shell.qml`; mise sets `QS_CONFIG_PATH`), never through a `~/.config/quickshell` symlink, because quickshell keeps symlinked paths and `Paths.helpersDir` then breaks.
 
 ## Testing in the owner's live session
+
 - The owner is working in this session. A surface with `WlrKeyboardFocus.Exclusive` steals their keyboard, so never open one there. Test key handling with qmltestrunner `keyClick`, and anything visual or interactive in `mise run nested`.
 - Lock/idle/polkit only in `mise run nested`: a quickshell crash while locked leaves the real session locked.
   - `mise run nested:auth` (dev/niri-auth.kdl, dev/config-auth: lock + idle on, timeouts in seconds, `NEOSHELL_AUTH_MOCK=1`: password `test`, dpms/suspend/power only logged). Real PAM without root: `NEOSHELL_PAM_DIR=dev/pam` + `[lock] pamConfig = "neoshell-unix"` (pam_unix checks your own password).
@@ -27,6 +29,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - quickshell logs a Qt 6.12.0-vs-6.12.1 build mismatch warning. It's harmless unless crashes appear (then rebuild quickshell).
 
 ## Gotchas
+
 - New or changed IPC functions and `nsh` subcommands go in `docs/cli.md` (`tests/test_docs_cli.py` checks every IPC function is there).
 - `IpcHandler` functions need typed args **and** return type (`string int bool real color void`), or they silently don't register. Check with `nsh ipc show`.
 - Calling qs directly, put `--` before the target (`qs -p … ipc call -- osd show …`), or a function named `show` is parsed as `ipc show`. `bin/nsh` already does this.
@@ -59,6 +62,8 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - Root-touching steps (greeter install, `/etc/pam.d/neoshell`, `/etc/greetd/config.toml`) need the owner's explicit OK each time. Back up first.
 
 ## Conventions
+
 - Surfaces: `GlassWindow` + `GlassPanel` for looks; `VimNav` for keys (text surfaces open in INSERT, `Esc` → NORMAL, `Esc`/`q` closes), with `ModeBadge` + `KeyHints` (hints come from the live key tables). `shell/modules/demo/Demo.qml` is the reference wiring.
 - Animation durations go through `Theme.dur(ms)` (honours `theme.animations`).
 - No compiled code. Helpers are bash or stdlib python3 named `nsh-*` and must pass shellcheck/ruff (scripts are found by shebang).
+- Every markdown file is formatted with prettierd (`mise run fmt`; `gen-config-docs.py` pipes through it too).
