@@ -19,7 +19,7 @@ Singleton {
     property var errors: []
     property bool busy: false
     readonly property int count: repo.length + aur.length + mise.length
-    readonly property var command: Config.get("updates.command", ["sh", "-c", "yay -Syu --noconfirm; a=$?; MISE_YES=1 mise upgrade && exit $a"])
+    readonly property var command: Config.get("updates.command", ["sh", "-c", "cd && MISE_YES=1 exec mise bootstrap --update --upgrade"])
 
     // Runs `command`, then asks this shell to re-check (bin/nsh updates check),
     // then shows a green DONE / red FAILED banner and waits for Enter.
