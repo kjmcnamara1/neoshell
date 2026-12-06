@@ -344,21 +344,23 @@ Open-Meteo forecast (no API key; only lat/lon is sent).
 
 AI plan quotas (helpers/aiquotas, vendored dms-ai-quotas) and local Claude Code token/cost totals (helpers/nsh-ai-stats). `nsh ai refresh` runs both now.
 
-| Key             | Default      | Description                                                 |
-| --------------- | ------------ | ----------------------------------------------------------- |
-| `providers`     | `["claude"]` | Quota providers; only "claude" is supported in v1           |
-| `quotaInterval` | `5`          | Minutes between quota checks; errors back off up to 30 min  |
-| `statsInterval` | `10`         | Minutes between rescans of ~/.claude/projects (incremental) |
-| `warn`          | `70`         | % of a quota window used: bar widget turns warn colour      |
-| `urgent`        | `90`         | % used: urgent colour                                       |
+| Key             | Default                     | Description                                                             |
+| --------------- | --------------------------- | ----------------------------------------------------------------------- |
+| `providers`     | `["claude", "antigravity"]` | Quota providers: "claude", "antigravity", "opencode" (OpenCode Go plan) |
+| `quotaInterval` | `5`                         | Minutes between quota checks; errors back off up to 30 min              |
+| `statsInterval` | `10`                        | Minutes between usage rescans (Claude Code, agy, opencode)              |
+| `warn`          | `70`                        | % of a quota window used: bar widget turns warn colour                  |
+| `urgent`        | `90`                        | % used: urgent colour                                                   |
 
 ## `[ai.agents]`
 
 Enter on a provider in the AI popup runs its agent in a terminal ([launcher] terminal). Provider id = argv.
 
-| Key      | Default      | Description |
-| -------- | ------------ | ----------- |
-| `claude` | `["claude"]` | Argv        |
+| Key           | Default        | Description |
+| ------------- | -------------- | ----------- |
+| `claude`      | `["claude"]`   | Argv        |
+| `antigravity` | `["agy"]`      | Argv        |
+| `opencode`    | `["opencode"]` | Argv        |
 
 ## `[vpn]`
 

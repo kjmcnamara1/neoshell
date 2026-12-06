@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Claude Code token usage and cost from its local transcripts, read incrementally.
+"""Claude Code, Antigravity (agy) and opencode token usage and cost from local history.
 
 Scans <claude config>/projects/**/*.jsonl (subagent transcripts included) and keeps
 running per-day totals in <cache>/ai-stats.json, so each run reads only the bytes
 appended since the last one. Prints exactly one JSON line and exits 0:
   {"ok": true, "today": T, "d7": T, "d30": T, "byModel30": [...], "daily30": [...],
-   "unpriced": [models], "files": n, "readBytes": n}
+   "unpriced": [models], "files": n, "readBytes": n,
+   "agents": {"claude": S, "antigravity": S, "opencode": S}}
+  The top-level totals are Claude Code's. S = {today, d7, d30, byModel30, daily30,
+  unpriced}; an agent with no local history is left out of `agents`.
   T = {"tokens": {input, output, cache_read, cache_write, total}, "cost": usd, "messages": n}
   {"ok": false, "error": "<reason>"}
 Exit 2 only for bad command-line usage.
@@ -25,18 +28,33 @@ Rules:
   changed price file (hash) or cache version rebuilds the cache from scratch. Unknown
   models count tokens with cost null and are listed in `unpriced`.
 
-Env: CLAUDE_CONFIG_DIR (default ~/.claude), NEOSHELL_CACHE_DIR (default
-$XDG_CACHE_HOME/neoshell), NSH_AI_PRICES (price file), NSH_AI_TODAY (YYYY-MM-DD, tests).
+Antigravity: each conversation is a SQLite file in
+~/.gemini/antigravity-cli/conversations/*.db. Every row of `steps` with usage is one
+model reply: its `metadata` protobuf holds the step time (field 1, a Timestamp) and
+a ModelUsageStats (field 9: 1 model enum, 2 input, 3 output incl. thinking, 4 cache
+write, 5 cache read). Model names come from `gen_metadata` (1.4.1 enum, 1.19 name).
+A changed file (mtime or size) is read again whole; its totals replace the old ones.
+
+opencode: <data>/opencode.db, table session_message: each row whose data JSON has
+`tokens` is one reply, with model {id, providerID}, cost and time_created (ms).
+Replies through the claude-agent provider are skipped: Claude Code already logs them
+in its own transcripts (entrypoint "opencode"), so they count under Claude. The
+database is small and indexed, so it is queried whole on every run.
+
+Env: OPENCODE_DATA_DIR (default $XDG_DATA_HOME/opencode), CLAUDE_CONFIG_DIR (default ~/.claude), NSH_AGY_DIR (default
+~/.gemini/antigravity-cli), NEOSHELL_CACHE_DIR (default $XDG_CACHE_HOME/neoshell),
+NSH_AI_PRICES (price file), NSH_AI_TODAY (YYYY-MM-DD, tests).
 """
 
 import datetime as dt
 import hashlib
 import json
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 SEEN_MAX = 20000  # keys kept for dedupe; a reply's repeats are adjacent lines
 KEEP_DAYS = 400  # day totals outlive Claude Code's own transcript cleanup
 TOKEN_KEYS = ("input", "output", "cache_read", "cache_write")
@@ -55,6 +73,52 @@ def cache_file():
 
 def projects_dir():
     return env_path("CLAUDE_CONFIG_DIR", Path.home() / ".claude") / "projects"
+
+
+def agy_dir():
+    return env_path("NSH_AGY_DIR", Path.home() / ".gemini" / "antigravity-cli")
+
+
+def opencode_db():
+    xdg = env_path("XDG_DATA_HOME", Path.home() / ".local" / "share")
+    return env_path("OPENCODE_DATA_DIR", xdg / "opencode") / "opencode.db"
+
+
+def opencode_scan(path):
+    """opencode's own replies -> {day: {model: rec}}; {} when there is no database."""
+    if not path.is_file():
+        return {}
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=2)
+    try:
+        rows = con.execute(
+            """SELECT time_created, json_extract(data, '$.model.id'), json_extract(data, '$.cost'),
+                      json_extract(data, '$.tokens.input'), json_extract(data, '$.tokens.output'),
+                      json_extract(data, '$.tokens.reasoning'), json_extract(data, '$.tokens.cache.read'),
+                      json_extract(data, '$.tokens.cache.write')
+               FROM session_message
+               WHERE json_extract(data, '$.tokens') IS NOT NULL
+                 AND coalesce(json_extract(data, '$.model.providerID'), '') <> 'claude-agent'"""
+        ).fetchall()
+    except sqlite3.Error:
+        return {}
+    finally:
+        con.close()
+    days = {}
+    for ms, model, cost, inp, out, reasoning, cr, cw in rows:
+        if not ms:
+            continue
+        day = dt.datetime.fromtimestamp(ms / 1000, dt.UTC).astimezone().date().isoformat()
+        rec = days.setdefault(day, {}).setdefault(
+            model or "?", {**dict.fromkeys(TOKEN_KEYS, 0), "messages": 0, "cost": None}
+        )
+        rec["input"] += num(inp)
+        rec["output"] += num(out) + num(reasoning)
+        rec["cache_read"] += num(cr)
+        rec["cache_write"] += num(cw)
+        rec["messages"] += 1
+        if isinstance(cost, (int, float)):
+            rec["cost"] = (rec["cost"] or 0) + cost
+    return days
 
 
 def load_prices(path):
@@ -205,6 +269,139 @@ class Stats:
         self.cache["seen"] = self.seen_list[-SEEN_MAX:]
 
 
+def pb_fields(buf):
+    """One protobuf message -> {field: [values]}; length-delimited values stay bytes.
+    None when buf isn't a well-formed message."""
+    out, i, n = {}, 0, len(buf)
+    try:
+        while i < n:
+            key, i = pb_varint(buf, i)
+            field, wire = key >> 3, key & 7
+            if field == 0:
+                return None
+            if wire == 0:
+                v, i = pb_varint(buf, i)
+            elif wire == 1:
+                v, i = int.from_bytes(buf[i : i + 8], "little"), i + 8
+            elif wire == 5:
+                v, i = int.from_bytes(buf[i : i + 4], "little"), i + 4
+            elif wire == 2:
+                ln, i = pb_varint(buf, i)
+                v, i = bytes(buf[i : i + ln]), i + ln
+            else:
+                return None
+            if i > n:
+                return None
+            out.setdefault(field, []).append(v)
+    except IndexError:
+        return None
+    return out
+
+
+def pb_varint(buf, i):
+    r = shift = 0
+    while True:
+        b = buf[i]
+        i += 1
+        r |= (b & 0x7F) << shift
+        shift += 7
+        if b < 0x80:
+            return r, i
+
+
+def pb_sub(fields, *path):
+    """The message at a path of length-delimited fields (first value each), or None."""
+    for f in path:
+        v = (fields or {}).get(f)
+        if not v or not isinstance(v[0], bytes):
+            return None
+        fields = pb_fields(v[0])
+    return fields
+
+
+def pb_int(fields, f):
+    v = (fields or {}).get(f)
+    return v[0] if v and isinstance(v[0], int) else 0
+
+
+def agy_scan_db(path, prices):
+    """One agy conversation -> {day: {model: rec}}."""
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        names = {}
+        for (data,) in con.execute("SELECT data FROM gen_metadata"):
+            g = pb_sub(pb_fields(data or b""), 1)
+            name = (g or {}).get(19)
+            if name and isinstance(name[0], bytes):
+                names[pb_int(pb_sub(g, 4), 1)] = name[0].decode(errors="replace")
+        days = {}
+        for (meta,) in con.execute("SELECT metadata FROM steps"):
+            m = pb_fields(meta or b"")
+            u = pb_sub(m, 9)
+            ts = pb_int(pb_sub(m, 1), 1)
+            if not u or not ts:
+                continue
+            tokens = {
+                "input": pb_int(u, 2),
+                "output": pb_int(u, 3),
+                "cache_read": pb_int(u, 5),
+                "cache_write": pb_int(u, 4),
+            }
+            enum = pb_int(u, 1)
+            model = names.get(enum, f"model-{enum}")
+            day = dt.datetime.fromtimestamp(ts, dt.UTC).astimezone().date().isoformat()
+            rec = days.setdefault(day, {}).setdefault(
+                model, {**dict.fromkeys(TOKEN_KEYS, 0), "messages": 0, "cost": None}
+            )
+            for k in TOKEN_KEYS:
+                rec[k] += tokens[k]
+            rec["messages"] += 1
+            cost = line_cost(prices.get(model), {}, tokens)
+            if cost is not None:
+                rec["cost"] = (rec["cost"] or 0) + cost
+        return days
+    finally:
+        con.close()
+
+
+def agy_scan(cache, root, prices):
+    """Refresh cache["agy"] (per-file day totals) and return the merged days."""
+    files = cache.setdefault("agy", {})
+    present = set()
+    for path in sorted(root.glob("conversations/*.db")) if root.is_dir() else []:
+        key = str(path)
+        present.add(key)
+        try:
+            st = path.stat()
+            wal = path.with_name(path.name + "-wal")
+            wal_m = wal.stat().st_mtime_ns if wal.exists() else 0
+        except OSError:
+            continue
+        stamp = [st.st_mtime_ns, st.st_size, wal_m]
+        prev = files.get(key)
+        if prev and prev.get("stamp") == stamp:
+            continue
+        try:
+            files[key] = {"stamp": stamp, "days": agy_scan_db(path, prices)}
+        except sqlite3.Error:
+            continue  # locked or mid-write: keep the old totals, retry next run
+    for gone in set(files) - present:
+        del files[gone]
+    merged = {}
+    for f in files.values():
+        for day, models in f["days"].items():
+            for model, rec in models.items():
+                t = merged.setdefault(day, {}).setdefault(
+                    model, {**dict.fromkeys(TOKEN_KEYS, 0), "messages": 0, "cost": None}
+                )
+                for k in TOKEN_KEYS:
+                    t[k] += rec[k]
+                t["messages"] += rec["messages"]
+                if rec.get("cost") is not None:
+                    t["cost"] = (t["cost"] or 0) + rec["cost"]
+    return merged
+
+
 def empty_total():
     return {"tokens": {**dict.fromkeys(TOKEN_KEYS, 0), "total": 0}, "cost": 0.0, "messages": 0}
 
@@ -286,6 +483,7 @@ def run():
     today_env = os.environ.get("NSH_AI_TODAY")
     today = dt.date.fromisoformat(today_env) if today_env else dt.datetime.now().astimezone().date()
     stats.finish(today)
+    agy_days = agy_scan(stats.cache, agy_dir(), prices)
     try:
         write_atomic(cpath, stats.cache)
     except OSError as e:
@@ -293,6 +491,15 @@ def run():
     out = summarize(stats.cache["days"], today)
     out["files"] = len(stats.cache["files"])
     out["readBytes"] = stats.read_bytes
+    agents = {}
+    if stats.cache["files"]:
+        agents["claude"] = summarize(stats.cache["days"], today)
+    if stats.cache["agy"]:
+        agents["antigravity"] = summarize(agy_days, today)
+    oc_days = opencode_scan(opencode_db())
+    if oc_days:
+        agents["opencode"] = summarize(oc_days, today)
+    out["agents"] = agents
     return out
 
 

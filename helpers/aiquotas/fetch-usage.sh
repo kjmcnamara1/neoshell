@@ -16,7 +16,7 @@
 set -u
 umask 077
 
-providers="claude" # neoshell: only providers/claude.sh is vendored
+providers="claude antigravity opencode" # neoshell: only these providers are vendored
 plugin_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 cache="${CACHE_FILE:-${XDG_CACHE_HOME:-$HOME/.cache}/neoshell/ai-quotas/usage.json}"
 ttl="${AIQ_CACHE_TTL:-55}"

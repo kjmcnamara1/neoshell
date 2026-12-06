@@ -1,7 +1,8 @@
-"""Tests for helpers/nsh-ai-stats (incremental Claude Code usage totals)."""
+"""Tests for helpers/nsh-ai-stats (incremental Claude Code and agy usage totals)."""
 
 import json
 import os
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -45,6 +46,44 @@ def line(mid, model="m-priced", rid="r", inp=0, out=0, cr=0, cw=0, ts="2026-12-0
     )
 
 
+def pb_varint(n):
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out.append(b | (0x80 if n else 0))
+        if not n:
+            return bytes(out)
+
+
+def pb(*fields):
+    """(field, int | bytes) pairs -> a protobuf message."""
+    out = b""
+    for f, v in fields:
+        if isinstance(v, int):
+            out += pb_varint(f << 3) + pb_varint(v)
+        else:
+            out += pb_varint(f << 3 | 2) + pb_varint(len(v)) + v
+    return out
+
+
+def agy_db(path, steps, names):
+    """An agy conversation: steps [(epoch, model enum, input, output, cache_write,
+    cache_read)], names {enum: model name}."""
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE steps (idx integer primary key, metadata blob)")
+    con.execute("CREATE TABLE gen_metadata (idx integer primary key, data blob)")
+    for i, (ts, enum, inp, out, cw, cr) in enumerate(steps):
+        usage = pb((1, enum), (2, inp), (3, out), (4, cw), (5, cr))
+        con.execute("INSERT INTO steps VALUES (?, ?)", (i, pb((1, pb((1, ts), (2, 5))), (9, usage))))
+    con.execute("INSERT INTO steps VALUES (?, ?)", (len(steps), pb((1, pb((1, 1))))))  # no usage
+    for i, (enum, name) in enumerate(names.items()):
+        gen = pb((1, pb((4, pb((1, enum))), (19, name.encode()))))
+        con.execute("INSERT INTO gen_metadata VALUES (?, ?)", (i, gen))
+    con.commit()
+    con.close()
+
+
 class NshAiStatsTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -56,6 +95,8 @@ class NshAiStatsTest(unittest.TestCase):
         self.prices = root / "prices.json"
         self.prices.write_text(json.dumps(PRICES))
         self.file = self.proj / "s.jsonl"
+        self.agy = root / "agy"
+        self.oc = root / "opencode"
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -64,6 +105,8 @@ class NshAiStatsTest(unittest.TestCase):
         env = {
             **os.environ,
             "CLAUDE_CONFIG_DIR": str(self.claude),
+            "NSH_AGY_DIR": str(self.agy),
+            "OPENCODE_DATA_DIR": str(self.oc),
             "NEOSHELL_CACHE_DIR": str(self.cache),
             "NSH_AI_PRICES": str(self.prices),
             "NSH_AI_TODAY": today,
@@ -217,6 +260,85 @@ class NshAiStatsTest(unittest.TestCase):
         sub.mkdir(parents=True)
         self.append(line("x", inp=9), sub / "agent-1.jsonl")
         self.assertEqual(self.run_helper()["today"]["tokens"]["input"], 9)
+
+
+
+
+class NshAiStatsAgyTest(NshAiStatsTest):
+    # 2026-12-04 12:00 UTC and 2026-11-20 12:00 UTC
+    T1, T2 = 1796385600, 1795176000
+
+    def setUp(self):
+        super().setUp()
+        (self.agy / "conversations").mkdir(parents=True)
+        self.db = self.agy / "conversations" / "c.db"
+
+    def test_agy_totals_and_agents(self):
+        agy_db(self.db, [(self.T1, 7, 100, 20, 3, 50), (self.T2, 7, 1, 2, 0, 0)], {7: "gemini-x"})
+        self.append(line("a", inp=10))
+        out = self.run_helper()
+        self.assertEqual(out["today"]["tokens"]["input"], 10)  # top level stays Claude
+        self.assertEqual(sorted(out["agents"]), ["antigravity", "claude"])
+        a = out["agents"]["antigravity"]
+        want = {"input": 100, "output": 20, "cache_read": 50, "cache_write": 3, "total": 173}
+        self.assertEqual(a["today"]["tokens"], want)
+        self.assertEqual(a["d30"]["messages"], 2)
+        self.assertEqual(a["byModel30"][0]["model"], "gemini-x")
+        self.assertIsNone(a["byModel30"][0]["cost"])
+        self.assertEqual(a["unpriced"], ["gemini-x"])
+
+    def test_agy_unnamed_model_and_rescan(self):
+        agy_db(self.db, [(self.T1, 9, 5, 5, 0, 0)], {})
+        self.assertEqual(self.run_helper()["agents"]["antigravity"]["byModel30"][0]["model"], "model-9")
+        self.db.unlink()
+        agy_db(self.db, [(self.T1, 9, 7, 0, 0, 0)], {9: "named"})
+        a = self.run_helper()["agents"]["antigravity"]
+        self.assertEqual(a["today"]["tokens"]["input"], 7)
+        self.db.unlink()
+        self.assertNotIn("antigravity", self.run_helper()["agents"])
+
+    def test_no_agy_no_claude(self):
+        self.assertEqual(self.run_helper()["agents"], {})
+
+
+class NshAiStatsOpencodeTest(NshAiStatsTest):
+    T1 = 1796385600000  # 2026-12-04 12:00 UTC, ms
+
+    def setUp(self):
+        super().setUp()
+        self.oc.mkdir()
+        con = sqlite3.connect(self.oc / "opencode.db")
+        con.execute("CREATE TABLE session_message (id text primary key, time_created integer, data text)")
+
+        def msg(i, provider, model, cost, **tokens):
+            data = {"model": {"id": model, "providerID": provider}, "cost": cost}
+            if tokens:
+                data["tokens"] = {
+                    "input": tokens.get("inp", 0),
+                    "output": tokens.get("out", 0),
+                    "reasoning": tokens.get("rsn", 0),
+                    "cache": {"read": tokens.get("cr", 0), "write": tokens.get("cw", 0)},
+                }
+            con.execute("INSERT INTO session_message VALUES (?, ?, ?)", (str(i), self.T1, json.dumps(data)))
+
+        msg(1, "opencode", "free-x", 0, inp=10, out=5, rsn=2, cr=100, cw=1)
+        msg(2, "opencode", "free-x", 0.5, inp=1)
+        msg(3, "claude-agent", "claude", 0, inp=999)  # counted under Claude already
+        msg(4, "opencode", "free-x", 0)  # user message: no tokens
+        con.commit()
+        con.close()
+
+    def test_opencode_totals_skip_claude_agent(self):
+        a = self.run_helper()["agents"]["opencode"]
+        want = {"input": 11, "output": 7, "cache_read": 100, "cache_write": 1, "total": 119}
+        self.assertEqual(a["today"]["tokens"], want)
+        self.assertEqual(a["today"]["messages"], 2)
+        self.assertEqual(a["byModel30"][0]["model"], "free-x")
+        self.assertAlmostEqual(a["byModel30"][0]["cost"], 0.5)
+
+    def test_no_opencode_db(self):
+        (self.oc / "opencode.db").unlink()
+        self.assertNotIn("opencode", self.run_helper()["agents"])
 
 
 if __name__ == "__main__":

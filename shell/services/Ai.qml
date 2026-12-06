@@ -8,7 +8,7 @@ import qs.config
 import "ai.js" as A
 
 // AI plan quotas (vendored helpers/aiquotas/fetch-usage.sh) every [ai] quotaInterval
-// minutes, and local Claude Code token/cost totals (helpers/nsh-ai-stats, which
+// minutes, and local Claude Code, Antigravity and opencode token/cost totals (helpers/nsh-ai-stats, which
 // keeps its own incremental cache) every [ai] statsInterval minutes. Both on
 // `nsh ai refresh`. Failures back off up to 30 min and keep the last data.
 Singleton {
@@ -39,14 +39,27 @@ Singleton {
         refreshStats();
     }
 
+    // The provider list arrives with the config, possibly after the first
+    // fetch started: fetch again for the new list (past the helper's cache,
+    // which may hold the old list's result).
+    property bool quotaAgain: false
+    onProvidersChanged: refreshQuotas(true)
+
     // force: skip the helper's own 55 s cache (manual refresh).
     function refreshQuotas(force: bool): void {
-        if (quotaProc.running)
+        if (quotaProc.running) {
+            quotaAgain = quotaAgain || force;
             return;
+        }
         const cache = Paths.cacheDir + "/ai-quotas";
         quotaProc.environment = {
             CACHE_FILE: cache + "/usage.json",
             CLAUDE_FALLBACK_STATE_FILE: cache + "/claude-fallback.json",
+            ANTIGRAVITY_STATE_FILE: cache + "/antigravity-api.json",
+            ANTIGRAVITY_USAGE_FILE: cache + "/antigravity-native.json",
+            AIQ_CLAUDE_ENABLED: providers.indexOf("claude") >= 0 ? "1" : "0",
+            AIQ_ANTIGRAVITY_ENABLED: providers.indexOf("antigravity") >= 0 ? "1" : "0",
+            AIQ_OPENCODE_ENABLED: providers.indexOf("opencode") >= 0 ? "1" : "0",
             AIQ_FORCE_REFRESH: force ? "1" : "0"
         };
         quotaProc.running = true;
@@ -66,6 +79,11 @@ Singleton {
     }
 
     function finishQuotas(text: string): void {
+        if (quotaAgain) {
+            quotaAgain = false;
+            refreshQuotas(true);
+            return;
+        }
         const r = A.parseQuotas(text, providers);
         if (r.error || r.providers.length === 0) {
             quotaFailures++;

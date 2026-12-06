@@ -1,32 +1,43 @@
-# Vendored: dms-ai-quotas (Claude provider only)
+# Vendored: dms-ai-quotas (Claude, Antigravity and OpenCode providers)
 
 - Upstream: https://github.com/agneswd/dms-ai-quotas
 - Commit: 19e997da9da8f523c6d92fa72af799fcb84b59bf
 - License: MIT (`LICENSE`, unchanged)
 - Taken from the installed DMS plugin (`~/.config/DankMaterialShell/plugins/aiQuotas/`):
-  `fetch-usage.sh`, `providers/lib.sh`, `providers/claude.sh`, `LICENSE`.
-  Plus `assets/claude-logo.svg` (provider logo in the bar's AI popup).
-  Nothing else (no QML, no other providers, no status-line script).
+  `fetch-usage.sh`, `providers/lib.sh`, `providers/claude.sh`,
+  `providers/antigravity.sh`, `providers/opencode.sh`, `antigravity-statusline.sh`,
+  `LICENSE`.
+  Plus `assets/{claude,antigravity,opencode}-logo.svg` (provider logos
+  in the bar's AI popup). Nothing else (no QML, no other providers).
 
-## Local patches (`fetch-usage.sh` only)
+## Local patches
 
 1. Cache path: `$XDG_CACHE_HOME/dms-ai-quotas/usage.json` →
    `$XDG_CACHE_HOME/neoshell/ai-quotas/usage.json` (default of `CACHE_FILE`, and its
    comment).
-2. Provider list: `providers="claude codex copilot …"` → `providers="claude"`, since
-   only `providers/claude.sh` is vendored.
+2. Provider list: `providers="claude codex copilot …"` →
+   `providers="claude antigravity opencode"`, since only those providers are vendored.
+3. `providers/antigravity.sh` and `antigravity-statusline.sh`: the default state dir
+   `$XDG_CACHE_HOME/dms-ai-quotas` → `$XDG_CACHE_HOME/neoshell/ai-quotas`.
 
-`providers/lib.sh`, `providers/claude.sh` and `LICENSE` are byte-identical to upstream.
+`providers/lib.sh`, `providers/claude.sh`, `providers/opencode.sh` and `LICENSE` are byte-identical to upstream.
 Don't reformat these files; they are `#!/bin/sh` / sourced, so the shebang-based
 shellcheck/shfmt in `mise run lint`/`fmt` doesn't pick them up.
 
 ## How neoshell runs it
 
 `shell/services/Ai.qml` runs `sh fetch-usage.sh` with
-`CLAUDE_FALLBACK_STATE_FILE=$XDG_CACHE_HOME/neoshell/ai-quotas/claude-fallback.json`
-(claude.sh's own env override), so neoshell's API poll state never writes into DMS's
-`dms-ai-quotas` directory. `CLAUDE_USAGE_FILE` keeps its upstream default: claude.sh
+`CLAUDE_FALLBACK_STATE_FILE`, `ANTIGRAVITY_STATE_FILE` and `ANTIGRAVITY_USAGE_FILE`
+under `$XDG_CACHE_HOME/neoshell/ai-quotas/` (the providers' own env overrides), so
+neoshell's API poll state never writes into DMS's `dms-ai-quotas` directory, and
+`AIQ_<ID>_ENABLED` from `[ai] providers`. `CLAUDE_USAGE_FILE` keeps its upstream default: claude.sh
 only reads that file (the Claude Code status-line snapshot), and it is the freshest
 source while that status line is installed.
+
+antigravity.sh reads agy's keyring token (`secret-tool`) or a T3 Code sign-in and
+asks Google's quota endpoint the way agy does. When that is refused, it falls back to
+the snapshot `antigravity-statusline.sh` saves on each agy turn; to use it, set the
+script as agy's status line in `~/.gemini/antigravity-cli/settings.json`:
+`"statusLine": {"type": "command", "command": "sh <repo>/helpers/aiquotas/antigravity-statusline.sh", "enabled": true}`.
 
 Output and credentials are data: never log them.

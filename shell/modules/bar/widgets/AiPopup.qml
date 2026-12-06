@@ -6,14 +6,29 @@ import qs.services
 import qs.theme
 import "../../../services/ai.js" as A
 
-// AI quotas and local Claude Code usage (today/7d/30d, 30-day cost
-// sparkline, per-model table). h/l or a click on the tab switches view,
-// j/k select a provider, Enter opens its agent in a terminal, r refreshes.
+// AI quotas and local usage per agent (today/7d/30d, 30-day sparkline of cost,
+// or of tokens for an unpriced agent, per-model table). h/l or a click on the
+// tab switches view, j/k select a provider (quotas) or an agent (usage), Enter
+// opens it in a terminal, r refreshes.
 BarPopup {
     id: root
 
     property string view: "quotas"
-    readonly property var stats: Ai.stats
+    // Agents with local usage (nsh-ai-stats `agents`), in quota-provider order.
+    readonly property var agents: {
+        const a = Ai.stats && Ai.stats.agents ? Ai.stats.agents : {};
+        return ["claude", "antigravity", "opencode"].concat(Object.keys(a)).filter((id, i, all) => a[id] && all.indexOf(id) === i);
+    }
+    readonly property var items: view === "quotas" ? Ai.quotas.map(q => q.id) : agents
+    readonly property string agent: items[current] ?? ""
+    readonly property var stats: Ai.stats && Ai.stats.agents ? Ai.stats.agents[agent] ?? null : null
+    // Unpriced agents (no model with a price) chart tokens instead of cost.
+    readonly property bool priced: !!stats && (stats.byModel30 || []).some(m => m.cost !== null)
+
+    // Keep the same agent selected across views where it exists.
+    property string picked: ""
+    onCurrentChanged: picked = items[current] ?? picked
+    onViewChanged: current = Math.max(0, items.indexOf(picked))
 
     function tint(percent: real): color {
         const lv = A.level(percent, Ai.warnAt, Ai.urgentAt);
@@ -44,17 +59,16 @@ BarPopup {
         return true;
     }
 
-    // Enter on a provider opens its agent in a terminal (`[ai] agents`).
+    // Enter on a provider or agent opens it in a terminal (`[ai] agents`).
     function activate(i: int): void {
-        const q = view === "quotas" ? Ai.quotas[i] : null;
-        const cmd = q ? Config.get("ai.agents", {})[q.id] : null;
+        const cmd = Config.get("ai.agents", {})[items[i] ?? ""];
         if (cmd && cmd.length > 0)
             Terminal.run(cmd, []);
     }
 
     width: Theme.s(460)
     spacing: 0
-    count: view === "quotas" ? Ai.quotas.length : 0
+    count: items.length
 
     hints: [
         {
@@ -189,7 +203,7 @@ BarPopup {
 
                             required property var modelData
 
-                            width: parent.width
+                            width: parent ? parent.width : 0 // null while the Repeater drops it
                             spacing: 4
 
                             Item {
@@ -226,6 +240,44 @@ BarPopup {
         spacing: 14
         visible: root.view === "usage"
 
+        Row {
+            visible: root.agents.length > 1
+            spacing: 6
+
+            Repeater {
+                model: root.agents
+
+                Rectangle {
+                    id: chip
+
+                    required property string modelData
+                    required property int index
+                    readonly property bool on: root.current === index
+
+                    width: chipText.implicitWidth + 20
+                    height: chipText.implicitHeight + 8
+                    radius: height / 2
+                    color: Qt.alpha(Theme.primary, on ? 0.22 : chipMouse.containsMouse ? 0.1 : 0)
+
+                    PopupText {
+                        id: chipText
+
+                        anchors.centerIn: parent
+                        text: A.label(chip.modelData)
+                        color: chip.on ? Theme.fg : Theme.muted
+                    }
+
+                    MouseArea {
+                        id: chipMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.current = chip.index
+                    }
+                }
+            }
+        }
+
         PopupText {
             visible: !root.stats
             text: "No usage stats yet"
@@ -258,13 +310,13 @@ BarPopup {
                         }
 
                         PopupText {
-                            text: total.t ? root.cost(total.t.cost) : ""
+                            text: !total.t ? "" : root.priced ? root.cost(total.t.cost) : A.compact(total.t.tokens.total)
                             size: 8
                             font.bold: true
                         }
 
                         PopupText {
-                            text: total.t ? A.compact(total.t.tokens.total) + " tokens · " + total.t.messages + " msgs" : ""
+                            text: !total.t ? "" : (root.priced ? A.compact(total.t.tokens.total) + " tokens · " : "tokens · ") + total.t.messages + " msgs"
                             color: Theme.muted
                             size: -1
                         }
@@ -279,7 +331,7 @@ BarPopup {
             height: 110
 
             PopupText {
-                text: "Cost per day, 30 days"
+                text: (root.priced ? "Cost" : "Tokens") + " per day, 30 days"
                 color: Theme.muted
                 size: -1
             }
@@ -288,7 +340,8 @@ BarPopup {
                 id: spark
 
                 readonly property var days: root.stats && root.stats.daily30 ? root.stats.daily30 : []
-                readonly property real peak: Math.max(0.01, ...days.map(d => d.cost || 0))
+                readonly property var values: days.map(d => (root.priced ? d.cost : d.tokens.total) || 0)
+                readonly property real peak: Math.max(0.01, ...values)
 
                 anchors.bottom: parent.bottom
                 width: parent.width
@@ -296,12 +349,12 @@ BarPopup {
                 spacing: 2
 
                 Repeater {
-                    model: spark.days
+                    model: spark.values
 
                     Item {
                         id: bar
 
-                        required property var modelData
+                        required property real modelData
 
                         width: (spark.width - 58) / 30
                         height: spark.height
@@ -309,7 +362,7 @@ BarPopup {
                         Rectangle {
                             anchors.bottom: parent.bottom
                             width: parent.width
-                            height: Math.max(1, parent.height * (bar.modelData.cost || 0) / spark.peak)
+                            height: Math.max(1, parent.height * bar.modelData / spark.peak)
                             radius: 2
                             color: Theme.primary
                         }

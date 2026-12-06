@@ -323,9 +323,9 @@ interval = 15 # minutes between refreshes; errors back off up to 30 min
 # AI plan quotas (helpers/aiquotas, vendored dms-ai-quotas) and local Claude Code
 # token/cost totals (helpers/nsh-ai-stats). `nsh ai refresh` runs both now.
 [ai]
-providers = ["claude"] # quota providers; only "claude" is supported in v1
+providers = ["claude", "antigravity"] # quota providers: "claude", "antigravity", "opencode" (OpenCode Go plan)
 quotaInterval = 5 # minutes between quota checks; errors back off up to 30 min
-statsInterval = 10 # minutes between rescans of ~/.claude/projects (incremental)
+statsInterval = 10 # minutes between usage rescans (Claude Code, agy, opencode)
 warn = 70 # % of a quota window used: bar widget turns warn colour
 urgent = 90 # % used: urgent colour
 
@@ -333,6 +333,8 @@ urgent = 90 # % used: urgent colour
 # ([launcher] terminal). Provider id = argv.
 [ai.agents]
 claude = ["claude"] # argv
+antigravity = ["agy"] # argv
+opencode = ["opencode"] # argv
 
 # Mic and camera indicators (`mic` / `camera` bar widgets; `nsh privacy
 # toggleMic|toggleCamera|mic <bool>|camera <bool>|status`). Blocking the mic

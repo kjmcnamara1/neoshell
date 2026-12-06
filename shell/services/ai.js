@@ -4,7 +4,9 @@
 // they return { error: "<reason>" } on bad input.
 
 const LABELS = {
-    claude: "Claude"
+    claude: "Claude",
+    antigravity: "Antigravity",
+    opencode: "OpenCode"
 };
 
 function parseJson(text) {
