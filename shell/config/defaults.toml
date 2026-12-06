@@ -166,6 +166,11 @@ recent = 6 # shots on the recent shelf
 [modules.colorpicker]
 enabled = true
 
+# Window info popup (nsh windowinfo focused|pick|toggle|close): everything niri
+# reports about the focused (or mouse-picked) window plus /proc exe, command, cwd.
+[modules.windowinfo]
+enabled = true
+
 # Notification daemon (org.freedesktop.Notifications): popups top-right under
 # the bar, history panel (`nsh notifications toggleHistory`; j/k, Enter default
 # action, a action picker, x dismiss, X clear the app, D do-not-disturb, Esc/q),
@@ -391,6 +396,11 @@ reminder = ["R"] # history panel: set a reminder ("10m tea", "14:30 call")
 activate_alt = ["Shift+Return", "Ctrl+Return"] # set on the focused output only
 from_wallpaper = ["t"] # toggle theme colours from the wallpaper
 random = ["r"]
+
+# Window info extras on top of [keys.normal] (y copies the selected value).
+[keys.windowinfo]
+yank_all = ["Y"] # copy every row as text
+pick = ["p"] # pick another window with the mouse
 
 # Greeter / lockscreen extras on top of [keys.normal].
 [keys.auth]

@@ -10,6 +10,7 @@ import qs.modules.bar
 import qs.modules.launcher
 import qs.modules.screenshot
 import qs.modules.colorpicker
+import qs.modules.windowinfo
 import qs.modules.wallpaper
 import qs.modules.outputs
 import qs.modules.notifications
@@ -54,6 +55,12 @@ ShellRoot {
         active: Config.get("modules.colorpicker.enabled", true)
 
         ColorPicker {}
+    }
+
+    LazyLoader {
+        active: Config.get("modules.windowinfo.enabled", true)
+
+        WindowInfo {}
     }
 
     // Always loaded: history and DND work without the daemon; the D-Bus server

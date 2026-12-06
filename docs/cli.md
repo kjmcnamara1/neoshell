@@ -87,6 +87,14 @@ everything else to the running shell as `qs ipc call <target> <function> [args]`
 | `nsh colorpicker pick <hex\|rgb\|hsl>` | The round loupe; Enter/click copies.  |
 | `nsh colorpicker history`              | Picked colours in the launcher (`#`). |
 
+### windowinfo
+
+| Call                                |                                                                |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `nsh windowinfo focused` / `toggle` | Info popup for the focused window (`toggle` closes if open).   |
+| `nsh windowinfo pick`               | Click a window to inspect (Esc cancels); `p` in the popup too. |
+| `nsh windowinfo close`              | Close the popup.                                               |
+
 ### audio · brightness · osd
 
 | Call                                            |                                          |

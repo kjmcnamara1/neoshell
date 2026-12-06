@@ -16,7 +16,7 @@ those directories.
 
 ## Tables
 
-[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
+[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
 
 ## `[theme]`
 
@@ -160,6 +160,14 @@ Screenshots (nsh screenshot region|scroll|window|output|all|ocr|qr) over a froze
 ## `[modules.colorpicker]`
 
 Colour picker (nsh colorpicker pick hex|rgb|hsl, history): a loupe follows the mouse; hjkl 1 px, HJKL 10 px, Tab format, Enter/click copies, Esc cancels.
+
+| Key       | Default | Description      |
+| --------- | ------- | ---------------- |
+| `enabled` | `true`  | Run this module. |
+
+## `[modules.windowinfo]`
+
+Window info popup (nsh windowinfo focused|pick|toggle|close): everything niri reports about the focused (or mouse-picked) window plus /proc exe, command, cwd.
 
 | Key       | Default | Description      |
 | --------- | ------- | ---------------- |
@@ -421,6 +429,15 @@ Carousel extras on top of [keys.normal] (same action names win here).
 | `activate_alt`   | `["Shift+Return", "Ctrl+Return"]` | Set on the focused output only          |
 | `from_wallpaper` | `["t"]`                           | Toggle theme colours from the wallpaper |
 | `random`         | `["r"]`                           | Random                                  |
+
+## `[keys.windowinfo]`
+
+Window info extras on top of [keys.normal] (y copies the selected value).
+
+| Key        | Default | Description                        |
+| ---------- | ------- | ---------------------------------- |
+| `yank_all` | `["Y"]` | Copy every row as text             |
+| `pick`     | `["p"]` | Pick another window with the mouse |
 
 ## `[keys.auth]`
 
