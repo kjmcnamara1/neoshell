@@ -70,10 +70,14 @@ class NshConfigTest(unittest.TestCase):
     def run_helper(self, *extra):
         args = [
             str(HELPER),
-            "--defaults", str(self.defaults),
-            "--user", str(self.user),
-            "--themes-dir", str(self.user_themes),
-            "--themes-dir", str(self.builtin_themes),
+            "--defaults",
+            str(self.defaults),
+            "--user",
+            str(self.user),
+            "--themes-dir",
+            str(self.user_themes),
+            "--themes-dir",
+            str(self.builtin_themes),
             *extra,
         ]
         proc = subprocess.run(args, capture_output=True, text=True, check=False)
@@ -200,7 +204,9 @@ class NshConfigTest(unittest.TestCase):
 
     def test_valid_key_specs_accepted(self):
         self.write_keys_defaults()
-        self.user.write_text('[keys.normal]\ndown = ["j", "Down", "Ctrl+n", "g g", "G", "?", "Shift+Tab", "Ctrl++"]\n')
+        self.user.write_text(
+            '[keys.normal]\ndown = ["j", "Down", "Ctrl+n", "g g", "G", "?", "Shift+Tab", "Ctrl++"]\n'
+        )
         out = self.run_helper()
         self.assertTrue(out["ok"], out)
 
@@ -236,7 +242,9 @@ class NshConfigTest(unittest.TestCase):
     def test_real_defaults_keys_valid(self):
         proc = subprocess.run(
             [str(HELPER), "--user", str(self.root / "none.toml")],
-            capture_output=True, text=True, check=False,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         out = json.loads(proc.stdout)
         self.assertTrue(out["ok"], out)
@@ -247,13 +255,14 @@ class NshConfigTest(unittest.TestCase):
         (cfgdir / "config.toml").write_text("[bar]\nheight = 44\n")
         env = dict(os.environ, NEOSHELL_CONFIG_DIR=str(cfgdir))
         proc = subprocess.run(
-            [str(HELPER), "--defaults", str(self.defaults),
-             "--themes-dir", str(self.builtin_themes)],
-            capture_output=True, text=True, env=env, check=False,
+            [str(HELPER), "--defaults", str(self.defaults), "--themes-dir", str(self.builtin_themes)],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
         )
         out = json.loads(proc.stdout)
         self.assertEqual(out["config"]["bar"]["height"], 44)
-
 
     def test_lists_themes_from_all_dirs(self):
         self.write_theme(self.user_themes, "mine", BASE_THEME)
@@ -262,9 +271,9 @@ class NshConfigTest(unittest.TestCase):
         self.assertEqual(out["themes"], ["base", "mine", "onenord"])
 
     def test_from_wallpaper_overlays_colours_only(self):
-        self.write_theme(self.builtin_themes, "base", BASE_THEME + '[glass]\nalpha = 0.3\n')
+        self.write_theme(self.builtin_themes, "base", BASE_THEME + "[glass]\nalpha = 0.3\n")
         gen = BASE_THEME.replace('"#000000"', '"#123456"').replace('mode = "dark"', 'mode = "light"')
-        self.write_theme(self.user_themes, "wallpaper", gen + '[glass]\nalpha = 0.9\n')
+        self.write_theme(self.user_themes, "wallpaper", gen + "[glass]\nalpha = 0.9\n")
         out = self.run_helper("--from-wallpaper")
         self.assertTrue(out["ok"], out)
         t = out["theme"]
@@ -285,8 +294,13 @@ class NshConfigTest(unittest.TestCase):
         cache = self.root / "cache"
         self.write_theme(cache / "themes", "wallpaper", BASE_THEME.replace('"#000000"', '"#abcdef"'))
         env = dict(os.environ, NEOSHELL_CACHE_DIR=str(cache), NEOSHELL_CONFIG_DIR=str(self.root / "nocfg"))
-        proc = subprocess.run([str(HELPER), "--defaults", str(self.defaults), "--theme", "wallpaper"],
-                              capture_output=True, text=True, env=env, check=True)
+        proc = subprocess.run(
+            [str(HELPER), "--defaults", str(self.defaults), "--theme", "wallpaper"],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=True,
+        )
         out = json.loads(proc.stdout)
         self.assertEqual(out["theme"]["bg"], "#abcdef")
         self.assertIn("wallpaper", out["themes"])

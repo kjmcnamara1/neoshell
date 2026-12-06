@@ -36,7 +36,11 @@ class Parse(unittest.TestCase):
 
 class Live(unittest.TestCase):
     def test_once(self):
-        out = json.loads(subprocess.run([str(HELPER), "once", "--limit", "3"], capture_output=True, text=True, check=True).stdout)
+        out = json.loads(
+            subprocess.run(
+                [str(HELPER), "once", "--limit", "3"], capture_output=True, text=True, check=True
+            ).stdout
+        )
         self.assertGreater(out["mem"]["total"], 0)
         self.assertTrue(out["procs"])
         self.assertLessEqual(len(out["procs"]), 6)

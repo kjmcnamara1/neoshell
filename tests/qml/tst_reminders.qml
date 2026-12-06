@@ -37,13 +37,16 @@ TestCase {
     }
 
     function test_due() {
-        const d = R.due([{
+        const d = R.due([
+            {
                 at: 5,
                 text: "a"
-            }, {
+            },
+            {
                 at: 15,
                 text: "b"
-            }], 10);
+            }
+        ], 10);
         compare(d.fire.map(r => r.text), ["a"]);
         compare(d.keep.map(r => r.text), ["b"]);
     }

@@ -29,15 +29,31 @@ rend = load(RENDER, "nsh_theme_render")
 
 def m3(role_colours):
     """matugen 4 shape: role -> {dark/light/default: {color}}."""
-    return {"colors": {r: {"dark": {"color": d}, "light": {"color": li}, "default": {"color": d}}
-                       for r, (d, li) in role_colours.items()}}
+    return {
+        "colors": {
+            r: {"dark": {"color": d}, "light": {"color": li}, "default": {"color": d}}
+            for r, (d, li) in role_colours.items()
+        }
+    }
 
 
 ROLES = {r: (f"#0000{i:02x}", f"#ff00{i:02x}") for i, r in enumerate(sorted(set(wall.ROLE_MAP.values())))}
 
-THEME = {"name": "t", "mode": "dark", "bg": "#000000ff", "surface": "#111111", "overlay": "#222222",
-         "fg": "#ffffff", "muted": "#888888", "accent": "#00ffff", "accent2": "#ff00ff", "ok": "#00ff00",
-         "warn": "#ffff00", "urgent": "#ff0000", "border": "#333333"}
+THEME = {
+    "name": "t",
+    "mode": "dark",
+    "bg": "#000000ff",
+    "surface": "#111111",
+    "overlay": "#222222",
+    "fg": "#ffffff",
+    "muted": "#888888",
+    "accent": "#00ffff",
+    "accent2": "#ff00ff",
+    "ok": "#00ff00",
+    "warn": "#ffff00",
+    "urgent": "#ff0000",
+    "border": "#333333",
+}
 
 
 class MapperTest(unittest.TestCase):
@@ -66,12 +82,18 @@ class MapperTest(unittest.TestCase):
             j = Path(tmp) / "m.json"
             j.write_text(json.dumps(m3(ROLES)))
             env = dict(os.environ, NEOSHELL_CACHE_DIR=tmp)
-            proc = subprocess.run([str(WALL), "/x/a b.jpg", "--matugen-json", str(j), "--mode", "light"],
-                                  capture_output=True, text=True, env=env, check=False)
+            proc = subprocess.run(
+                [str(WALL), "/x/a b.jpg", "--matugen-json", str(j), "--mode", "light"],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             out = Path(tmp) / "themes" / "wallpaper" / "theme.toml"
             self.assertEqual(proc.stdout.strip(), str(out))
             import tomllib
+
             t = tomllib.loads(out.read_text())
             self.assertEqual(t["mode"], "light")
             self.assertEqual(t["accent"], ROLES["primary"][1].upper())
@@ -89,11 +111,23 @@ class RenderTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_render(self, apply, theme=None, targets=None):
-        data = {"ok": True, "theme": theme or THEME,
-                "config": {"theme": {"apply": apply, "targets": targets or {
-                    n: str(self.out / n / f) for n, (f, _) in rend.TEMPLATES.items()}}}}
-        return subprocess.run([str(RENDER), "--input", "-", "--templates-dir", str(self.tpl)],
-                              input=json.dumps(data), capture_output=True, text=True, check=False)
+        data = {
+            "ok": True,
+            "theme": theme or THEME,
+            "config": {
+                "theme": {
+                    "apply": apply,
+                    "targets": targets or {n: str(self.out / n / f) for n, (f, _) in rend.TEMPLATES.items()},
+                }
+            },
+        }
+        return subprocess.run(
+            [str(RENDER), "--input", "-", "--templates-dir", str(self.tpl)],
+            input=json.dumps(data),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
     def test_render_substitutes_and_drops_alpha(self):
         toks = rend.tokens_of(THEME)

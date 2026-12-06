@@ -112,10 +112,12 @@ Singleton {
         save();
         if (N.shouldPopup(rec.urgency, dnd)) {
             popups = [rec].concat(popups);
-            countdown = countdown.concat([{
+            countdown = countdown.concat([
+                {
                     key: rec.key,
                     left: N.timeoutFor(rec.urgency, n.expireTimeout, timeouts)
-                }]);
+                }
+            ]);
         }
     }
 

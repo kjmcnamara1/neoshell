@@ -185,56 +185,182 @@ TestCase {
         compare(S.nextMode("all", 1), "smart");
         compare(S.nextMode("smart", -1), "all");
         compare(S.nextMode("bogus", 1), "window");
-        verify(!S.isDrag({x: 0, y: 0}, {x: 3, y: 2}));
-        verify(S.isDrag({x: 0, y: 0}, {x: 4, y: 2}));
+        verify(!S.isDrag({
+            x: 0,
+            y: 0
+        }, {
+            x: 3,
+            y: 2
+        }));
+        verify(S.isDrag({
+            x: 0,
+            y: 0
+        }, {
+            x: 4,
+            y: 2
+        }));
     }
 
     function test_aspect_lock() {
         let s = S.anchor(S.create(100, 100));
         s = S.hover(s, 150, 110, b); // 50 x 10 drag
-        compare(S.rect(s, 1), {x: 100, y: 100, width: 50, height: 50});
-        compare(S.rect(s, 16 / 9), {x: 100, y: 100, width: 50, height: 28});
+        compare(S.rect(s, 1), {
+            x: 100,
+            y: 100,
+            width: 50,
+            height: 50
+        });
+        compare(S.rect(s, 16 / 9), {
+            x: 100,
+            y: 100,
+            width: 50,
+            height: 28
+        });
         s = S.hover(s, 90, 40, b); // up-left 10 x 60
-        compare(S.rect(s, 3 / 4), {x: 55, y: 40, width: 45, height: 60});
-        compare(S.rect(s, 0), {x: 90, y: 40, width: 10, height: 60});
+        compare(S.rect(s, 3 / 4), {
+            x: 55,
+            y: 40,
+            width: 45,
+            height: 60
+        });
+        compare(S.rect(s, 0), {
+            x: 90,
+            y: 40,
+            width: 10,
+            height: 60
+        });
     }
 
     // Two columns (one with two tiles) on DP-1 under a 40 px bar, gap 16;
     // a floating window; DP-2's active workspace empty.
     function lay(col, row, w, h) {
-        return {pos_in_scrolling_layout: [col, row], tile_size: [w, h], tile_pos_in_workspace_view: null, window_offset_in_tile: [0, 0]};
+        return {
+            pos_in_scrolling_layout: [col, row],
+            tile_size: [w, h],
+            tile_pos_in_workspace_view: null,
+            window_offset_in_tile: [0, 0]
+        };
     }
 
     function test_window_rects() {
         const wss = [
-            {id: 1, output: "DP-1", is_active: true, active_window_id: 11},
-            {id: 2, output: "DP-2", is_active: true, active_window_id: null},
-            {id: 3, output: "DP-1", is_active: false, active_window_id: 30}
+            {
+                id: 1,
+                output: "DP-1",
+                is_active: true,
+                active_window_id: 11
+            },
+            {
+                id: 2,
+                output: "DP-2",
+                is_active: true,
+                active_window_id: null
+            },
+            {
+                id: 3,
+                output: "DP-1",
+                is_active: false,
+                active_window_id: 30
+            }
         ];
         const fl = lay(0, 0, 400, 300);
         fl.pos_in_scrolling_layout = null;
         fl.tile_pos_in_workspace_view = [500, 600];
         const wins = [
-            {id: 10, workspace_id: 1, is_floating: false, layout: lay(1, 1, 1000, 1368)},
-            {id: 11, workspace_id: 1, is_floating: false, layout: lay(2, 1, 1200, 676)},
-            {id: 12, workspace_id: 1, is_floating: false, layout: lay(2, 2, 1200, 676)},
-            {id: 13, workspace_id: 1, is_floating: true, layout: fl},
-            {id: 30, workspace_id: 3, is_floating: false, layout: lay(1, 1, 500, 500)}
+            {
+                id: 10,
+                workspace_id: 1,
+                is_floating: false,
+                layout: lay(1, 1, 1000, 1368)
+            },
+            {
+                id: 11,
+                workspace_id: 1,
+                is_floating: false,
+                layout: lay(2, 1, 1200, 676)
+            },
+            {
+                id: 12,
+                workspace_id: 1,
+                is_floating: false,
+                layout: lay(2, 2, 1200, 676)
+            },
+            {
+                id: 13,
+                workspace_id: 1,
+                is_floating: true,
+                layout: fl
+            },
+            {
+                id: 30,
+                workspace_id: 3,
+                is_floating: false,
+                layout: lay(1, 1, 500, 500)
+            }
         ];
         const r = S.windowRects(wins, wss, outs, 40);
         compare(r.map(x => x.id), [13, 10, 11, 12]);
-        compare(r[0], {id: 13, x: 500, y: 600, width: 400, height: 300, floating: true});
-        compare(r[1], {id: 10, x: 16, y: 56, width: 1000, height: 1368, floating: false});
-        compare(r[2], {id: 11, x: 1032, y: 56, width: 1200, height: 676, floating: false});
-        compare(r[3], {id: 12, x: 1032, y: 748, width: 1200, height: 676, floating: false});
-        compare(S.windowAt(r, {x: 600, y: 700}).id, 13, "floating on top");
-        compare(S.windowAt(r, {x: 1100, y: 800}).id, 12);
-        compare(S.windowAt(r, {x: 3000, y: 10}), null);
+        compare(r[0], {
+            id: 13,
+            x: 500,
+            y: 600,
+            width: 400,
+            height: 300,
+            floating: true
+        });
+        compare(r[1], {
+            id: 10,
+            x: 16,
+            y: 56,
+            width: 1000,
+            height: 1368,
+            floating: false
+        });
+        compare(r[2], {
+            id: 11,
+            x: 1032,
+            y: 56,
+            width: 1200,
+            height: 676,
+            floating: false
+        });
+        compare(r[3], {
+            id: 12,
+            x: 1032,
+            y: 748,
+            width: 1200,
+            height: 676,
+            floating: false
+        });
+        compare(S.windowAt(r, {
+            x: 600,
+            y: 700
+        }).id, 13, "floating on top");
+        compare(S.windowAt(r, {
+            x: 1100,
+            y: 800
+        }).id, 12);
+        compare(S.windowAt(r, {
+            x: 3000,
+            y: 10
+        }), null);
     }
 
     function test_window_rects_scroll_to_focused() {
-        const wss = [{id: 1, output: "DP-1", is_active: true, active_window_id: 3}];
-        const wins = [1, 2, 3].map(i => ({id: i, workspace_id: 1, is_floating: false, layout: lay(i, 1, 1200, 1368)}));
+        const wss = [
+            {
+                id: 1,
+                output: "DP-1",
+                is_active: true,
+                active_window_id: 3
+            }
+        ];
+        const wins = [1, 2, 3].map(i => ({
+                    id: i,
+                    workspace_id: 1,
+                    is_floating: false,
+                    layout: lay(i, 1, 1200, 1368)
+                }));
         const r = S.windowRects(wins, wss, outs, 40);
         // columns at 16, 1232, 2448; the focused one ends at 3648 + 16 gap: view 1104
         compare(r.map(x => [x.id, x.x]), [[1, -1088], [2, 128], [3, 1344]]);

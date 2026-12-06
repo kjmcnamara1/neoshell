@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "/": "/", "b": "\b", "f": "\f", "s": " "}
-BARE_END = set(" \t\r\n;{}()=\"/\\")
+BARE_END = set(' \t\r\n;{}()="/\\')
 KEYWORDS = {"true": True, "false": False, "null": None, "#true": True, "#false": False, "#null": None}
 
 
@@ -117,7 +117,7 @@ class Parser:
                 out.append(ESCAPES[e])
             elif e == "u" and self.peek() == "{":
                 end = self.s.index("}", self.i)
-                out.append(chr(int(self.s[self.i + 1:end], 16)))
+                out.append(chr(int(self.s[self.i + 1 : end], 16)))
                 self.i = end + 1
             elif e in " \t\r\n":  # KDL v2 whitespace escape
                 while self.peek() in " \t\r\n":
@@ -139,7 +139,7 @@ class Parser:
         end = self.s.find(close, self.i)
         if end < 0:
             raise self.error("unterminated raw string")
-        val = self.s[self.i:end]
+        val = self.s[self.i : end]
         self.i = end + len(close)
         return val
 
@@ -159,7 +159,7 @@ class Parser:
             self.i += 1
         if self.i == start:
             raise self.error(f"unexpected {self.peek()!r}")
-        return self.s[start:self.i]
+        return self.s[start : self.i]
 
     def value(self):
         """One string/identifier/number/keyword. Returns (value, was_quoted)."""
@@ -306,7 +306,8 @@ def main(argv):
         print("usage: nsh-niri-binds [config.kdl]", file=sys.stderr)
         return 2
     default = os.environ.get("NIRI_CONFIG") or os.path.join(
-        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "niri", "config.kdl")
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "niri", "config.kdl"
+    )
     binds, warnings = {}, []
     collect(argv[1] if len(argv) > 1 else default, binds, warnings, set())
     print(json.dumps({"ok": True, "binds": list(binds.values()), "warnings": warnings}))

@@ -45,7 +45,9 @@ class Sync(unittest.TestCase):
             NEOSHELL_OUTPUTS_TARGET=str(home / "outputs.kdl"),
         )
         env.pop("NEOSHELL_GREETER_DIR", None)
-        return subprocess.run([str(HELPER), "sync", *extra], capture_output=True, text=True, env=env, check=False)
+        return subprocess.run(
+            [str(HELPER), "sync", *extra], capture_output=True, text=True, env=env, check=False
+        )
 
     def test_sync_writes_readable_tree(self):
         with tempfile.TemporaryDirectory() as d:
@@ -76,7 +78,15 @@ class Sync(unittest.TestCase):
             self.assertEqual((out / "config.toml").stat().st_mode & 0o777, 0o644)
             # the greeter's own config resolves with no warnings
             env = dict(os.environ, NEOSHELL_CONFIG_DIR=str(out))
-            res = json.loads(subprocess.run([str(REPO / "helpers" / "nsh-config")], capture_output=True, text=True, env=env, check=True).stdout)
+            res = json.loads(
+                subprocess.run(
+                    [str(REPO / "helpers" / "nsh-config")],
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                    check=True,
+                ).stdout
+            )
             self.assertTrue(res["ok"])
             self.assertEqual(res["warnings"], [])
             self.assertEqual(res["theme"]["dir"], str(out / "themes" / "synced"))

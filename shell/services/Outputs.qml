@@ -167,7 +167,7 @@ Singleton {
 
     // Free name for "new from current": profile-1, profile-2, ...
     function freshName(): string {
-        for (let i = 1;; i++) {
+        for (let i = 1; ; i++) {
             if (names.indexOf("profile-" + i) < 0)
                 return "profile-" + i;
         }

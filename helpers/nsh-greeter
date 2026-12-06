@@ -39,7 +39,7 @@ def load_state():
     try:
         d = json.loads(p.read_text())
         return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -92,7 +92,9 @@ def pick_wallpaper(state, config, theme, output):
     if default:
         return Path(os.path.expanduser(default))
     # Same fallback as the shell's Wallpaper service: theme backgrounds/, then dirs.
-    dirs = [Path(theme.get("dir", "")) / "backgrounds"] + [Path(os.path.expanduser(str(x))) for x in config.get("wallpaper", {}).get("dirs", [])]
+    dirs = [Path(theme.get("dir", "")) / "backgrounds"] + [
+        Path(os.path.expanduser(str(x))) for x in config.get("wallpaper", {}).get("dirs", [])
+    ]
     for d in dirs:
         if d.is_dir():
             imgs = sorted(p for p in d.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXT)
@@ -142,7 +144,12 @@ def sync(args):
     state = load_state()
     d = resolved_config(state)
     config, theme = d["config"], d["theme"]
-    target = Path(args.dir or os.environ.get("NEOSHELL_GREETER_DIR") or config.get("greeter", {}).get("syncDir") or "/var/lib/neoshell-greeter").absolute()
+    target = Path(
+        args.dir
+        or os.environ.get("NEOSHELL_GREETER_DIR")
+        or config.get("greeter", {}).get("syncDir")
+        or "/var/lib/neoshell-greeter"
+    ).absolute()
     if not args.dry_run:
         try:
             target.mkdir(parents=True, exist_ok=True)
@@ -152,7 +159,24 @@ def sync(args):
             sys.exit(f"nsh-greeter: {target} is not writable (greeter/install.sh creates it owned by you)")
     w = Writer(target, args.dry_run)
 
-    tokens = {k: theme[k] for k in ("mode", "bg", "surface", "overlay", "fg", "muted", "accent", "accent2", "ok", "warn", "urgent", "border") if k in theme}
+    tokens = {
+        k: theme[k]
+        for k in (
+            "mode",
+            "bg",
+            "surface",
+            "overlay",
+            "fg",
+            "muted",
+            "accent",
+            "accent2",
+            "ok",
+            "warn",
+            "urgent",
+            "border",
+        )
+        if k in theme
+    }
     w.text(
         "themes/synced/theme.toml",
         f"# Synced from theme {theme.get('name', '?')!r} by `nsh greeter sync`.\n"
@@ -163,7 +187,9 @@ def sync(args):
         "theme": {"name": "synced", "animations": bool(config.get("theme", {}).get("animations", True))},
         "wallpaper": {"default": "", "dirs": [], "backdrop": False},
         "greeter": {k: v for k, v in config.get("greeter", {}).items() if k != "syncDir"},
-        "lock": {"powerActions": config.get("lock", {}).get("powerActions", ["suspend", "reboot", "poweroff"])},
+        "lock": {
+            "powerActions": config.get("lock", {}).get("powerActions", ["suspend", "reboot", "poweroff"])
+        },
     }
     wp = pick_wallpaper(state, config, theme, args.output)
     if wp and wp.is_file():
@@ -185,10 +211,16 @@ def sync(args):
 
     family = str(theme.get("font", {}).get("family", ""))
     system, anywhere = system_font(family) if family else (False, False)
-    note = "system-wide" if system else ("only in your home: the greeter falls back to a default font" if anywhere else "not installed")
+    note = (
+        "system-wide"
+        if system
+        else ("only in your home: the greeter falls back to a default font" if anywhere else "not installed")
+    )
     w.text("fonts.txt", f"{family}\t{note}\n")
 
-    outputs = Path(os.environ.get("NEOSHELL_OUTPUTS_TARGET") or Path.home() / ".config/niri/neoshell/outputs.kdl")
+    outputs = Path(
+        os.environ.get("NEOSHELL_OUTPUTS_TARGET") or Path.home() / ".config/niri/neoshell/outputs.kdl"
+    )
     if outputs.is_file():
         w.copy("outputs.kdl", outputs)
     else:

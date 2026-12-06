@@ -25,13 +25,14 @@ def rgb(hex_colour: str) -> tuple:
     m = re.fullmatch(r"#([0-9a-fA-F]{6})", hex_colour)
     if not m:
         raise ValueError(f"expected #RRGGBB, got {hex_colour!r}")
-    return tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(int(m.group(1)[i : i + 2], 16) for i in (0, 2, 4))
 
 
 def luminance(c: tuple) -> float:
     def lin(v):
         v /= 255
         return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
     r, g, b = map(lin, c)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
@@ -48,9 +49,19 @@ def over(top: tuple, alpha: float, below: tuple) -> tuple:
 def merged_theme(name: str) -> dict:
     with tempfile.TemporaryDirectory() as d:  # no user config, repo themes only
         out = subprocess.run(
-            [str(REPO / "helpers" / "nsh-config"), "--user", str(Path(d) / "none.toml"),
-             "--themes-dir", str(REPO / "themes"), "--theme", name],
-            capture_output=True, text=True, check=True).stdout
+            [
+                str(REPO / "helpers" / "nsh-config"),
+                "--user",
+                str(Path(d) / "none.toml"),
+                "--themes-dir",
+                str(REPO / "themes"),
+                "--theme",
+                name,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
     return json.loads(out)["theme"]
 
 
@@ -58,8 +69,10 @@ def report(theme: dict) -> dict:
     """{backdrop: (fg ratio, muted ratio)} for the glass panel over each backdrop."""
     tint, alpha = rgb(theme["bg"]), float(theme["glass"]["alpha"])
     backs = {"white": WHITE, "black": BLACK, "bg": rgb(theme["bg"])}
-    return {k: (ratio(rgb(theme["fg"]), over(tint, alpha, b)), ratio(rgb(theme["muted"]), over(tint, alpha, b)))
-            for k, b in backs.items()}
+    return {
+        k: (ratio(rgb(theme["fg"]), over(tint, alpha, b)), ratio(rgb(theme["muted"]), over(tint, alpha, b)))
+        for k, b in backs.items()
+    }
 
 
 class Maths(unittest.TestCase):

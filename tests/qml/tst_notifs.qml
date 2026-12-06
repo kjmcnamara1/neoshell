@@ -25,25 +25,31 @@ TestCase {
         const r = N.record(fake(7, "", {
             urgency: 2,
             body: "hi <img src=\"http://x/y.png\"/> <b>there</b>",
-            actions: [{
+            actions: [
+                {
                     identifier: "default",
                     text: "Open"
-                }, {
+                },
+                {
                     identifier: "reply",
                     text: ""
-                }]
+                }
+            ]
         }), 1000);
         compare(r.key, "1000-7");
         compare(r.app, "unknown");
         compare(r.urgency, "critical");
         compare(r.body, "hi  <b>there</b>");
-        compare(r.actions, [{
+        compare(r.actions, [
+            {
                 id: "default",
                 label: "Open"
-            }, {
+            },
+            {
                 id: "reply",
                 label: "reply"
-            }]);
+            }
+        ]);
         compare(N.defaultAction(r), "default");
         compare(N.buttons(r).map(a => a.id), ["reply"]);
         compare(N.urgencyName(0), "low");
@@ -70,17 +76,21 @@ TestCase {
 
     function test_roundTrip() {
         const l = [rec(1, "a", 10), N.record(fake(2, "b", {
-                actions: [{
+                actions: [
+                    {
                         identifier: "x",
                         text: "X"
-                    }]
+                    }
+                ]
             }), 20)];
         const back = N.parse(N.serialize(l), 200);
         compare(back.map(r => r.key), ["20-2", "10-1"]);
-        compare(back[0].actions, [{
+        compare(back[0].actions, [
+            {
                 id: "x",
                 label: "X"
-            }]);
+            }
+        ]);
         compare(N.parse(N.serialize(l), 1).length, 1);
     }
 
@@ -89,31 +99,39 @@ TestCase {
         compare(N.parse("{not json", 10), []);
         compare(N.parse("[1,2]", 10), []);
         const t = JSON.stringify({
-            history: [null, {
+            history: [null,
+                {
                     key: "k",
                     app: "a",
                     time: 1,
                     urgency: "weird",
-                    actions: [{
+                    actions: [
+                        {
                             id: 3
-                        }, {
+                        },
+                        {
                             id: "ok"
-                        }],
+                        }
+                    ],
                     body: "<img src=x>y"
-                }, {
+                },
+                {
                     key: 5,
                     app: "a",
                     time: 1
-                }]
+                }
+            ]
         });
         const r = N.parse(t, 10);
         compare(r.length, 1);
         compare(r[0].urgency, "normal");
         compare(r[0].body, "y");
-        compare(r[0].actions, [{
+        compare(r[0].actions, [
+            {
                 id: "ok",
                 label: "ok"
-            }]);
+            }
+        ]);
     }
 
     function test_timeoutPolicy() {
@@ -130,27 +148,34 @@ TestCase {
     }
 
     function test_tick() {
-        const p = [{
+        const p = [
+            {
                 key: "a",
                 left: 300
-            }, {
+            },
+            {
                 key: "b",
                 left: 0
-            }, {
+            },
+            {
                 key: "c",
                 left: 100
-            }];
+            }
+        ];
         let r = N.tick(p, 250, true);
         compare(r.left, p);
         compare(r.expired, []);
         r = N.tick(p, 250, false);
-        compare(r.left, [{
+        compare(r.left, [
+            {
                 key: "a",
                 left: 50
-            }, {
+            },
+            {
                 key: "b",
                 left: 0
-            }]);
+            }
+        ]);
         compare(r.expired, ["c"]);
     }
 

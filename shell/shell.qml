@@ -44,7 +44,6 @@ ShellRoot {
         Launcher {}
     }
 
-
     LazyLoader {
         active: Config.get("modules.screenshot.enabled", true)
 

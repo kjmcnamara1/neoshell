@@ -23,20 +23,29 @@ S = "/org/freedesktop/login1/session/_310"
 
 class Parse(unittest.TestCase):
     def test_prepare_for_sleep(self):
-        self.assertEqual(L.parse("/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)", S), "sleep")
-        self.assertEqual(L.parse("/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)\n", S), "wake")
+        self.assertEqual(
+            L.parse("/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)", S),
+            "sleep",
+        )
+        self.assertEqual(
+            L.parse("/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)\n", S),
+            "wake",
+        )
 
     def test_session_lock_only_ours(self):
         self.assertEqual(L.parse(S + ": org.freedesktop.login1.Session.Lock ()", S), "lock")
         self.assertEqual(L.parse(S + ": org.freedesktop.login1.Session.Unlock ()", S), "unlock")
-        self.assertIsNone(L.parse("/org/freedesktop/login1/session/c2: org.freedesktop.login1.Session.Lock ()", S))
+        self.assertIsNone(
+            L.parse("/org/freedesktop/login1/session/c2: org.freedesktop.login1.Session.Lock ()", S)
+        )
 
     def test_ignores_noise(self):
         for line in [
             "Monitoring signals from all objects owned by org.freedesktop.login1",
             "The name org.freedesktop.login1 is owned by :1.6",
             "/org/freedesktop/login1: org.freedesktop.login1.Manager.SessionNew ('12', objectpath '/x')",
-            S + ": org.freedesktop.DBus.Properties.PropertiesChanged ('org.freedesktop.login1.Session', {}, @as [])",
+            S
+            + ": org.freedesktop.DBus.Properties.PropertiesChanged ('org.freedesktop.login1.Session', {}, @as [])",
             "",
             "garbage",
         ]:
@@ -66,7 +75,9 @@ class FakeWatch(unittest.TestCase):
 
     def test_fake_inhibit_ends_with_stdin(self):
         env = dict(os.environ, NEOSHELL_LOGIND_FAKE="/dev/null")
-        p = subprocess.Popen([str(HELPER), "inhibit"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+        p = subprocess.Popen(
+            [str(HELPER), "inhibit"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
+        )
         self.assertEqual(p.stdout.readline().strip(), "inhibit fake")
         self.assertIsNone(p.poll())
         p.stdin.close()
@@ -88,10 +99,20 @@ class FakeWatch(unittest.TestCase):
                 "print(p.pid, flush=True)\n"
                 "time.sleep(0.5)  # let it set PR_SET_PDEATHSIG (a startup race otherwise)\n"
             )
-            out = subprocess.run([sys.executable, "-c", parent, str(HELPER)], env=env, capture_output=True, text=True, check=True, timeout=10)
+            out = subprocess.run(
+                [sys.executable, "-c", parent, str(HELPER)],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=10,
+            )
             pid = int(out.stdout.strip())
             for _ in range(50):
-                if not Path(f"/proc/{pid}").exists() or Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z":
+                if (
+                    not Path(f"/proc/{pid}").exists()
+                    or Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z"
+                ):
                     break
                 time.sleep(0.1)
             else:
