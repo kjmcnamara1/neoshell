@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+//@ pragma IconTheme Papirus
 import QtQuick
 import Quickshell
 import qs.config
