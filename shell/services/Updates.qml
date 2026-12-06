@@ -9,7 +9,7 @@ import qs.config
 // helpers/nsh-updates, every `[bar] updatesInterval` minutes and on demand.
 // `run()` opens a terminal with `[updates] command`; the terminal triggers a
 // re-check as soon as the command exits.
-// nsh updates check | run | status
+// nsh updates check | run | status | info <repo|aur|mise> <name> | closeInfo
 Singleton {
     id: root
 
@@ -30,6 +30,16 @@ Singleton {
             busy = true;
             proc.running = true;
         }
+    }
+
+    // Package info popup (modules/pkginfo): {source, name} or null (closed).
+    property var infoFor: null
+
+    function info(source: string, name: string): void {
+        infoFor = {
+            source: source,
+            name: name
+        };
     }
 
     function run(): void {
@@ -73,6 +83,12 @@ Singleton {
         }
         function run(): void {
             root.run();
+        }
+        function info(source: string, name: string): void {
+            root.info(source, name);
+        }
+        function closeInfo(): void {
+            root.infoFor = null;
         }
         function status(): string {
             return JSON.stringify({

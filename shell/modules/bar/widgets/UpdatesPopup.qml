@@ -4,44 +4,84 @@ import QtQuick
 import qs.services
 import qs.theme
 
-// Pending updates by source; Enter on the first row runs them in a terminal
-// (`[updates] command`), r checks again.
+// Pending updates by source. Row 0 runs them all in a terminal (`[updates]
+// command`); Enter on a package shows its details (modules/pkginfo: yay -Sii /
+// mise tool). j/k, Ctrl+d/u, gg/G move, r checks again.
 BarPopup {
     id: root
 
     readonly property var groups: [
         {
             title: "Packages",
+            source: "repo",
             items: Updates.repo
         },
         {
             title: "AUR",
+            source: "aur",
             items: Updates.aur
         },
         {
             title: "mise tools",
+            source: "mise",
             items: Updates.mise
         }
     ].filter(g => g.items.length > 0)
+    // Flat package list: row i + 1 in the popup is packages[i].
+    readonly property var packages: [].concat(Updates.repo.map(p => ({
+                source: "repo",
+                name: p.name
+            })), Updates.aur.map(p => ({
+                source: "aur",
+                name: p.name
+            })), Updates.mise.map(p => ({
+                source: "mise",
+                name: p.name
+            })))
 
     function activate(i: int): void {
-        Updates.run();
-        widget.bar.owner.close();
+        const p = i > 0 ? packages[i - 1] : null;
+        widget.bar.owner.close(); // the info window takes the keyboard
+        if (p)
+            Updates.info(p.source, p.name);
+        else
+            Updates.run();
     }
 
     function key(name: string, count: int): bool {
-        if (name !== "refresh")
+        if (name === "refresh")
+            Updates.check();
+        else if (name === "half_down")
+            current = Math.min(this.count - 1, current + 8 * count);
+        else if (name === "half_up")
+            current = Math.max(0, current - 8 * count);
+        else
             return false;
-        Updates.check();
         return true;
     }
 
+    // Keep the selected package row in view.
+    onCurrentChanged: {
+        const it = current > 0 ? rowItems[current - 1] : null;
+        if (!it) {
+            flick.contentY = 0;
+            return;
+        }
+        const y = it.mapToItem(list, 0, 0).y;
+        if (y < flick.contentY)
+            flick.contentY = y;
+        else if (y + it.height > flick.contentY + flick.height)
+            flick.contentY = y + it.height - flick.height;
+    }
+
+    property var rowItems: []
+
     width: Theme.s(420)
-    count: 1
+    count: 1 + packages.length
     hints: [
         {
             action: "activate",
-            label: "update all"
+            label: current === 0 ? "update all" : "details"
         },
         {
             action: "refresh",
@@ -62,6 +102,8 @@ BarPopup {
     }
 
     Flickable {
+        id: flick
+
         width: parent.width
         height: Math.min(contentHeight, 360)
         contentHeight: list.implicitHeight
@@ -94,9 +136,32 @@ BarPopup {
                             id: item
 
                             required property var modelData
+                            readonly property int row: 1 + root.packages.findIndex(p => p.source === group.modelData.source && p.name === modelData.name)
+                            readonly property bool selected: root.current === row
 
                             width: group.width
                             height: 22
+                            Component.onCompleted: {
+                                const r = root.rowItems.slice();
+                                r[row - 1] = this;
+                                root.rowItems = r;
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.leftMargin: -6
+                                anchors.rightMargin: -6
+                                radius: 6
+                                color: Qt.alpha(Theme.primary, item.selected ? 0.22 : rowMouse.containsMouse ? 0.1 : 0)
+                            }
+
+                            MouseArea {
+                                id: rowMouse
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: root.activate(item.row)
+                            }
 
                             PopupText {
                                 anchors.left: parent.left

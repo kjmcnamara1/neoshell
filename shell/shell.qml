@@ -12,6 +12,7 @@ import qs.modules.launcher
 import qs.modules.screenshot
 import qs.modules.colorpicker
 import qs.modules.windowinfo
+import qs.modules.pkginfo
 import qs.modules.wallpaper
 import qs.modules.outputs
 import qs.modules.notifications
@@ -62,6 +63,9 @@ ShellRoot {
 
         WindowInfo {}
     }
+
+    // Package details for the updates popup (`nsh updates info`).
+    PkgInfo {}
 
     // Always loaded: history and DND work without the daemon; the D-Bus server
     // itself is gated on [modules.notifications] enabled (Notifs).

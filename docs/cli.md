@@ -171,18 +171,19 @@ The widget has to be in the focused output's bar, or the call returns an error.
 
 ### clipboard · updates · weather · location · ai · demo
 
-| Call                                   |                                                                            |
-| -------------------------------------- | -------------------------------------------------------------------------- |
-| `nsh clipboard toggle`                 | Clipboard history in the launcher.                                         |
-| `nsh clipboard clear` / `pause <bool>` | Wipe history / stop recording.                                             |
-| `nsh updates check` / `run`            | Check now / run `[updates] command` in a terminal.                         |
-| `nsh updates status` →                 | Pending pacman, AUR and mise updates.                                      |
-| `nsh weather refresh` / `get` →        | Weather now / the cached forecast.                                         |
-| `nsh location refresh` / `get` →       | Location for weather, night light and the clock.                           |
-| `nsh location set <place>` →           | Use a place by name (first geocoding match; `Paris, France`) until `auto`. |
-| `nsh location auto`                    | Back to config / IP location.                                              |
-| `nsh ai refresh` / `summary` →         | AI quotas and Claude Code usage.                                           |
-| `nsh demo toggle` / `open` / `close`   | The reference surface (dev).                                               |
+| Call                                        |                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `nsh clipboard toggle`                      | Clipboard history in the launcher.                                         |
+| `nsh clipboard clear` / `pause <bool>`      | Wipe history / stop recording.                                             |
+| `nsh updates check` / `run`                 | Check now / run `[updates] command` in a terminal.                         |
+| `nsh updates status` →                      | Pending pacman, AUR and mise updates.                                      |
+| `nsh updates info <repo\|aur\|mise> <name>` | Details popup (`yay -Sii` / `mise tool`); `closeInfo` closes it.           |
+| `nsh weather refresh` / `get` →             | Weather now / the cached forecast.                                         |
+| `nsh location refresh` / `get` →            | Location for weather, night light and the clock.                           |
+| `nsh location set <place>` →                | Use a place by name (first geocoding match; `Paris, France`) until `auto`. |
+| `nsh location auto`                         | Back to config / IP location.                                              |
+| `nsh ai refresh` / `summary` →              | AI quotas and Claude Code usage.                                           |
+| `nsh demo toggle` / `open` / `close`        | The reference surface (dev).                                               |
 
 ## Helpers
 
