@@ -7,10 +7,11 @@
   nsh-net device DEV up|down
   nsh-net radio on|off      Wi-Fi radio
   nsh-net qr SSID OUT.png   QR code to join SSID (qrencode)
-  nsh-net speedtest         Cloudflare download/upload Mbps and latency
+  nsh-net speedtest         download/upload Mbps and latency (Ookla CLI, else Cloudflare)
 Every command prints one JSON object with "ok"; failures carry "error".
 """
 
+import concurrent.futures
 import json
 import os
 import re
@@ -174,6 +175,7 @@ def qr(ssid, out):
         raise RuntimeError(f"no saved password for {ssid} (NetworkManager would not reveal it)")
     text = wifi_qr_text(ssid, sec, psk)
     subprocess.run(["qrencode", "-o", out, "-s", "8", "-m", "2", "--", text], check=True, timeout=10)
+    os.chmod(out, 0o600)  # it holds the Wi-Fi password
     return {"ok": True, "path": out}
 
 
@@ -201,22 +203,64 @@ def connect_with_password(ssid, password, known):
         raise
 
 
-def curl_speed(args, stdin=None):
-    p = subprocess.run(["curl", "-s", "-o", "/dev/null", "-w", "%{speed_download} %{speed_upload} %{time_starttransfer}", "--max-time", "20", *args], input=stdin, capture_output=True, timeout=30, check=False)
+def curl_speed(args, stdin=None, max_time=15):
+    """(download B/s, upload B/s, TCP connect s, bytes) of one curl transfer."""
+    p = subprocess.run(
+        ["curl", "-sf", "-o", "/dev/null", "-w", "%{speed_download} %{speed_upload} %{time_namelookup} %{time_connect} %{size_download} %{size_upload}", "--max-time", str(max_time), *args],
+        input=stdin,
+        capture_output=True,
+        timeout=max_time + 10,
+        check=False,
+    )
     parts = p.stdout.decode().split()
-    if p.returncode not in (0, 28) or len(parts) < 3:  # 28 = timed out: partial speed still counts
+    if p.returncode not in (0, 28) or len(parts) < 6:  # 28 = timed out: partial transfer still counts
         raise RuntimeError(f"curl exited {p.returncode}")
-    return float(parts[0]), float(parts[1]), float(parts[2])
+    down, up, dns, connect, got, sent = (float(x) for x in parts)
+    return down, up, connect - dns, got + sent
+
+
+def parallel_mbps(make_args, streams=6, stdin=None):
+    """Aggregate Mbps of `streams` simultaneous transfers: one TCP stream
+    spends most of a short test in slow start and under-reads fast links."""
+    with concurrent.futures.ThreadPoolExecutor(streams) as pool:
+        t0 = time.monotonic()
+        res = list(pool.map(lambda _: curl_speed(make_args(), stdin=stdin), range(streams)))
+        wall = time.monotonic() - t0
+    return round(sum(r[3] for r in res) * 8 / wall / 1e6, 1)
+
+
+def ookla():
+    """Ookla's CLI (ookla-speedtest-bin) if that is what `speedtest` is."""
+    exe = shutil.which("speedtest")
+    if not exe:
+        return None
+    try:
+        if "Ookla" not in subprocess.run([exe, "--version"], check=False, capture_output=True, text=True, timeout=5).stdout:
+            return None  # python speedtest-cli has the same name, other flags
+        p = subprocess.run([exe, "--accept-license", "--accept-gdpr", "-f", "json"], check=False, capture_output=True, text=True, timeout=90)
+        d = json.loads(p.stdout)
+    except (subprocess.SubprocessError, OSError, ValueError):
+        return None
+    if "download" not in d:
+        return None
+    return {
+        "ok": True,
+        "down": round(d["download"]["bandwidth"] * 8 / 1e6, 1),
+        "up": round(d["upload"]["bandwidth"] * 8 / 1e6, 1),
+        "latency": round(d["ping"]["latency"]),
+        "server": d["server"]["location"],
+    }
 
 
 def speedtest():
+    res = ookla()
+    if res:
+        return res
     base = "https://speed.cloudflare.com"
-    lat = []
-    for _ in range(3):
-        lat.append(curl_speed([f"{base}/__down?bytes=0"])[2])
-    down = curl_speed([f"{base}/__down?bytes=50000000"])[0]
-    up = curl_speed(["--data-binary", "@-", f"{base}/__up"], stdin=os.urandom(10_000_000))[1]
-    return {"ok": True, "down": round(down * 8 / 1e6, 1), "up": round(up * 8 / 1e6, 1), "latency": round(min(lat) * 1000)}
+    latency = min(curl_speed([f"{base}/__down?bytes=0"])[2] for _ in range(5))
+    down = parallel_mbps(lambda: [f"{base}/__down?bytes=50000000"])
+    up = parallel_mbps(lambda: ["--data-binary", "@-", f"{base}/__up"], stdin=os.urandom(25_000_000))
+    return {"ok": True, "down": down, "up": up, "latency": round(latency * 1000), "server": "Cloudflare"}
 
 
 def main(argv):

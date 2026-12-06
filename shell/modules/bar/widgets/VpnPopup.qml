@@ -76,6 +76,11 @@ BarPopup {
         return t.kind === "feature" ? t.value : (t.kind === "city" ? "City " : "Server ") + t.value;
     }
 
+    // Section a row is listed under; a divider and caption start each one.
+    function group(r: var): string {
+        return r.kind === "state" ? "" : r.pinned ? "PINNED" : r.kind === "fastest" || r.kind === "feature" ? "QUICK CONNECT" : r.kind === "country" ? "COUNTRIES" : "SEARCH";
+    }
+
     function flag(code: string): string {
         return code.length === 2 ? String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65, 0x1F1E6 + code.charCodeAt(1) - 65) : "";
     }
@@ -106,6 +111,7 @@ BarPopup {
     }
 
     width: Theme.s(400)
+    spacing: Theme.s(8)
     count: rows.length
     hasInput: true
     hints: [
@@ -206,20 +212,35 @@ BarPopup {
         boundsBehavior: Flickable.StopAtBounds
         onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
 
-        delegate: PopupRow {
+        delegate: Column {
+            id: rowItem
+
             required property var modelData
             required property int index
+            readonly property string group: root.group(modelData)
 
             x: Theme.popupPadding
             width: list.width - 2 * Theme.popupPadding
-            glyph: modelData.kind === "state" ? String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D) : modelData.kind === "fastest" || modelData.kind === "feature" ? String.fromCodePoint(modelData.value === "--tor" ? 0xF0A3C : modelData.value === "--securecore" ? 0xF0498 : modelData.value === "--p2p" ? 0xF0BE0 : modelData.value === "--random" ? 0xF049D : 0xF04C5) : modelData.kind === "country" ? root.flag(modelData.value) : String.fromCodePoint(modelData.kind === "server" ? 0xF048B : 0xF0F1D)
-            label: modelData.kind === "state" ? (Vpn.busy ? "Working…" : Vpn.connected ? Vpn.connection : "Disconnected") : modelData.label
-            detail: modelData.kind === "state" ? "" : modelData.pinned || Vpn.isPinned(modelData) ? "\u{F0403}" : ""
-            toggle: modelData.kind === "state" ? (Vpn.connected ? 1 : 0) : -1
-            selected: root.current === index
-            onClicked: {
-                root.current = index;
-                root.activate(index);
+
+            PopupSection {
+                visible: rowItem.index > 0 && rowItem.group !== root.group(root.rows[rowItem.index - 1])
+                topPadding: 6
+                bottomPadding: 2
+                text: rowItem.group
+            }
+
+            PopupRow {
+                readonly property var modelData: rowItem.modelData
+
+                glyph: modelData.kind === "state" ? String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D) : modelData.kind === "fastest" || modelData.kind === "feature" ? String.fromCodePoint(modelData.value === "--tor" ? 0xF0A3C : modelData.value === "--securecore" ? 0xF0498 : modelData.value === "--p2p" ? 0xF0BE0 : modelData.value === "--random" ? 0xF049D : 0xF04C5) : modelData.kind === "country" ? root.flag(modelData.value) : String.fromCodePoint(modelData.kind === "server" ? 0xF048B : 0xF0F1D)
+                label: modelData.kind === "state" ? (Vpn.busy ? "Working…" : Vpn.connected ? Vpn.connection : "Disconnected") : modelData.label
+                detail: modelData.kind === "state" ? "" : modelData.pinned || Vpn.isPinned(modelData) ? "\u{F0403}" : ""
+                toggle: modelData.kind === "state" ? (Vpn.connected ? 1 : 0) : -1
+                selected: root.current === rowItem.index
+                onClicked: {
+                    root.current = rowItem.index;
+                    root.activate(rowItem.index);
+                }
             }
         }
     }
