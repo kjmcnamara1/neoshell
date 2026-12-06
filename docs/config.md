@@ -366,9 +366,10 @@ Proton VPN (`vpn` bar widget; `nsh vpn connect [country|server]|disconnect| togg
 
 Update checks (`updates` bar widget; `nsh updates check|run|status`; interval is [bar] updatesInterval). `command` runs in a terminal from the popup.
 
-| Key       | Default                                                                              | Description             |
-| --------- | ------------------------------------------------------------------------------------ | ----------------------- |
-| `command` | `["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"]` | Argv, run in a terminal |
+| Key        | Default                                                                              | Description                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command`  | `["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"]` | Argv, run in a terminal                                                                                                                                             |
+| `terminal` | `[]`                                                                                 | Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"]. |
 
 ## `[keys.normal]`
 

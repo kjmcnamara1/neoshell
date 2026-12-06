@@ -16,7 +16,8 @@ Singleton {
         return t ? [t, "-e"] : ["sh", "-c", 'for t in xdg-terminal-exec ghostty kitty foot alacritty wezterm konsole gnome-terminal; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" "$@";; wezterm) exec "$t" start -- "$@";; gnome-terminal) exec "$t" -- "$@";; *) exec "$t" -e "$@";; esac; done; echo "neoshell: no terminal found" >&2', "sh"];
     }
 
-    function run(cmd: var): void {
-        Quickshell.execDetached(argv.concat(cmd));
+    // `term` overrides `argv` when non-empty.
+    function run(cmd: var, term: var): void {
+        Quickshell.execDetached((term && term.length > 0 ? term : argv).concat(cmd));
     }
 }

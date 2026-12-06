@@ -348,6 +348,9 @@ match = "^ProtonVPN" # regex on NetworkManager connection names
 # is [bar] updatesInterval). `command` runs in a terminal from the popup.
 [updates]
 command = ["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"] # argv, run in a terminal
+# Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to
+# give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"].
+terminal = []
 
 # Key bindings. Values are lists of key specs: a chord is `Ctrl+d`, `Shift+Tab`,
 # `Return`, `?`, `G`; a sequence is chords separated by spaces (`"g g"`).

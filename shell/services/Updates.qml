@@ -28,7 +28,7 @@ Singleton {
     }
 
     function run(): void {
-        Terminal.run(command);
+        Terminal.run(command, Config.get("updates.terminal", []));
         recheck.restart();
     }
 
