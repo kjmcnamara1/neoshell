@@ -193,6 +193,12 @@ Scope {
             Item {
                 id: keySink
 
+                // niri gives the keyboard to the lock surface under the cursor, not the
+                // focused output (niri.rs lock_surface_focus), so the card follows it.
+                readonly property bool keyboardFocused: Window.active
+                onKeyboardFocusedChanged: if (keyboardFocused && surface.screen) // qmllint disable missing-property
+                    root.cardOutput = surface.screen.name // qmllint disable missing-property
+
                 anchors.fill: parent
                 focus: true
                 Keys.onPressed: event => vimNav.handle(event)
