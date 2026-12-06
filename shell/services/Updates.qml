@@ -7,7 +7,8 @@ import qs.config
 
 // Pending system (pacman + AUR via yay) and mise tool updates from
 // helpers/nsh-updates, every `[bar] updatesInterval` minutes and on demand.
-// `run()` opens a terminal with `[updates] command` and re-checks after it.
+// `run()` opens a terminal with `[updates] command`; the terminal triggers a
+// re-check as soon as the command exits.
 // nsh updates check | run | status
 Singleton {
     id: root
@@ -18,7 +19,11 @@ Singleton {
     property var errors: []
     property bool busy: false
     readonly property int count: repo.length + aur.length + mise.length
-    readonly property var command: Config.get("updates.command", ["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"])
+    readonly property var command: Config.get("updates.command", ["sh", "-c", "yay -Syu --noconfirm; a=$?; MISE_YES=1 mise upgrade && exit $a"])
+
+    // Runs `command`, then asks this shell to re-check (bin/nsh updates check),
+    // then shows a green DONE / red FAILED banner and waits for Enter.
+    readonly property string wrapper: 'nsh=$1; shift; "$@"; s=$?; NEOSHELL_SHELL="$NSH_QML" "$nsh" updates check >/dev/null 2>&1; ' + "if [ $s = 0 ]; then printf '\\n\\033[1;30;42m  DONE  \\033[0m \\033[1;32mSystem update finished.\\033[0m Enter closes.'; " + "else printf '\\n\\033[1;97;41m  FAILED  \\033[0m \\033[1;31mExit %s.\\033[0m Enter closes.' $s; fi; read -r _"
 
     function check(): void {
         if (!proc.running) {
@@ -28,8 +33,8 @@ Singleton {
     }
 
     function run(): void {
-        Terminal.run(command, Config.get("updates.terminal", []));
-        recheck.restart();
+        const argv = ["env", "NSH_QML=" + Paths.shellDir + "/shell.qml", "sh", "-c", wrapper, "sh", Paths.repoDir + "/bin/nsh"].concat(command);
+        Terminal.run(argv, Config.get("updates.terminal", []));
     }
 
     Timer {
@@ -38,23 +43,6 @@ Singleton {
         triggeredOnStart: true
         interval: Math.max(5, Config.get("bar.updatesInterval", 60)) * 60000
         onTriggered: root.check()
-    }
-
-    // A terminal run takes a while; look again a few times after it starts.
-    Timer {
-        id: recheck
-
-        property int left: 0
-
-        interval: 60000
-        repeat: true
-        onRunningChanged: if (running)
-            left = 10
-        onTriggered: {
-            root.check();
-            if (--left <= 0)
-                stop();
-        }
     }
 
     Process {

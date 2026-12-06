@@ -364,12 +364,12 @@ Proton VPN (`vpn` bar widget; `nsh vpn connect [country|server]|disconnect| togg
 
 ## `[updates]`
 
-Update checks (`updates` bar widget; `nsh updates check|run|status`; interval is [bar] updatesInterval). `command` runs in a terminal from the popup.
+Update checks (`updates` bar widget; `nsh updates check|run|status`; interval is [bar] updatesInterval). `command` runs in a terminal from the popup; when it exits the shell re-checks and the terminal shows DONE/FAILED (from its exit status) until Enter, so `command` needs no pause of its own.
 
-| Key        | Default                                                                              | Description                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `command`  | `["sh", "-c", "yay -Syu; mise upgrade; printf '\\nDone. Enter closes.'; read -r _"]` | Argv, run in a terminal                                                                                                                                             |
-| `terminal` | `[]`                                                                                 | Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"]. |
+| Key        | Default                                                                          | Description                                                                                                                                                         |
+| ---------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command`  | `["sh", "-c", "yay -Syu --noconfirm; a=$?; MISE_YES=1 mise upgrade && exit $a"]` | Argv, run in a terminal                                                                                                                                             |
+| `terminal` | `[]`                                                                             | Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"]. |
 
 ## `[keys.normal]`
 
