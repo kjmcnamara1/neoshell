@@ -16,7 +16,7 @@ those directories.
 
 ## Tables
 
-[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
+[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
 
 ## `[theme]`
 
@@ -352,6 +352,14 @@ AI plan quotas (helpers/aiquotas, vendored dms-ai-quotas) and local Claude Code 
 | `warn`          | `70`         | % of a quota window used: bar widget turns warn colour      |
 | `urgent`        | `90`         | % used: urgent colour                                       |
 
+## `[ai.agents]`
+
+Enter on a provider in the AI popup runs its agent in a terminal ([launcher] terminal). Provider id = argv.
+
+| Key      | Default      | Description |
+| -------- | ------------ | ----------- |
+| `claude` | `["claude"]` | Argv        |
+
 ## `[vpn]`
 
 Mic and camera indicators (`mic` / `camera` bar widgets; `nsh privacy toggleMic|toggleCamera|mic <bool>|camera <bool>|status`). Blocking the mic mutes every audio source until unblocked (sources already muted stay muted). Blocking the camera switches WirePlumber's camera monitors off via ~/.config/wireplumber/wireplumber.conf.d/90-neoshell-privacy.conf plus a WirePlumber restart (audio drops for a moment). Apps that open /dev/video* directly are not stopped without root.
@@ -472,6 +480,7 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 | `volume_down`  | `["-"]`      | Volume down                                                   |
 | `refresh`      | `["r"]`      | Ai: refresh; network/bluetooth: rescan                        |
 | `kill`         | `["X"]`      | Kill                                                          |
+| `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)   |
 | `toggle`       | `["T"]`      | Network: Wi-Fi radio; bluetooth/tailscale/vpn: power          |
 | `speedtest`    | `["s"]`      | Speedtest                                                     |
 | `qr`           | `["Q"]`      | Qr                                                            |
@@ -480,7 +489,6 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 
 Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
 
-| `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)   |
 | Key          | Default | Description                                                              |
 | ------------ | ------- | ------------------------------------------------------------------------ |
 | `new`        | `["n"]` | Save the current layout as a new profile                                 |

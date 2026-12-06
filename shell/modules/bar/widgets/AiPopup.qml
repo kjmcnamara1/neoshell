@@ -7,8 +7,8 @@ import qs.theme
 import "../../../services/ai.js" as A
 
 // AI quotas and local Claude Code usage (today/7d/30d, 30-day cost
-// sparkline, per-model table). Tab or a click on the tab switches view,
-// r refreshes.
+// sparkline, per-model table). h/l or a click on the tab switches view,
+// j/k select a provider, Enter opens its agent in a terminal, r refreshes.
 BarPopup {
     id: root
 
@@ -31,14 +31,25 @@ BarPopup {
         return "resets in " + (mins >= 1440 ? Math.floor(mins / 1440) + "d " : "") + (mins >= 60 ? Math.floor(mins % 1440 / 60) + "h " : "") + mins % 60 + "m";
     }
 
+    // h/l switch view (Tab stays the bar's next-widget key).
     function key(name: string, count: int): bool {
         if (name === "refresh")
             Ai.refresh();
-        else if (name === "next_section" || name === "prev_section")
-            view = view === "quotas" ? "usage" : "quotas";
+        else if (name === "left")
+            view = "quotas";
+        else if (name === "right")
+            view = "usage";
         else
             return false;
         return true;
+    }
+
+    // Enter on a provider opens its agent in a terminal (`[ai] agents`).
+    function activate(i: int): void {
+        const q = view === "quotas" ? Ai.quotas[i] : null;
+        const cmd = q ? Config.get("ai.agents", {})[q.id] : null;
+        if (cmd && cmd.length > 0)
+            Terminal.run(cmd, []);
     }
 
     width: Theme.s(460)
@@ -47,8 +58,12 @@ BarPopup {
 
     hints: [
         {
-            action: "next_section",
+            action: view === "quotas" ? "right" : "left",
             label: view === "quotas" ? "usage" : "quotas"
+        },
+        {
+            action: "activate",
+            label: "open agent"
         },
         {
             action: "refresh",

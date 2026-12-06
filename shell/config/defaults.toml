@@ -329,6 +329,11 @@ statsInterval = 10 # minutes between rescans of ~/.claude/projects (incremental)
 warn = 70 # % of a quota window used: bar widget turns warn colour
 urgent = 90 # % used: urgent colour
 
+# Enter on a provider in the AI popup runs its agent in a terminal
+# ([launcher] terminal). Provider id = argv.
+[ai.agents]
+claude = ["claude"] # argv
+
 # Mic and camera indicators (`mic` / `camera` bar widgets; `nsh privacy
 # toggleMic|toggleCamera|mic <bool>|camera <bool>|status`). Blocking the mic
 # mutes every audio source until unblocked (sources already muted stay muted).
@@ -432,12 +437,12 @@ volume_up = ["+", "="]
 volume_down = ["-"]
 refresh = ["r"] # ai: refresh; network/bluetooth: rescan
 kill = ["X"]
+group = ["a"] # cpu/memory: group processes by app (l expands, h collapses)
 toggle = ["T"] # network: Wi-Fi radio; bluetooth/tailscale/vpn: power
 speedtest = ["s"]
 qr = ["Q"]
 
 # Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies TOML).
-group = ["a"] # cpu/memory: group processes by app (l expands, h collapses)
 [keys.outputs]
 new = ["n"] # save the current layout as a new profile
 edit = ["e"]
