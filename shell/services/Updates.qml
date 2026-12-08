@@ -19,7 +19,7 @@ Singleton {
     property var errors: []
     property bool busy: false
     readonly property int count: repo.length + aur.length + mise.length
-    readonly property var command: Config.get("updates.command", ["sh", "-c", "cd && MISE_YES=1 exec mise bootstrap --update --upgrade"])
+    readonly property var command: Config.get("updates.command", ["sh", "-c", "cd && yay -Syu --noconfirm && MISE_YES=1 exec mise upgrade"])
     readonly property var commands: ({
             all: command,
             repo: Config.get("updates.commandRepo", ["sudo", "pacman", "-Syu"]),

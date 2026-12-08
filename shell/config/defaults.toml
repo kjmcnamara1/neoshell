@@ -382,7 +382,7 @@ match = "^ProtonVPN" # regex on NetworkManager connection names
 # it exits the shell re-checks and the terminal shows DONE/FAILED (from its exit
 # status) until Enter, so `command` needs no pause of its own.
 [updates]
-command = ["sh", "-c", "cd && MISE_YES=1 exec mise bootstrap --update --upgrade"] # argv, run in a terminal
+command = ["sh", "-c", "cd && yay -Syu --noconfirm && MISE_YES=1 exec mise upgrade"] # argv, run in a terminal
 # Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to
 # give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"].
 terminal = []
