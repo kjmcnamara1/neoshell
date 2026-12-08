@@ -185,6 +185,20 @@ enabled = true
 [modules.windowinfo]
 enabled = true
 
+# Power menu (nsh powermenu toggle|open|close; bar logo right click): a row of
+# session actions. h/l move, Enter runs, one letter each ([keys.powermenu]).
+# Actions in `hold` run only once their key (or Enter, or the mouse button) is
+# held for `holdMs` while a bar fills; letting go early cancels.
+# Lock goes through `loginctl lock-session`, so DMS or neoshell answers.
+[modules.powermenu]
+enabled = true
+
+[powermenu]
+actions = ["lock", "suspend", "logout", "reboot", "poweroff"] # left to right; also "hibernate"
+default = "lock" # selected on open
+hold = ["logout", "hibernate", "reboot", "poweroff"] # [] runs everything on press
+holdMs = 1000 # how long to hold
+
 # Notification daemon (org.freedesktop.Notifications): popups top-right under
 # the bar, history panel (`nsh notifications toggleHistory`; j/k, Enter default
 # action, a action picker, x dismiss, X clear the app, D do-not-disturb, Esc/q),
@@ -434,6 +448,16 @@ random = ["r"]
 [keys.windowinfo]
 yank_all = ["Y"] # copy every row as text
 pick = ["p"] # pick another window with the mouse
+
+# Power menu accelerators (action ids). Only navigation comes from
+# [keys.normal] (h/l/j/k, g g/G, Enter, Esc/q, ?), so h and l stay moves.
+[keys.powermenu]
+lock = ["L"]
+suspend = ["s"]
+logout = ["x"]
+hibernate = ["H"]
+reboot = ["r"]
+poweroff = ["p"]
 
 # Greeter / lockscreen extras on top of [keys.normal].
 [keys.auth]

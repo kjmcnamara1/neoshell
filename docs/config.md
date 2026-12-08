@@ -16,7 +16,7 @@ those directories.
 
 ## Tables
 
-[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[power]`](#power) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
+[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[power]`](#power) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.powermenu]`](#modulespowermenu) · [`[powermenu]`](#powermenu) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.powermenu]`](#keyspowermenu) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
 
 ## `[theme]`
 
@@ -184,6 +184,23 @@ Window info popup (nsh windowinfo focused|pick|toggle|close): everything niri re
 | Key       | Default | Description      |
 | --------- | ------- | ---------------- |
 | `enabled` | `true`  | Run this module. |
+
+## `[modules.powermenu]`
+
+Power menu (nsh powermenu toggle|open|close; bar logo right click): a row of session actions. h/l move, Enter runs, one letter each ([keys.powermenu]). Actions in `hold` run only once their key (or Enter, or the mouse button) is held for `holdMs` while a bar fills; letting go early cancels. Lock goes through `loginctl lock-session`, so DMS or neoshell answers.
+
+| Key       | Default | Description      |
+| --------- | ------- | ---------------- |
+| `enabled` | `true`  | Run this module. |
+
+## `[powermenu]`
+
+| Key       | Default                                               | Description                     |
+| --------- | ----------------------------------------------------- | ------------------------------- |
+| `actions` | `["lock", "suspend", "logout", "reboot", "poweroff"]` | Left to right; also "hibernate" |
+| `default` | `"lock"`                                              | Selected on open                |
+| `hold`    | `["logout", "hibernate", "reboot", "poweroff"]`       | [] runs everything on press     |
+| `holdMs`  | `1000`                                                | How long to hold                |
 
 ## `[modules.notifications]`
 
@@ -467,6 +484,22 @@ Window info extras on top of [keys.normal] (y copies the selected value).
 | ---------- | ------- | ---------------------------------- |
 | `yank_all` | `["Y"]` | Copy every row as text             |
 | `pick`     | `["p"]` | Pick another window with the mouse |
+
+## `[keys.powermenu]`
+
+```toml
+Power menu accelerators (action ids). Only navigation comes from
+[keys.normal] (h/l/j/k, g g/G, Enter, Esc/q, ?), so h and l stay moves.
+```
+
+| Key         | Default | Description |
+| ----------- | ------- | ----------- |
+| `lock`      | `["L"]` | Lock        |
+| `suspend`   | `["s"]` | Suspend     |
+| `logout`    | `["x"]` | Logout      |
+| `hibernate` | `["H"]` | Hibernate   |
+| `reboot`    | `["r"]` | Reboot      |
+| `poweroff`  | `["p"]` | Poweroff    |
 
 ## `[keys.auth]`
 

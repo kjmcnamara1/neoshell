@@ -101,6 +101,14 @@ The widget has to be in the focused output's bar, or the call returns an error.
 | `nsh windowinfo pick`               | Click a window to inspect (Esc cancels); `p` in the popup too. |
 | `nsh windowinfo close`              | Close the popup.                                               |
 
+### powermenu
+
+| Call                   |                                                                        |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `nsh powermenu open`   | Power menu: lock, suspend, log out, reboot, shut down (`[powermenu]`). |
+| `nsh powermenu toggle` | Open, or close if open.                                                |
+| `nsh powermenu close`  | Close it.                                                              |
+
 ### audio · brightness · osd
 
 | Call                                            |                                          |

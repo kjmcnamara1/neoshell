@@ -17,6 +17,8 @@ Singleton {
     // A module asks the launcher to open in a provider mode (e.g. `colors` from
     // `nsh colorpicker history`) without holding a reference to it.
     signal launcherRequested(string mode)
+    // The bar logo's right click; PowerMenu answers (when enabled).
+    signal powerMenuRequested
 
     function get(key: string, fallback: var): var {
         return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
