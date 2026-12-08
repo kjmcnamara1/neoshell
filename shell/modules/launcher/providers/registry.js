@@ -11,6 +11,7 @@
 .import "colors.js" as Colors
 .import "power.js" as Power
 .import "spotlight.js" as Spotlight
+.import "compose.js" as Compose
 
 // The launcher's provider table. Each provider:
 //   name, prefix: [strings] ("" = default), hint (placeholder), debounce (ms, optional),
@@ -20,11 +21,11 @@
 //   copyText(item) -> string     (optional: what `y` copies; default item.title)
 //   remove(item, query, ctx), wipe(query, ctx) -> items|null  (optional: dd/x, X)
 // Items: {id, title, subtitle, icon, glyph?, glyphColor?, thumb? (clipboard image), ...provider data}.
-// ctx (built by Launcher.qml, faked in tests): apps, windows, unicode, binds,
+// ctx (built by Launcher.qml, faked in tests): apps, windows, unicode, binds, compose,
 //   colors (colour picker history), frecency, now, home, shell, terminal (argv prefix), deliver(items),
 //   run(key, argv, onStdout) (supersedes the previous run with that key),
 //   exec(argv), copy(text), launched(id), focusWindow(id), clip (nsh-clip argv or null).
-const list = [Apps.provider, Run.provider, Calc.provider, Windows.provider, Files.provider, Unicode.provider, Keys.provider, Clipboard.provider, Colors.provider, Power.provider];
+const list = [Apps.provider, Run.provider, Calc.provider, Windows.provider, Files.provider, Unicode.provider, Compose.provider, Keys.provider, Clipboard.provider, Colors.provider, Power.provider];
 
 // The table in use: with spotlight on, a spotlight provider over `sources`
 // (provider names) becomes the default ("" prefix) and apps moves to `&`.

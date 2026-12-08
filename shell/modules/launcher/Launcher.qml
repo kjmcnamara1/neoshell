@@ -14,7 +14,7 @@ import "providers/registry.js" as Registry
 
 // Spotlight launcher on the focused output. The query's prefix picks a provider
 // (providers/registry.js); launcher.js holds the tested logic.
-// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|keys|clipboard|colors> | close
+// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|compose|keys|clipboard|colors> | close
 Scope {
     id: root
 
@@ -36,6 +36,9 @@ Scope {
     property var unicode: []
     property bool unicodeWanted: false
     property var binds: []
+    // Compose sequences (nsh-compose), read on first `+` after each open.
+    property var compose: []
+    property bool composeLoaded: false
     property var jobs: ({})
     // `X` arms, a second `X` wipes the clipboard history; anything else disarms.
     property bool wipeArmed: false
@@ -55,6 +58,7 @@ Scope {
         }
         screen = Niri.focusedScreen();
         bindsProc.running = true;
+        composeLoaded = false;
         shown = true;
     }
 
@@ -97,6 +101,7 @@ Scope {
             windows: Niri.windows,
             unicode: root.unicode,
             binds: root.binds,
+            compose: root.compose,
             colors: ShellState.get("colorHistory", []),
             frecency: root.frecency,
             pins: root.pinsFor(root.route.provider),
@@ -137,6 +142,10 @@ Scope {
         store = L.begin(store, route.provider === prev);
         if (route.provider.name === "unicode" && !unicodeWanted)
             unicodeWanted = true;
+        if (route.provider.name === "compose" && !composeLoaded && !composeProc.running) {
+            composeLoaded = true;
+            composeProc.running = true;
+        }
         if (route.provider.debounce) {
             debounce.interval = route.provider.debounce;
             debounce.restart();
@@ -304,6 +313,26 @@ Scope {
                 }
                 if (root.shown && root.route.provider.name === "keys")
                     root.search(root.query);
+            }
+        }
+    }
+
+    Process {
+        id: composeProc
+
+        command: [Paths.helper("nsh-compose")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const out = JSON.parse(text);
+                    root.compose = out.entries || [];
+                    for (const w of out.warnings || [])
+                        console.warn("neoshell launcher: compose:", w);
+                } catch (e) {
+                    console.warn("neoshell launcher: nsh-compose:", e);
+                }
+                if (root.shown && root.route.provider.name === "compose")
+                    root.runQuery();
             }
         }
     }
@@ -479,7 +508,7 @@ Scope {
                                 anchors.fill: field
                                 verticalAlignment: Text.AlignVCenter
                                 visible: field.text === ""
-                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  ? keys  ; clipboard  @ power" + (root.spotlight ? "  & apps" : "")
+                                text: root.route.provider.hint + "   ·   > run  = calc  ! windows  ~ files  : unicode  + compose  ? keys  ; clipboard  @ power" + (root.spotlight ? "  & apps" : "")
                                 elide: Text.ElideRight
                                 color: Theme.muted
                                 font.family: Theme.fontFamily

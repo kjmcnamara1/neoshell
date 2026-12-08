@@ -133,7 +133,7 @@ Top bar on every screen, full width (`nsh bar toggle|show|hide|close`, `nsh bar 
 
 ## `[modules.launcher]`
 
-Launcher (`nsh launcher toggle | open <q> | mode <name>`). `toggle` and `mode <name>` close it when that mode is already showing and switch modes in place when another one is. Modes/prefixes: none apps · > run (Ctrl+Enter: in a terminal) · = calc (also bare math) · ! windows · / or ~ files · : unicode · ? niri keybinds · ; clipboard · # picked colours · @ power (lock, suspend, log out, hibernate, reboot, shut down). In NORMAL, l lists an app's desktop actions and h goes back; y copies (file path, char, result).
+Launcher (`nsh launcher toggle | open <q> | mode <name>`). `toggle` and `mode <name>` close it when that mode is already showing and switch modes in place when another one is. Modes/prefixes: none apps · > run (Ctrl+Enter: in a terminal) · = calc (also bare math) · ! windows · / or ~ files · : unicode · + Compose key sequences (your XCompose or the locale's; search by name, keys like 'a, or kind like currency) · ? niri keybinds · ; clipboard · # picked colours · @ power (lock, suspend, log out, hibernate, reboot, shut down). In NORMAL, l lists an app's desktop actions and h goes back; y copies (file path, char, result).
 
 | Key       | Default | Description      |
 | --------- | ------- | ---------------- |

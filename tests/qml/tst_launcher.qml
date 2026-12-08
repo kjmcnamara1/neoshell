@@ -515,8 +515,51 @@ TestCase {
         compare(ctx.log, [["exec", ["sh", "-c", "grim"]]]);
     }
 
+    function test_compose_provider() {
+        const ctx = fakeCtx({
+            compose: [
+                {
+                    char: "é",
+                    name: "latin small letter e with acute",
+                    kind: "letter",
+                    seqs: [["'", "e"], ["e", "'"]]
+                },
+                {
+                    char: "€",
+                    name: "euro sign",
+                    kind: "currency",
+                    seqs: [["C", "="]]
+                }
+            ]
+        });
+        const p = L.byName(R.list, "compose");
+        compare(L.route("+ euro", R.list).provider, p);
+        compare(p.query("", ctx).length, 2);
+        compare(p.query("euro", ctx)[0].glyph, "€");
+        compare(p.query("'e", ctx)[0].char, "é");
+        compare(p.query("currency", ctx).map(it => it.char), ["€"]);
+        const e = p.query("acute", ctx)[0];
+        compare(e.subtitle, "Compose  ' e   ·   e '");
+        p.activate(e, {}, ctx);
+        compare(ctx.log, [["copy", "é"]]);
+        compare(p.copyText(e), "é");
+    }
+
     function test_pins() {
-        const items = [{id: "a"}, {id: "b"}, {id: "c"}, {id: "d"}];
+        const items = [
+            {
+                id: "a"
+            },
+            {
+                id: "b"
+            },
+            {
+                id: "c"
+            },
+            {
+                id: "d"
+            }
+        ];
         compare(L.pinFirst(items, []), items);
         const got = L.pinFirst(items, ["d", "x", "b"]);
         compare(got.map(it => it.id), ["d", "b", "a", "c"]);
@@ -530,8 +573,17 @@ TestCase {
         const uni = L.byName(R.list, "unicode");
         verify(uni.pinnable);
         const entries = [["→", "rightwards arrow"], ["←", "leftwards arrow"], ["✓", "check mark"]];
-        compare(uni.query("", {unicode: entries, pins: []}), []);
-        compare(uni.query(" ", {unicode: entries, pins: ["u:✓", "u:→"]}).map(it => it.char).sort(), ["→", "✓"].sort());
-        compare(uni.query("check", {unicode: entries, pins: []})[0].id, "u:✓");
+        compare(uni.query("", {
+            unicode: entries,
+            pins: []
+        }), []);
+        compare(uni.query(" ", {
+            unicode: entries,
+            pins: ["u:✓", "u:→"]
+        }).map(it => it.char).sort(), ["→", "✓"].sort());
+        compare(uni.query("check", {
+            unicode: entries,
+            pins: []
+        })[0].id, "u:✓");
     }
 }

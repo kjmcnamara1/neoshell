@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""List the Compose key sequences in effect, as one JSON line.
+
+  nsh-compose [--all] [Compose-file]
+  {"ok": true, "entries": [{"char", "name", "kind", "seqs": [["'", "a"], ...]}], "warnings": [...]}
+
+Reads the file xkbcommon would: $XCOMPOSEFILE, else $XDG_CONFIG_HOME/XCompose,
+else ~/.XCompose, else the locale's system file (compose.dir under $XLOCALEDIR
+or /usr/share/X11/locale). Follows `include` (%H home, %L locale file, %S
+system dir). A later definition of a sequence replaces an earlier one.
+
+Only <Multi_key> sequences are listed (dead keys are not the Compose key), one
+entry per character with every sequence that makes it. Keys show as the
+character they type (keysymdef.h). Without --all, sequences that need a key
+outside printable ASCII (dead keys, keypad, Greek, Cyrillic, ...) are dropped:
+what is left can be typed on any Latin layout.
+"""
+
+import json
+import os
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+KEYSYMDEF = Path("/usr/include/X11/keysymdef.h")
+DEFINE = re.compile(r"^#define XK_(\w+)\s+0x([0-9a-fA-F]+)\s*(?:/\*\s*<?U\+([0-9A-Fa-f]+))?")
+LINE = re.compile(r'^\s*((?:<\w+>\s*)+):\s*"((?:\\.|[^"\\])*)"\s*(\w+)?\s*(?:#\s*(.*?))?\s*$')
+INCLUDE = re.compile(r'^\s*include\s+"((?:\\.|[^"\\])*)"')
+ESCAPE = re.compile(r"\\(?:([0-7]{1,3})|[xX]([0-9a-fA-F]{1,2})|(.))")
+KINDS = {
+    "Sc": "currency",
+    "Sm": "math",
+    "Lu": "letter",
+    "Ll": "letter",
+    "Lt": "letter",
+    "Lo": "letter",
+    "Lm": "letter",
+}
+SHOW = {" ": "␣"}
+
+
+def keysyms(path=KEYSYMDEF):
+    """keysym name -> (value, character or None)."""
+    out = {}
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return out
+    for line in text.splitlines():
+        m = DEFINE.match(line)
+        if m:
+            value = int(m.group(2), 16)
+            ch = chr(int(m.group(3), 16)) if m.group(3) else None
+            out.setdefault(m.group(1), (value, ch))
+    return out
+
+
+def key_char(name, syms):
+    """What a keysym types, or None (dead keys, function keys, ...)."""
+    if name in syms:
+        return syms[name][1]
+    m = re.fullmatch(r"U([0-9A-Fa-f]{4,6})", name)
+    if m:
+        return chr(int(m.group(1), 16))
+    return name if len(name) == 1 else None
+
+
+def typable(name, syms):
+    """A printable-ASCII key: keysym value is the ASCII code."""
+    if name in syms:
+        return 0x20 <= syms[name][0] <= 0x7E
+    return len(name) == 1 and name.isascii() and name.isprintable()
+
+
+def unescape(s):
+    def sub(m):
+        if m.group(1):
+            return chr(int(m.group(1), 8))
+        if m.group(2):
+            return chr(int(m.group(2), 16))
+        return m.group(3)
+
+    return ESCAPE.sub(sub, s)
+
+
+def locale_name(env):
+    for var in ("LC_ALL", "LC_CTYPE", "LANG"):
+        if env.get(var):
+            return env[var]
+    return "C"
+
+
+def locale_file(sysdir, locale):
+    """The locale's Compose file from compose.dir, or None."""
+    try:
+        lines = (sysdir / "compose.dir").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    norm = re.sub(r"\.utf-?8$", ".UTF-8", locale, flags=re.IGNORECASE)
+    for want in (locale, norm):
+        for line in lines:
+            parts = line.split()
+            if len(parts) == 2 and not line.startswith("#") and parts[1] == want:
+                return sysdir / parts[0].rstrip(":")
+    return None
+
+
+def collect(path, ctx, defs, warnings, seen):
+    real = os.path.realpath(path)
+    if real in seen:
+        return
+    seen.add(real)
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError as e:
+        warnings.append(f"{path}: {e.strerror}")
+        return
+    for line in text.splitlines():
+        inc = INCLUDE.match(line)
+        if inc:
+            target = unescape(inc.group(1))
+            target = re.sub(r"%[HLS%]", lambda m: ctx[m.group(0)], target)
+            if target:
+                collect(target, ctx, defs, warnings, seen)
+            continue
+        m = LINE.match(line)
+        if not m:
+            continue
+        seq = tuple(re.findall(r"<(\w+)>", m.group(1)))
+        defs.pop(seq, None)  # re-insert so file order reflects the winner
+        defs[seq] = (unescape(m.group(2)), m.group(3), m.group(4))
+
+
+def describe(char, keysym, comment):
+    """The Unicode name for one character (Compose comments sometimes start
+    with the key sequence, e.g. "v / square root"), else the comment."""
+    if len(char) == 1:
+        try:
+            return unicodedata.name(char).lower()
+        except ValueError:
+            pass
+    return (comment or keysym or char).lower()
+
+
+def kind(char):
+    cat = unicodedata.category(char[0]) if char else ""
+    return KINDS.get(cat) or {"P": "punctuation", "N": "number", "S": "symbol", "M": "accent"}.get(
+        cat[:1], ""
+    )
+
+
+def entries(defs, syms, everything):
+    by_char = {}
+    for seq, (char, keysym, comment) in defs.items():
+        if len(seq) < 2 or seq[0] != "Multi_key" or not char:
+            continue
+        keys = seq[1:]
+        if not everything and not all(typable(k, syms) for k in keys):
+            continue
+        shown = [SHOW.get(c, c) if (c := key_char(k, syms)) else k for k in keys]
+        e = by_char.get(char)
+        if e is None:
+            e = by_char[char] = {
+                "char": char,
+                "name": describe(char, keysym, comment),
+                "kind": kind(char),
+                "seqs": [],
+            }
+        if shown not in e["seqs"]:
+            e["seqs"].append(shown)
+    for e in by_char.values():
+        e["seqs"].sort(key=len)
+    return list(by_char.values())
+
+
+def main(argv, env=os.environ):
+    args = argv[1:]
+    everything = "--all" in args
+    args = [a for a in args if a != "--all"]
+    if len(args) > 1 or any(a.startswith("-") for a in args):
+        print("usage: nsh-compose [--all] [Compose-file]", file=sys.stderr)
+        return 2
+    home = env.get("HOME") or os.path.expanduser("~")
+    sysdir = Path(env.get("XLOCALEDIR") or "/usr/share/X11/locale")
+    warnings = []
+    system = locale_file(sysdir, locale_name(env))
+    if system is None:
+        system = sysdir / "en_US.UTF-8" / "Compose"
+    ctx = {"%H": home, "%L": str(system), "%S": str(sysdir), "%%": "%"}
+    if args:
+        start = args[0]
+    else:
+        config = env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+        candidates = [
+            env.get("XCOMPOSEFILE"),
+            os.path.join(config, "XCompose"),
+            os.path.join(home, ".XCompose"),
+        ]
+        start = next((c for c in candidates if c and os.path.isfile(c)), str(system))
+    syms = keysyms()
+    if not syms:
+        warnings.append(f"{KEYSYMDEF}: unreadable, keys show as keysym names")
+    defs = {}
+    collect(start, ctx, defs, warnings, set())
+    print(
+        json.dumps(
+            {"ok": True, "entries": entries(defs, syms, everything), "warnings": warnings}, ensure_ascii=False
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

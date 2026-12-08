@@ -52,12 +52,12 @@ The widget has to be in the focused output's bar, or the call returns an error.
 
 ### launcher
 
-| Call                        |                                                                                                                                                                               |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nsh launcher toggle`       | Open in the default mode, or close it if that mode is showing.                                                                                                                |
-| `nsh launcher mode <name>`  | Same for a mode: `apps`, `run`, `calc`, `windows`, `files`, `unicode`, `keys`, `clipboard`, `colors`, `power` (and `spotlight` when on). Another open mode switches in place. |
-| `nsh launcher open <query>` | Open with text typed (prefixes pick the mode: `>` run, `=` calc, `!` windows, `~` files, `:` unicode, `?` keys, `;` clipboard, `#` colours, `@` power).                       |
-| `nsh launcher close`        | Close.                                                                                                                                                                        |
+| Call                        |                                                                                                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nsh launcher toggle`       | Open in the default mode, or close it if that mode is showing.                                                                                                                           |
+| `nsh launcher mode <name>`  | Same for a mode: `apps`, `run`, `calc`, `windows`, `files`, `unicode`, `compose`, `keys`, `clipboard`, `colors`, `power` (and `spotlight` when on). Another open mode switches in place. |
+| `nsh launcher open <query>` | Open with text typed (prefixes pick the mode: `>` run, `=` calc, `!` windows, `~` files, `:` unicode, `+` compose, `?` keys, `;` clipboard, `#` colours, `@` power).                     |
+| `nsh launcher close`        | Close.                                                                                                                                                                                   |
 
 ### notifications
 
