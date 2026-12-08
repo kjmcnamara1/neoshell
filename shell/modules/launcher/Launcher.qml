@@ -14,13 +14,15 @@ import "providers/registry.js" as Registry
 
 // Spotlight launcher on the focused output. The query's prefix picks a provider
 // (providers/registry.js); launcher.js holds the tested logic.
-// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|compose|keys|clipboard|colors> | close
+// nsh launcher toggle | open <query> | mode <apps|run|calc|windows|files|unicode|compose|keys|clipboard|colors> | resume | close
 Scope {
     id: root
 
     property bool shown: false
     property string startText: ""
     property string query: ""
+    // The text (prefix included) the launcher last closed with, for `resume`.
+    property string lastText: ""
     property ShellScreen screen: null
 
     // Query state: the routed provider and the result store (stale async drops).
@@ -63,6 +65,8 @@ Scope {
     }
 
     function hide(): void {
+        if (shown)
+            lastText = query;
         shown = false;
         subItems = null;
         wipeArmed = false;
@@ -237,6 +241,10 @@ Scope {
 
         function mode(name: string): void {
             root.toggleMode(name);
+        }
+
+        function resume(): void {
+            root.show(root.lastText);
         }
 
         function close(): void {
