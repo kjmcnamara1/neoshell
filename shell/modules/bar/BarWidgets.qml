@@ -49,6 +49,9 @@ QtObject {
     property Component idle: IdleWidget {
         bar: registry.bar
     }
+    property Component capslock: CapsLockWidget {
+        bar: registry.bar
+    }
     property Component windows: WindowsWidget {
         bar: registry.bar
     }

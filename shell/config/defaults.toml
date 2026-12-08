@@ -74,6 +74,11 @@ enabled = true
 
 [osd]
 timeout = 1200 # ms the OSD stays up after the last change
+allMonitors = true # false: only on the focused output
+# Caps Lock icon in the OSD and the bar's `capslock` widget. Empty: DMS's
+# icons (Material Symbols, on/off). Or one Nerd Font glyph for both states,
+# e.g. "\U000F0A9B", "\U000F0632", "\U000F030E".
+capslockIcon = ""
 
 # Top bar on every screen, full width (`nsh bar toggle|show|hide|close`,
 # `nsh bar popup <widget id>` toggles that widget's popup on the focused output).
@@ -97,11 +102,11 @@ logo = "\uf303"
 # Widget ids per section, in order. The center section always sits at the
 # exact middle; centerLeft/centerRight hug it. Available: logo, workspaces,
 # title, clock (opens the calendar), weather, media, updates, mic, camera, idle,
-# notifications, nightlight, windows (app icons of this screen's windows), tray, ai, cpu, mem, network, bluetooth,
+# capslock, notifications, nightlight, windows (app icons of this screen's windows), tray, ai, cpu, mem, network, bluetooth,
 # tailscale, vpn, battery, audio, power.
 # Widgets in centerLeft are hidden until hovered (muted) unless active.
 left = ["logo", "workspaces", "title"]
-centerLeft = ["mic", "camera", "idle", "notifications", "nightlight"]
+centerLeft = ["capslock", "mic", "camera", "idle", "notifications", "nightlight"]
 center = ["clock"]
 centerRight = ["weather", "updates", "media"]
 right = ["windows", "tray", "cpu", "mem", "ai", "tailscale", "vpn", "network", "bluetooth", "audio", "battery"]

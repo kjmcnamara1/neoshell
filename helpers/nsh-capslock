@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Caps Lock state, one line per change on stdout: `1` (on) or `0` (off).
+
+Reads the keyboard LEDs (/sys/class/leds/*::capslock/brightness) every 150 ms;
+sysfs sends no inotify events for them. On if any keyboard's LED is on, so
+keyboards without a Caps Lock LED never show it. The first line is the current
+state. Exits with its parent (PR_SET_PDEATHSIG).
+$NEOSHELL_LEDS_DIR overrides /sys/class/leds (tests).
+"""
+
+import ctypes
+import glob
+import os
+import signal
+import sys
+import time
+
+
+def state(leds_dir):
+    for path in glob.glob(os.path.join(leds_dir, "*::capslock", "brightness")):
+        try:
+            with open(path) as f:
+                if f.read().strip() not in ("", "0"):
+                    return "1"
+        except OSError:
+            pass  # keyboard unplugged between glob and open
+    return "0"
+
+
+def main():
+    try:
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
+    except OSError, AttributeError:
+        pass
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    leds_dir = os.environ.get("NEOSHELL_LEDS_DIR", "/sys/class/leds")
+    last = None
+    while True:
+        now = state(leds_dir)
+        if now != last:
+            print(now, flush=True)
+            last = now
+        time.sleep(0.15)
+
+
+if __name__ == "__main__":
+    main()

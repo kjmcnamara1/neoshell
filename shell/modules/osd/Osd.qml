@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -8,7 +10,7 @@ import qs.theme
 import qs.components
 import qs.services
 
-// Volume / mic / brightness on-screen display, bottom centre of the focused
+// Volume / mic / brightness / Caps Lock on-screen display, bottom centre of the focused
 // output. It reacts to service change signals, so changes made by any program
 // (wpctl, pavucontrol, ...) show it too.
 // nsh osd show <volume|mic|brightness> <0..1>
@@ -61,6 +63,8 @@ Scope {
     }
 
     function glyph(): string {
+        if (kind === "capslock")
+            return CapsLock.icon;
         if (kind === "brightness")
             return String.fromCodePoint(0xF00E0); // nf-md-brightness_7
         if (kind === "mic")
@@ -124,6 +128,14 @@ Scope {
         }
     }
 
+    Connections {
+        target: CapsLock
+
+        function onToggled(on: bool) {
+            root.show("capslock", on ? 1 : 0, !on);
+        }
+    }
+
     Timer {
         id: hideTimer
 
@@ -154,76 +166,84 @@ Scope {
         }
     }
 
-    GlassWindow {
-        id: win
+    Variants {
+        model: Config.get("osd.allMonitors", true) ? Quickshell.screens : [Niri.focusedScreen()]
 
-        module: "osd"
-        glass: pill
-        visible: root.mapped
-        screen: Niri.focusedScreen()
-        anchors.bottom: true
-        // The linter cannot resolve Quickshell's Margins value type across modules.
-        margins.bottom: 96 // qmllint disable missing-property
-        implicitWidth: pill.width
-        implicitHeight: pill.height
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        mask: Region {} // click-through
+        GlassWindow {
+            id: win
 
-        GlassPanel {
-            id: pill
+            required property ShellScreen modelData
 
-            width: row.implicitWidth + 2 * 18
-            height: 44
-            radius: height / 2
-            opacity: root.shown ? 1 : 0
+            module: "osd"
+            glass: pill
+            visible: root.mapped
+            screen: modelData
+            anchors.bottom: true
+            // The linter cannot resolve Quickshell's Margins value type across modules.
+            margins.bottom: 96 // qmllint disable missing-property
+            implicitWidth: pill.width
+            implicitHeight: pill.height
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region {} // click-through
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.dur(200)
-                }
-            }
+            GlassPanel {
+                id: pill
 
-            Row {
-                id: row
+                width: root.kind === "capslock" ? height : row.implicitWidth + 2 * 18
+                height: 44
+                radius: height / 2
+                opacity: root.shown ? 1 : 0
 
-                anchors.centerIn: parent
-                spacing: 12
-
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 22
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.glyph()
-                    color: root.muted ? Theme.muted : Theme.fg
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 20
-                }
-
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 180
-                    height: 6
-                    radius: 3
-                    color: Qt.alpha(Theme.fg, 0.15)
-
-                    Rectangle {
-                        width: parent.width * Math.max(0, Math.min(1, root.value))
-                        height: parent.height
-                        radius: parent.radius
-                        color: root.muted ? Theme.muted : Theme.primary
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: Theme.dur(200)
                     }
                 }
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 40
-                    horizontalAlignment: Text.AlignRight
-                    text: Math.round(root.value * 100) + "%"
-                    color: root.muted ? Theme.muted : Theme.fg
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
+                Row {
+                    id: row
+
+                    anchors.centerIn: parent
+                    spacing: 12
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(22, implicitWidth)
+                        horizontalAlignment: Text.AlignHCenter
+                        text: root.glyph()
+                        color: root.muted ? Theme.muted : Theme.fg
+                        font.family: root.kind === "capslock" ? CapsLock.iconFont : Theme.fontFamily
+                        font.pixelSize: root.kind === "capslock" && CapsLock.glyph === "" ? 24 : 20 // Material Symbols' 24 px grid
+                    }
+
+                    Rectangle {
+                        visible: root.kind !== "capslock"
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 180
+                        height: 6
+                        radius: 3
+                        color: Qt.alpha(Theme.fg, 0.15)
+
+                        Rectangle {
+                            width: parent.width * Math.max(0, Math.min(1, root.value))
+                            height: parent.height
+                            radius: parent.radius
+                            color: root.muted ? Theme.muted : Theme.primary
+                        }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.kind !== "capslock"
+                        width: 40
+                        horizontalAlignment: Text.AlignRight
+                        text: Math.round(root.value * 100) + "%"
+                        color: root.muted ? Theme.muted : Theme.fg
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
                 }
             }
         }
