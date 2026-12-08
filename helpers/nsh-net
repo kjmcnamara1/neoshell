@@ -6,6 +6,7 @@
   nsh-net forget SSID       delete the saved profile
   nsh-net device DEV up|down
   nsh-net radio on|off      Wi-Fi radio
+  nsh-net networking on|off all NetworkManager networking (every interface)
   nsh-net qr SSID OUT.png   QR code to join SSID (qrencode)
   nsh-net speedtest         download/upload Mbps and latency (fast.com)
 Every command prints one JSON object with "ok"; failures carry "error".
@@ -147,6 +148,7 @@ def status():
         d["speed"] = read_int(base + "/speed") if f[1] == "ethernet" and d["connected"] else 0
         devices.append(d)
     radio = nmcli("-t", "radio", "wifi", check=False).strip() == "enabled"
+    networking = nmcli("networking", check=False).strip() != "disabled"
     wifi = []
     if radio and any(d["type"] == "wifi" for d in devices):
         wifi = parse_wifi(
@@ -168,6 +170,7 @@ def status():
         "ok": True,
         "time": time.time(),
         "wifiRadio": radio,
+        "networking": networking,
         "devices": devices,
         "wifi": wifi,
         "ping": {
@@ -288,7 +291,9 @@ def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
         try:
             while time.monotonic() < stop:
                 if upload:
-                    conn.putrequest("POST", u.path.replace("/speedtest", "/speedtest/range/0-0", 1) + "?" + u.query)
+                    conn.putrequest(
+                        "POST", u.path.replace("/speedtest", "/speedtest/range/0-0", 1) + "?" + u.query
+                    )
                     conn.putheader("Content-Length", str(len(body)))
                     conn.endheaders()
                     view = memoryview(body)
@@ -300,14 +305,17 @@ def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
                             counted += min(65536, len(view) - i)
                     conn.getresponse().read()
                 else:
-                    conn.request("GET", u.path.replace("/speedtest", f"/speedtest/range/0-{CHUNK - 1}", 1) + "?" + u.query)
+                    conn.request(
+                        "GET",
+                        u.path.replace("/speedtest", f"/speedtest/range/0-{CHUNK - 1}", 1) + "?" + u.query,
+                    )
                     resp = conn.getresponse()
                     while chunk := resp.read(65536):
                         if time.monotonic() > start:
                             counted += len(chunk)
                         if time.monotonic() >= stop:
                             return counted
-        except (OSError, http.client.HTTPException):
+        except OSError, http.client.HTTPException:
             pass  # a dropped stream keeps what it counted
         finally:
             conn.close()
@@ -322,16 +330,30 @@ def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
 def fast_targets():
     """fast.com's test servers (Netflix OCAs) and the client's ISP/location,
     with the API token fast.com's own page script carries."""
-    page = subprocess.run(["curl", "-sf", "--max-time", "10", "https://fast.com/"], capture_output=True, text=True, timeout=20, check=False).stdout
+    page = subprocess.run(
+        ["curl", "-sf", "--max-time", "10", "https://fast.com/"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    ).stdout
     m = re.search(r"app-[0-9a-f]+\.js", page)
     if not m:
         raise RuntimeError("fast.com: page script not found")
-    js = subprocess.run(["curl", "-sf", "--max-time", "10", f"https://fast.com/{m.group(0)}"], capture_output=True, text=True, timeout=20, check=False).stdout
+    js = subprocess.run(
+        ["curl", "-sf", "--max-time", "10", f"https://fast.com/{m.group(0)}"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    ).stdout
     m = re.search(r'token:"([A-Za-z0-9]+)"', js)
     if not m:
         raise RuntimeError("fast.com: API token not found")
     api = f"https://api.fast.com/netflix/speedtest/v2?https=true&token={m.group(1)}&urlCount=5"
-    out = subprocess.run(["curl", "-sf", "--max-time", "10", api], capture_output=True, text=True, timeout=20, check=False).stdout
+    out = subprocess.run(
+        ["curl", "-sf", "--max-time", "10", api], capture_output=True, text=True, timeout=20, check=False
+    ).stdout
     try:
         d = json.loads(out)
         urls = [t["url"] for t in d["targets"]]
@@ -385,6 +407,9 @@ def main(argv):
             res = {"ok": True}
         elif cmd == "radio" and args and args[0] in ("on", "off"):
             nmcli("radio", "wifi", args[0])
+            res = {"ok": True}
+        elif cmd == "networking" and args and args[0] in ("on", "off"):
+            nmcli("networking", args[0])
             res = {"ok": True}
         elif cmd == "qr" and len(args) == 2:
             res = qr(args[0], args[1])

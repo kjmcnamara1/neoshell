@@ -2,7 +2,7 @@ import QtQuick
 import qs.services
 import qs.theme
 
-// Fullest AI quota window: robot glyph + "% used", coloured warn/urgent at the
+// Fullest AI quota window: robot glyph only, coloured warn/urgent at the
 // [ai] thresholds. Hidden until quota data arrives. Click: quotas and usage.
 BarWidget {
     id: root
@@ -19,11 +19,6 @@ BarWidget {
     BarText {
         glyph: true
         text: String.fromCodePoint(0xF06A9) // robot
-        color: root.level
-    }
-
-    BarText {
-        text: root.quota ? Math.round(root.quota.percent) + "%" : ""
         color: root.level
     }
 }

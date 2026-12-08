@@ -172,4 +172,59 @@ TestCase {
         compare(A.backoff(3, 1000, 60000), 4000);
         compare(A.backoff(20, 1000, 60000), 60000);
     }
+
+    function test_prettyModel() {
+        compare(A.prettyModel("claude-sonnet-5-5"), "Sonnet 5.5");
+        compare(A.prettyModel("claude-opus-5-5"), "Opus 5.5");
+        compare(A.prettyModel("gpt-5-1-codex"), "GPT 5.1 Codex");
+        compare(A.prettyModel("caveman-auto"), "Caveman Auto");
+    }
+
+    function test_insights() {
+        const day = (date, total) => ({
+                    date: date,
+                    tokens: {
+                        total: total
+                    }
+                });
+        const out = A.insights({
+            agents: {
+                claude: {
+                    d7: {
+                        tokens: {
+                            total: 5500000
+                        },
+                        cost: 1.5
+                    },
+                    today: {
+                        messages: 3
+                    },
+                    daily30: [day("2026-12-05", 10), day("2026-12-06", 900), day("2026-12-07", 20)],
+                    byModel30: [
+                        {
+                            model: "claude-sonnet-5-5",
+                            tokens: {
+                                total: 800
+                            }
+                        },
+                        {
+                            model: "claude-haiku-5-5",
+                            tokens: {
+                                total: 100
+                            }
+                        }
+                    ]
+                }
+            }
+        });
+        compare(out[0], "Busiest day: Sunday");
+        compare(out[1], "5.5M tokens this week");
+        compare(out[2], "Mostly Sonnet 5.5");
+        compare(out[3], "3 replies today");
+        compare(out[4], "$1.50 this week");
+        compare(A.insights(null).length, 0);
+        compare(A.insights({
+            agents: {}
+        }).length, 0);
+    }
 }

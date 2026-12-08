@@ -14,6 +14,8 @@ BarPopup {
     readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio) // qmllint disable missing-property
     readonly property var sources: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio && !String(n.name).endsWith(".monitor")) // qmllint disable missing-property
     readonly property int inputRow: 1 + sinks.length
+    readonly property bool outMuted: !Audio.sink || !Audio.sink.audio || Audio.sink.audio.muted
+    readonly property bool inMuted: !Audio.source || !Audio.source.audio || Audio.source.audio.muted
 
     function node(i: int): var {
         return i === 0 ? Audio.sink : i === inputRow ? Audio.source : null;
@@ -30,32 +32,64 @@ BarPopup {
             Pipewire.preferredDefaultAudioSource = sources[i - inputRow - 1];
     }
 
+    // Mute or unmute input and output together: sound is "on" when neither is muted.
+    function toggleAll(): void {
+        const on = !outMuted && !inMuted;
+        if (Audio.sink && Audio.sink.audio)
+            Audio.sink.audio.muted = on;
+        if (Audio.source && Audio.source.audio)
+            Audio.source.audio.muted = on;
+    }
+
+    function key(name: string, count: int): bool {
+        if (name !== "toggle")
+            return false;
+        toggleAll();
+        return true;
+    }
+
     function adjust(i: int, delta: int): void {
         const n = node(i);
         if (n && n.audio)
             n.audio.volume = Math.max(0, Math.min(1.5, n.audio.volume + 0.05 * delta));
     }
 
-    width: Theme.s(400)
+    width: Theme.s(360)
+    headerIds: ["toggle"]
+    headerLabels: ({
+            toggle: "mute all"
+        })
+    function headerActivate(id: string): void {
+        toggleAll();
+    }
     count: 2 + sinks.length + sources.length
-    hints: [
-        {
-            action: "down",
-            label: "move"
-        },
-        {
-            action: "left",
-            label: "volume"
-        },
-        {
-            action: "activate",
-            label: "mute / default"
-        },
-        {
-            action: "close",
-            label: "close"
-        }
-    ]
+    hints: {
+        const slider = current === 0 || current === inputRow;
+        return [
+            {
+                action: "down",
+                label: "move"
+            }
+        ].concat(slider ? [
+            {
+                action: "left",
+                label: "volume"
+            }
+        ] : []).concat([
+            {
+                action: "activate",
+                label: slider ? "mute" : "set default"
+            },
+            {
+                action: "toggle",
+                label: "mute all"
+            },
+            {
+                action: "close",
+                label: "close"
+            }
+        ]);
+    }
 
     PwObjectTracker {
         objects: root.sinks.concat(root.sources)
@@ -73,6 +107,16 @@ BarPopup {
 
         node: Audio.source
         enabled: true
+    }
+
+    PopupHeader {
+        glyph: String.fromCodePoint(root.outMuted ? 0xF0581 : 0xF057E)
+        glyphColor: root.outMuted && root.inMuted ? Theme.muted : Theme.primary
+        title: "Sound"
+        status: (Audio.sink ? (root.outMuted ? "Muted" : Math.round(Audio.sink.audio.volume * 100) + "%") : "No output") + "  ·  " + (Audio.source ? (root.inMuted ? "Mic muted" : "Mic " + Math.round(Audio.source.audio.volume * 100) + "%") : "No mic")
+        toggle: !root.outMuted && !root.inMuted ? 1 : 0
+        selected: root.hid === "toggle"
+        onToggled: root.toggleAll()
     }
 
     PopupSection {

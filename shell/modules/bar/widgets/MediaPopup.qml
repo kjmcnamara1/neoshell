@@ -137,7 +137,7 @@ BarPopup {
         return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
     }
 
-    width: Theme.s(440)
+    width: Theme.s(400)
     count: rows.length
     hints: [
         {

@@ -56,13 +56,6 @@ BarPopup {
                     kind: "wifi",
                     w: w
                 });
-        out.push({
-            kind: "speedtest"
-        });
-        if (qrTarget(null) !== "")
-            out.push({
-                kind: "qr"
-            });
         return out;
     }
     onRowsNowChanged: {
@@ -121,11 +114,13 @@ BarPopup {
             } else {
                 askPassword(r.w.ssid);
             }
-        } else if (r.kind === "speedtest") {
-            speedtest();
-        } else if (r.kind === "qr") {
-            showQr(null);
         }
+    }
+
+    // Every NetworkManager interface on or off (the header switch).
+    function toggleAll(): void {
+        if (net)
+            run(["networking", net.networking ? "off" : "on"], "", null);
     }
 
     function askPassword(ssid: string): void {
@@ -180,8 +175,8 @@ BarPopup {
 
     function key(name: string, count: int): bool {
         const r = rows[root.current];
-        if (name === "toggle" && wifiDev)
-            run(["radio", net && net.wifiRadio ? "off" : "on"], "", null);
+        if (name === "toggle")
+            toggleAll();
         else if (name === "refresh")
             run(["scan"], "", null);
         else if (name === "speedtest")
@@ -197,43 +192,76 @@ BarPopup {
         return true;
     }
 
-    width: Theme.s(440)
+    width: Theme.s(400)
+    headerIds: (qrTarget(null) !== "" || qrPath !== "" ? ["qr"] : []).concat(["speed"], net ? ["toggle"] : [])
+    headerLabels: ({
+            qr: "share QR",
+            speed: "speed test",
+            toggle: "networking on/off"
+        })
+    function headerActivate(id: string): void {
+        if (id === "qr")
+            showQr(null);
+        else if (id === "speed")
+            speedtest();
+        else
+            toggleAll();
+    }
     count: rows.length
     hasInput: pwFor !== ""
-    hints: [
-        {
-            action: "activate",
-            label: "connect / toggle"
-        },
-        {
+    hints: {
+        const r = rows[current];
+        const out = [];
+        if (pwFor !== "")
+            return [
+                {
+                    action: "activate",
+                    label: "join"
+                },
+                {
+                    action: "close",
+                    label: "cancel"
+                }
+            ];
+        if (r)
+            out.push({
+                action: "activate",
+                label: r.kind === "radio" ? "Wi-Fi on/off" : r.kind === "device" ? (r.d.connected ? "disconnect" : "connect") : r.w.inUse ? "disconnect" : "join"
+            });
+        out.push({
             action: "toggle",
-            label: "Wi-Fi on/off"
-        },
-        {
-            action: "dismiss",
-            label: "forget"
-        },
-        {
-            action: "refresh",
-            label: "rescan"
-        },
-        {
+            label: "networking on/off"
+        });
+        if (r && r.kind === "wifi" && r.w.known)
+            out.push({
+                action: "dismiss",
+                label: "forget"
+            });
+        if (net && net.wifiRadio)
+            out.push({
+                action: "refresh",
+                label: "rescan"
+            });
+        out.push({
             action: "speedtest",
             label: "speed test"
-        },
-        {
-            action: "qr",
-            label: "share QR"
-        },
-        {
-            action: "yank",
-            label: "copy IP"
-        },
-        {
+        });
+        if (qrTarget(r) !== "")
+            out.push({
+                action: "qr",
+                label: "share QR"
+            });
+        if (primary && primary.ip4)
+            out.push({
+                action: "yank",
+                label: "copy IP"
+            });
+        out.push({
             action: "close",
             label: "close"
-        }
-    ]
+        });
+        return out;
+    }
 
     Connections {
         target: root.nav
@@ -323,62 +351,77 @@ BarPopup {
 
     Component.onCompleted: run(["scan"], "", null)
 
-    // Details of the active connection.
-    Card {
-        width: root.width
-        height: details.implicitHeight + 2 * padding
+    PopupHeader {
+        glyph: String.fromCodePoint(!root.net || !root.net.networking || !root.primary ? 0xF0319 : root.primary.type === "ethernet" ? 0xF0317 : root.strengthGlyph(root.curWifi ? root.curWifi.signal : 0))
+        glyphColor: root.primary ? Theme.primary : Theme.muted
+        title: !root.net ? "Loading…" : root.primary ? (root.curWifi ? root.curWifi.ssid : root.primary.connection || root.primary.dev) : "Disconnected"
+        status: root.primary ? [root.primary.dev, root.primary.type === "ethernet" ? (root.primary.speed > 0 ? root.primary.speed + " Mb/s" : "") : root.curWifi ? root.curWifi.band + " · ch " + root.curWifi.chan + " · " + root.curWifi.signal + "%" : ""].filter(s => s).join("  ·  ") : root.net && !root.net.networking ? "Networking off" : ""
+        toggle: root.net ? (root.net.networking ? 1 : 0) : -1
+        selected: root.hid === "toggle"
+        onToggled: root.toggleAll()
 
-        Column {
-            id: details
+        actions: [
+            HeaderButton {
+                visible: root.qrTarget(null) !== "" || root.qrPath !== ""
+                width: visible ? Theme.s(30) : 0
+                glyph: String.fromCodePoint(0xF0432) // qrcode
+                active: root.qrPath !== ""
+                selected: root.hid === "qr"
+                onClicked: root.showQr(null)
+            },
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF04C5) // speedometer
+                active: root.speed !== null
+                busy: root.speedRunning
+                selected: root.hid === "speed"
+                onClicked: root.speedtest()
+            }
+        ]
 
+        PopupText {
             width: parent.width
-            spacing: 3
+            visible: root.speedRunning || root.speed !== null
+            text: root.speedRunning ? "Testing speed with fast.com (about 25 s)…" : root.speed ? "↓ " + root.speed.down + "  ↑ " + root.speed.up + " Mb/s  ·  " + root.speed.latency + " ms" + (root.speed.server ? "  ·  " + root.speed.server : "") : ""
+            color: Theme.muted
+            size: -1
+        }
 
-            Row {
-                spacing: 10
+        Grid {
+            visible: root.primary !== null
+            width: parent.width
+            columns: 2
+            rowSpacing: 4
+
+            LabelValue {
+                width: parent.width / 2
+                label: "Ping"
 
                 PopupText {
-                    text: String.fromCodePoint(!root.primary ? 0xF0319 : root.primary.type === "ethernet" ? 0xF0317 : root.strengthGlyph(root.curWifi ? root.curWifi.signal : 0))
-                    size: 8
-                    color: root.primary ? Theme.primary : Theme.muted
-                    anchors.verticalCenter: parent.verticalCenter
+                    text: String.fromCodePoint(0xF0469) + " " + (root.net && root.net.ping.gateway !== null ? root.net.ping.gateway.toFixed(1) + " ms" : "—")
                 }
 
-                Column {
-                    PopupText {
-                        text: !root.net ? "Loading…" : root.primary ? (root.curWifi ? root.curWifi.ssid : root.primary.connection || root.primary.dev) : "Disconnected"
-                        size: 2
-                        font.bold: true
-                    }
-
-                    PopupText {
-                        visible: root.primary !== null
-                        text: root.primary ? [root.primary.dev, root.primary.type === "ethernet" ? (root.primary.speed > 0 ? root.primary.speed + " Mb/s" : "") : root.curWifi ? root.curWifi.band + " · ch " + root.curWifi.chan + " · " + root.curWifi.signal + "%" : ""].filter(s => s).join("  ·  ") : ""
-                        color: Theme.muted
-                        size: -1
-                    }
+                PopupText {
+                    text: String.fromCodePoint(0xF059F) + " " + (root.net && root.net.ping.internet !== null ? Math.round(root.net.ping.internet) + " ms" : "—")
                 }
             }
 
-            Grid {
-                visible: root.primary !== null
-                columns: 2
-                columnSpacing: 16
-                rowSpacing: 2
-                topPadding: 6
+            PopupText {
+                width: parent.width / 2
+                horizontalAlignment: Text.AlignRight
+                text: root.primary && root.rates[root.primary.dev] ? "↓ " + root.human(root.rates[root.primary.dev].rx) + "   ↑ " + root.human(root.rates[root.primary.dev].tx) : "↓ …   ↑ …"
+            }
 
-                Repeater {
-                    model: root.primary ? [["IP", root.primary.ip4 || "—"], ["Gateway", root.primary.gateway || "—"], ["IPv6", root.primary.ip6 || "—"], ["↓ / ↑", root.rates[root.primary.dev] ? root.human(root.rates[root.primary.dev].rx) + "  /  " + root.human(root.rates[root.primary.dev].tx) : "…"], ["Ping", (root.net.ping.gateway !== null ? root.net.ping.gateway.toFixed(1) + " ms router" : "router —") + "  ·  " + (root.net.ping.internet !== null ? Math.round(root.net.ping.internet) + " ms internet" : "internet —")]].reduce((a, kv) => a.concat(kv), []) : []
+            LabelValue {
+                width: parent.width / 2
+                label: "IP"
+                value: root.primary ? root.primary.ip4 || "—" : ""
+            }
 
-                    PopupText {
-                        required property string modelData
-                        required property int index
-
-                        text: modelData
-                        color: index % 2 === 0 ? Theme.muted : Theme.fg
-                        size: -1
-                    }
-                }
+            LabelValue {
+                width: parent.width / 2
+                alignRight: true
+                label: "Gateway"
+                value: root.primary ? root.primary.gateway || "—" : ""
             }
         }
     }
@@ -397,18 +440,20 @@ BarPopup {
 
             PopupSection {
                 visible: rowItem.r.kind === "wifi" && (rowItem.index === 0 || root.rows[rowItem.index - 1].kind !== "wifi" || root.rows[rowItem.index - 1].w.known !== rowItem.r.w.known)
+                first: rowItem.index === 0
                 text: rowItem.r.kind === "wifi" ? (rowItem.r.w.known ? "KNOWN NETWORKS" : "OTHER NETWORKS") : ""
             }
 
             PopupSection {
-                visible: ((rowItem.r.kind === "device" || rowItem.r.kind === "radio") && rowItem.index === 0) || (rowItem.r.kind === "speedtest" && rowItem.index > 0)
-                text: rowItem.index === 0 ? "INTERFACES" : ""
+                visible: (rowItem.r.kind === "device" || rowItem.r.kind === "radio") && rowItem.index === 0
+                first: true
+                text: "INTERFACES"
             }
 
             PopupRow {
-                glyph: String.fromCodePoint(rowItem.r.kind === "device" ? (rowItem.r.d.type === "ethernet" ? 0xF0317 : 0xF05A9) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 0xF05A9 : 0xF05AA) : rowItem.r.kind === "wifi" ? root.strengthGlyph(rowItem.r.w.signal) : rowItem.r.kind === "speedtest" ? 0xF04C5 : 0xF0432)
-                label: rowItem.r.kind === "device" ? rowItem.r.d.dev + (rowItem.r.d.connection ? "  ·  " + rowItem.r.d.connection : "") : rowItem.r.kind === "radio" ? "Wi-Fi  ·  " + rowItem.r.dev : rowItem.r.kind === "wifi" ? rowItem.r.w.ssid : rowItem.r.kind === "speedtest" ? (root.speedRunning ? "Testing speed…" : root.speed ? "↓ " + root.speed.down + "  ↑ " + root.speed.up + " Mb/s  ·  " + root.speed.latency + " ms" : "Run speed test") : root.qrPath !== "" ? "Hide QR code (" + root.qrFor + ")" : "Share " + root.qrTarget(null) + " as QR code"
-                detail: rowItem.r.kind === "speedtest" ? (root.speed && root.speed.server ? root.speed.server : "") : rowItem.r.kind === "device" ? (rowItem.r.d.connected ? "" : rowItem.r.d.state) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio && rowItem.r.state !== "connected" ? rowItem.r.state : "") : rowItem.r.kind === "wifi" ? [rowItem.r.w.inUse ? "connected" : "", rowItem.r.w.band, rowItem.r.w.security ? "\u{F033E}" : ""].filter(s => s).join(" ") : ""
+                glyph: String.fromCodePoint(rowItem.r.kind === "device" ? (rowItem.r.d.type === "ethernet" ? 0xF0317 : 0xF05A9) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 0xF05A9 : 0xF05AA) : rowItem.r.kind === "wifi" ? root.strengthGlyph(rowItem.r.w.signal) : 0xF0432)
+                label: rowItem.r.kind === "device" ? rowItem.r.d.dev + (rowItem.r.d.connection ? "  ·  " + rowItem.r.d.connection : "") : rowItem.r.kind === "radio" ? "Wi-Fi  ·  " + rowItem.r.dev : rowItem.r.kind === "wifi" ? rowItem.r.w.ssid : ""
+                detail: rowItem.r.kind === "device" ? (rowItem.r.d.connected ? "" : rowItem.r.d.state) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio && rowItem.r.state !== "connected" ? rowItem.r.state : "") : rowItem.r.kind === "wifi" ? [rowItem.r.w.inUse ? "connected" : "", rowItem.r.w.band, rowItem.r.w.security ? "\u{F033E}" : ""].filter(s => s).join(" ") : ""
                 active: rowItem.r.kind === "wifi" && rowItem.r.w.inUse
                 toggle: rowItem.r.kind === "device" ? (rowItem.r.d.connected ? 1 : 0) : rowItem.r.kind === "radio" ? (root.net && root.net.wifiRadio ? 1 : 0) : -1
                 selected: root.current === rowItem.index

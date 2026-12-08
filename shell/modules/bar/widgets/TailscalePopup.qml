@@ -15,11 +15,7 @@ BarPopup {
     property string copied: ""
     readonly property var devices: Tailscale.running ? [Tailscale.self].concat(Tailscale.peers.filter(p => p.online)).filter(d => d) : []
     readonly property var rows: {
-        const out = [
-            {
-                kind: "toggle"
-            }
-        ];
+        const out = [];
         for (const d of devices) {
             out.push({
                 kind: "device",
@@ -46,9 +42,7 @@ BarPopup {
         const r = rows[i];
         if (!r)
             return;
-        if (r.kind === "toggle")
-            Tailscale.setUp(!Tailscale.running);
-        else if (r.kind === "device")
+        if (r.kind === "device")
             expanded = expanded === r.d.name ? "" : r.d.name;
         else
             copy(r.value);
@@ -69,31 +63,54 @@ BarPopup {
         return true;
     }
 
-    width: Theme.s(420)
+    width: Theme.s(380)
+    headerIds: ["toggle"]
+    headerLabels: ({
+            toggle: "on/off"
+        })
+    function headerActivate(id: string): void {
+        Tailscale.setUp(!Tailscale.running);
+    }
     count: rows.length
-    hints: [
-        {
-            action: "activate",
-            label: "actions / copy"
-        },
-        {
-            action: "yank",
-            label: "copy IPv4"
-        },
-        {
+    hints: {
+        const r = rows[current];
+        const out = [];
+        if (r)
+            out.push({
+                action: "activate",
+                label: r.kind === "copy" ? "copy" : expanded === r.d.name ? "close actions" : "actions"
+            });
+        if (r && r.kind === "device")
+            out.push({
+                action: "yank",
+                label: "copy IPv4"
+            });
+        out.push({
             action: "toggle",
-            label: "on/off"
-        },
-        {
+            label: Tailscale.running ? "turn off" : "turn on"
+        }, {
             action: "close",
             label: "close"
-        }
-    ]
+        });
+        return out;
+    }
     Component.onCompleted: {
         Tailscale.fast = true;
         Tailscale.refresh();
     }
     Component.onDestruction: Tailscale.fast = false
+
+    PopupHeader {
+        title: "Tailscale"
+        status: Tailscale.running ? Tailscale.tailnet || "Connected" : "Off"
+        toggle: Tailscale.running ? 1 : 0
+        selected: root.hid === "toggle"
+        onToggled: Tailscale.setUp(!Tailscale.running)
+
+        icon: TailscaleMark {
+            dot: Theme.s(8)
+        }
+    }
 
     Repeater {
         model: root.rows
@@ -107,17 +124,17 @@ BarPopup {
             width: root.width
 
             PopupSection {
-                visible: item.modelData.kind === "device" && item.index === 1
-                text: "DEVICES ONLINE  " + root.devices.length
+                visible: item.index === 0
+                first: true
+                text: "MACHINES  " + root.devices.length
             }
 
             PopupRow {
                 indent: item.modelData.kind === "copy" ? 24 : 0
-                glyph: String.fromCodePoint(item.modelData.kind === "toggle" ? 0xF15FC : item.modelData.kind === "copy" ? 0xF018F : item.modelData.d.os === "iOS" || item.modelData.d.os === "android" ? 0xF011C : item.modelData.d.os === "windows" ? 0xF05B3 : item.modelData.d.os === "macOS" ? 0xF0035 : 0xF0379)
-                label: item.modelData.kind === "toggle" ? "Tailscale" + (Tailscale.tailnet ? "  ·  " + Tailscale.tailnet : "") : item.modelData.kind === "copy" ? "Copy " + item.modelData.label : item.modelData.d.short + (Tailscale.self && item.modelData.d.name === Tailscale.self.name ? "  (this device)" : "")
-                detail: item.modelData.kind === "toggle" ? "" : item.modelData.kind === "copy" ? item.modelData.value : item.modelData.d.ip4
+                glyph: String.fromCodePoint(item.modelData.kind === "copy" ? 0xF018F : item.modelData.d.os === "iOS" || item.modelData.d.os === "android" ? 0xF011C : item.modelData.d.os === "windows" ? 0xF05B3 : item.modelData.d.os === "macOS" ? 0xF0035 : 0xF0379)
+                label: item.modelData.kind === "copy" ? "Copy " + item.modelData.label : item.modelData.d.short + (Tailscale.self && item.modelData.d.name === Tailscale.self.name ? "  (this device)" : "")
+                detail: item.modelData.kind === "copy" ? item.modelData.value : item.modelData.d.ip4
                 active: item.modelData.kind === "device" && item.modelData.d.exitNode
-                toggle: item.modelData.kind === "toggle" ? (Tailscale.running ? 1 : 0) : -1
                 chevron: item.modelData.kind === "device"
                 selected: root.current === item.index
                 onClicked: {

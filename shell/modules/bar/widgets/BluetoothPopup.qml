@@ -55,26 +55,37 @@ BarPopup {
         return i.includes("headset") || i.includes("headphone") ? 0xF02CB : i.includes("audio") ? 0xF04C3 : i.includes("keyboard") ? 0xF030C : i.includes("mouse") ? 0xF037D : i.includes("phone") ? 0xF011C : i.includes("gaming") ? 0xF0297 : d.connected ? 0xF00B1 : 0xF00AF;
     }
 
-    width: Theme.s(380)
+    width: Theme.s(340)
     count: adapter ? 1 + devices.length : 0
-    hints: [
-        {
-            action: "activate",
-            label: "connect / pair"
-        },
-        {
-            action: "toggle",
-            label: "on/off"
-        },
-        {
-            action: "dismiss",
-            label: "forget"
-        },
-        {
+    hints: {
+        const d = devices[current - 1];
+        const out = [];
+        if (adapter && current === 0)
+            out.push({
+                action: "activate",
+                label: "on/off"
+            });
+        else if (adapter && adapter.enabled && d)
+            out.push({
+                action: "activate",
+                label: d.connected ? "disconnect" : d.paired || d.bonded ? "connect" : "pair"
+            });
+        if (adapter && current !== 0)
+            out.push({
+                action: "toggle",
+                label: "on/off"
+            });
+        if (d && current !== 0 && (d.paired || d.bonded))
+            out.push({
+                action: "dismiss",
+                label: "forget"
+            });
+        out.push({
             action: "close",
             label: "close"
-        }
-    ]
+        });
+        return out;
+    }
 
     // Scan while open (widget, hence adapter, arrives after creation).
     onAdapterChanged: if (adapter && adapter.enabled)
@@ -91,13 +102,14 @@ BarPopup {
         }
     }
 
-    PopupRow {
+    PopupHeader {
         glyph: String.fromCodePoint(root.adapter && root.adapter.enabled ? 0xF00AF : 0xF00B2)
-        label: "Bluetooth"
-        detail: !root.adapter ? "no adapter" : root.adapter.enabled && root.adapter.discovering ? "scanning…" : ""
+        glyphColor: root.adapter && root.adapter.enabled ? Theme.primary : Theme.muted
+        title: "Bluetooth"
+        status: !root.adapter ? "No adapter" : !root.adapter.enabled ? "Off" : root.adapter.discovering ? "Scanning…" : root.paired.some(d => d.connected) ? "Connected" : "On"
         toggle: root.adapter !== null && root.adapter.enabled ? 1 : 0
         selected: root.current === 0
-        onClicked: root.activate(0)
+        onToggled: root.activate(0)
     }
 
     Repeater {
@@ -114,6 +126,7 @@ BarPopup {
 
             PopupSection {
                 visible: item.index === 0 || (root.devices[item.index - 1].paired || root.devices[item.index - 1].bonded) !== item.isPaired
+                first: item.index === 0
                 text: item.isPaired ? "PAIRED" : "AVAILABLE"
             }
 

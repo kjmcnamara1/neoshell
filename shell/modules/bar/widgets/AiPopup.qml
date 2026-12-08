@@ -14,6 +14,36 @@ BarPopup {
     id: root
 
     property string view: "quotas"
+    property real statusFade: 1
+
+    Timer {
+        interval: 3000
+        running: root.statusLines.length > 1 && !Ai.busy
+        repeat: true
+        onTriggered: fade.restart()
+    }
+
+    SequentialAnimation {
+        id: fade
+
+        NumberAnimation {
+            target: root
+            property: "statusFade"
+            to: 0
+            duration: Theme.dur(180)
+        }
+
+        ScriptAction {
+            script: root.statusTick++
+        }
+
+        NumberAnimation {
+            target: root
+            property: "statusFade"
+            to: 1
+            duration: Theme.dur(180)
+        }
+    }
     // Agents with local usage (nsh-ai-stats `agents`), in quota-provider order.
     readonly property var agents: {
         const a = Ai.stats && Ai.stats.agents ? Ai.stats.agents : {};
@@ -35,6 +65,31 @@ BarPopup {
         return lv === "urgent" ? Theme.urgent : lv === "warn" ? Theme.warn : Theme.primary;
     }
 
+    // What the header says: an error, "Updating…", or the fullest quota window.
+    // It cycles every 3 s through the error (if any), through the fullest quota and facts
+    // about local usage (A.insights).
+    readonly property var statusLines: (Ai.error !== "" ? [
+            {
+                text: Ai.error.charAt(0).toUpperCase() + Ai.error.slice(1),
+                error: true
+            }
+        ] : []).concat([Ai.topQuota ? Ai.topQuota.label + " " + Math.round(Ai.topQuota.percent) + "% used" + (Ai.topQuota.resetAt ? "  ·  " + reset(Ai.topQuota.resetAt) : "") : "No quota data"].concat(A.insights(Ai.stats)).map(t => ({
+                text: t,
+                error: false
+            })))
+    property int statusTick: 0
+    readonly property var statusLine: Ai.busy ? {
+        text: "Updating…",
+        error: false
+    } : statusLines[statusTick % statusLines.length]
+    readonly property string statusText: statusLine.text
+    readonly property string agentsFile: Paths.env("HOME", "") + "/.agents/AGENTS.md"
+
+    // Open ~/.agents/AGENTS.md in $EDITOR in a terminal (created if missing).
+    function editAgents(): void {
+        Terminal.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && exec "${EDITOR:-vi}" "$1"', "sh", agentsFile], []);
+    }
+
     function cost(c: var): string {
         return c === null || c === undefined ? "—" : "$" + Number(c).toFixed(2);
     }
@@ -48,7 +103,9 @@ BarPopup {
 
     // h/l switch view (Tab stays the bar's next-widget key).
     function key(name: string, count: int): bool {
-        if (name === "refresh")
+        if (name === "edit")
+            editAgents();
+        else if (name === "refresh")
             Ai.refresh();
         else if (name === "left")
             view = "quotas";
@@ -66,28 +123,59 @@ BarPopup {
             Terminal.run(cmd, []);
     }
 
-    width: Theme.s(460)
+    width: Theme.s(420)
+    headerIds: ["edit"]
+    headerLabels: ({
+            edit: "edit AGENTS.md"
+        })
+    function headerActivate(id: string): void {
+        editAgents();
+    }
     spacing: 0
     count: items.length
 
-    hints: [
-        {
-            action: view === "quotas" ? "right" : "left",
-            label: view === "quotas" ? "usage" : "quotas"
-        },
-        {
-            action: "activate",
-            label: "open agent"
-        },
-        {
-            action: "refresh",
-            label: "refresh"
-        },
-        {
-            action: "close",
-            label: "close"
+    hints: {
+        const cmd = Config.get("ai.agents", {})[agent];
+        return [
+            {
+                action: view === "quotas" ? "right" : "left",
+                label: view === "quotas" ? "usage" : "quotas"
+            }
+        ].concat(cmd && cmd.length > 0 ? [
+            {
+                action: "activate",
+                label: "open agent"
+            }
+        ] : []).concat([
+            {
+                action: "refresh",
+                label: "refresh"
+            },
+            {
+                action: "edit",
+                label: "edit AGENTS.md"
+            },
+            {
+                action: "close",
+                label: "close"
+            }
+        ]);
+    }
+
+    PopupHeader {
+        glyph: String.fromCodePoint(0xF06A9) // robot
+        glyphColor: Ai.topQuota ? root.tint(Ai.topQuota.percent) : Theme.muted
+        title: "Agents"
+        status: root.statusText
+        statusColor: root.statusLine.error ? Theme.urgent : Theme.muted
+        statusOpacity: root.statusFade
+
+        actions: HeaderButton {
+            glyph: String.fromCodePoint(0xF03EB) // pencil
+            selected: root.hid === "edit"
+            onClicked: root.editAgents()
         }
-    ]
+    }
 
     Item {
         width: parent.width
@@ -122,15 +210,6 @@ BarPopup {
                     }
                 }
             }
-        }
-
-        PopupText {
-            anchors.right: parent.right
-            text: Ai.error
-            color: Theme.urgent
-            size: -1
-            width: parent.width / 2
-            horizontalAlignment: Text.AlignRight
         }
     }
 
@@ -189,6 +268,7 @@ BarPopup {
 
                         PopupText {
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, root.width - Theme.s(90))
                             text: prov.modelData.label + (prov.modelData.plan ? "  ·  " + prov.modelData.plan : "") + (prov.modelData.stale ? "  (stale)" : "") + (prov.modelData.ok ? "" : "  — " + (prov.modelData.message || prov.modelData.status))
                             font.bold: true
                             size: 1

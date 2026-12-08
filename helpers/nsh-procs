@@ -3,7 +3,7 @@
   nsh-procs watch [--interval S] [--limit N]   (until stdin closes / killed)
   nsh-procs once [--limit N]
 Each line: {"mem": {"total","used","swapTotal","swapUsed"} (bytes),
-  "cpu": 0-1 total, "procs": [{"pid","name","cmd","cpu","mem","app"}],
+  "cpu": 0-1 total, "load": [1, 5, 15 min averages], "cores": N, "procs": [{"pid","name","cmd","cpu","mem","app"}],
   "apps": [{"pid","name","cpu","mem","count"}]}
 `cpu` per process is a share of all cores (0-1) since the previous sample
 (0 on the first); `mem` is RSS bytes. Sorted by mem; the popup re-sorts.
@@ -155,6 +155,8 @@ def sample(prev, prev_total, limit):
     out = {
         "mem": meminfo(read("/proc/meminfo")),
         "cpu": round((busy - sample.busy) / dt, 4) if dt > 0 else 0.0,
+        "load": list(os.getloadavg()),
+        "cores": os.cpu_count() or 1,
         "procs": [p for p in procs if p["app"] in shown],
         "apps": [apps[pid] for pid in sorted(shown)],
     }

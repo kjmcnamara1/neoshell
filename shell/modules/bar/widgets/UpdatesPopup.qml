@@ -4,8 +4,9 @@ import QtQuick
 import qs.services
 import qs.theme
 
-// Pending updates by source. Row 0 runs them all in a terminal (`[updates]
-// command`); Enter on a package shows its details (modules/pkginfo: yay -Sii /
+// Pending updates by source. The header's buttons (h/l, Enter) run all of
+// them, the repo, the AUR or mise updates in a terminal (`[updates] command*`),
+// "all" preselected; j goes down to the packages: Enter shows a package's details (modules/pkginfo: yay -Sii /
 // mise tool). j/k, Ctrl+d/u, gg/G move, r checks again.
 BarPopup {
     id: root
@@ -27,7 +28,7 @@ BarPopup {
             items: Updates.mise
         }
     ].filter(g => g.items.length > 0)
-    // Flat package list: row i + 1 in the popup is packages[i].
+    // Flat package list: row i in the popup is packages[i].
     readonly property var packages: [].concat(Updates.repo.map(p => ({
                 source: "repo",
                 name: p.name
@@ -40,12 +41,16 @@ BarPopup {
             })))
 
     function activate(i: int): void {
-        const p = i > 0 ? packages[i - 1] : null;
+        const p = packages[i];
+        if (!p)
+            return;
         widget.bar.owner.close(); // the info window takes the keyboard
-        if (p)
-            Updates.info(p.source, p.name);
-        else
-            Updates.run();
+        Updates.info(p.source, p.name);
+    }
+
+    function headerActivate(id: string): void {
+        widget.bar.owner.close();
+        Updates.run(id);
     }
 
     function key(name: string, count: int): bool {
@@ -62,7 +67,7 @@ BarPopup {
 
     // Keep the selected package row in view.
     onCurrentChanged: {
-        const it = current > 0 ? rowItems[current - 1] : null;
+        const it = rowItems[current];
         if (!it) {
             flick.contentY = 0;
             return;
@@ -76,12 +81,25 @@ BarPopup {
 
     property var rowItems: []
 
-    width: Theme.s(420)
-    count: 1 + packages.length
+    width: Theme.s(380)
+    count: packages.length
+    hsel: 0
+    headerEntry: 0
+    headerIds: ["all", "repo", "aur", "mise"]
+    headerLabels: ({
+            all: "update all",
+            repo: "update Arch packages",
+            aur: "update AUR",
+            mise: "update mise tools"
+        })
     hints: [
         {
             action: "activate",
-            label: current === 0 ? "update all" : "details"
+            label: "details"
+        },
+        {
+            action: "up",
+            label: "header"
         },
         {
             action: "refresh",
@@ -93,12 +111,35 @@ BarPopup {
         }
     ]
 
-    PopupRow {
+    PopupHeader {
         glyph: String.fromCodePoint(0xF06B0)
-        label: Updates.busy ? "Checking…" : "Update all in a terminal"
-        detail: Updates.count + " pending"
-        selected: root.current === 0
-        onClicked: root.activate(0)
+        glyphColor: Updates.count > 0 ? Theme.primary : Theme.muted
+        title: "System Update"
+        status: Updates.busy ? "Checking…" : Updates.count === 0 ? "Up to date" : Updates.count + " pending"
+
+        actions: [
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF06B0) // update all
+                selected: root.hid === "all"
+                active: root.hid === "all"
+                onClicked: root.headerActivate("all")
+            },
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF303) // Arch
+                selected: root.hid === "repo"
+                onClicked: root.headerActivate("repo")
+            },
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF0C2) // AUR (cloud)
+                selected: root.hid === "aur"
+                onClicked: root.headerActivate("aur")
+            },
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF1064) // mise (tools)
+                selected: root.hid === "mise"
+                onClicked: root.headerActivate("mise")
+            }
+        ]
     }
 
     Flickable {
@@ -136,14 +177,14 @@ BarPopup {
                             id: item
 
                             required property var modelData
-                            readonly property int row: 1 + root.packages.findIndex(p => p.source === group.modelData.source && p.name === modelData.name)
+                            readonly property int row: root.packages.findIndex(p => p.source === group.modelData.source && p.name === modelData.name)
                             readonly property bool selected: root.current === row
 
                             width: group.width
                             height: 22
                             Component.onCompleted: {
                                 const r = root.rowItems.slice();
-                                r[row - 1] = this;
+                                r[row] = this;
                                 root.rowItems = r;
                             }
 

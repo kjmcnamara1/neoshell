@@ -10,13 +10,14 @@ import "../../../services/weather.js" as W
 // Weather in the DMS layout: current conditions at a glance (top left), the
 // details (top right), then 8 hours and 7 days as horizontal strips over
 // smoothed temperature curves. Units follow [weather] units.
-// Keys: j/k pick a row (details ×2, hourly, daily), h/l a cell, Enter copies
-// it; H/L move the selected forecast (both when none) later/earlier in time
+// Keys: j/k pick a row (place name, details ×2, hourly, daily), h/l a cell,
+// Enter copies it (on the place name it opens the place search); H/L move the selected forecast (both when none) later/earlier in time
 // (the current hour/day keeps a faint outline); t resets. Click selects too,
 // the wheel over a strip moves it.
-// `/` (or clicking the place name) searches for another place: type, j/k,
-// Enter uses it for weather and the bar clock; the first row goes back to
-// automatic location. Esc leaves the search.
+// The place search (Enter on the place name, `/`, or clicking it) takes a city
+// or ZIP: type, j/k, Enter uses it for weather, the bar clock and the screen
+// temperature's sun times; the first row goes back to automatic location. Esc
+// leaves the search.
 BarPopup {
     id: root
 
@@ -55,13 +56,13 @@ BarPopup {
     property int hourOff: 0
     property int dayOff: 0
     property string copied: ""
-    readonly property var rowsOrder: ["d0", "d1", "hourly", "daily"]
+    readonly property var rowsOrder: ["place", "d0", "d1", "hourly", "daily"]
     readonly property var hourItems: Weather.hourly.slice(hourOff, hourOff + 8)
     readonly property var dayItems: Weather.daily.slice(dayOff, dayOff + 7)
     readonly property var detailItems: Weather.ready ? [["Feels", Math.round(c.apparent) + "°"], ["Wind", fmt(c.wind, imperial ? " mph" : " km/h", 0) + " " + W.compass(c.windDir)], ["UV", fmt(c.uv, "", 1)], ["Clouds", fmt(c.cloud, "%", 0)], ["Humid", fmt(c.humidity, "%", 0)], ["Press", fmt(c.pressure, " hPa", 0)], ["Vis", isNaN(c.visibility) ? "—" : imperial ? (c.visibility / 5280).toFixed(1) + " mi" : (c.visibility / 1000).toFixed(1) + " km"], ["Sun", today ? clock(today.sunrise) + "–" + clock(today.sunset) : "—"]] : []
 
     function colsOf(sec: string): int {
-        return sec === "hourly" ? hourItems.length : sec === "daily" ? dayItems.length : 4;
+        return sec === "place" ? 1 : sec === "hourly" ? hourItems.length : sec === "daily" ? dayItems.length : 4;
     }
 
     function moveRow(d: int): void {
@@ -137,7 +138,7 @@ BarPopup {
         } else if (name === "today")
             reset();
         else if (name === "activate")
-            copySelected();
+            selSec === "place" ? openSearch() : copySelected();
         else
             return false;
         return true;
@@ -151,7 +152,7 @@ BarPopup {
         nav.mode = "normal";
     }
 
-    width: Theme.s(680)
+    width: Theme.s(620)
     count: searching ? places.length : 0
     hasInput: searching
     spacing: Theme.s(14)
@@ -162,7 +163,7 @@ BarPopup {
         },
         {
             action: "activate",
-            label: "copy"
+            label: selSec === "place" ? "change place" : "copy"
         },
         {
             action: "next_page",
@@ -184,7 +185,7 @@ BarPopup {
             action: "close",
             label: "close"
         }
-    ]
+    ].filter(h => !(h.action === "insert" && selSec === "place"))
 
     Connections {
         target: root.nav
@@ -242,7 +243,7 @@ BarPopup {
                 PopupText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: placeField.text === ""
-                    text: "City (\"Paris\", \"Portland, Maine\")"
+                    text: "City or ZIP (\"Paris\", \"Portland, Maine\", \"32202\")"
                     color: Theme.muted
                 }
             }
@@ -339,9 +340,10 @@ BarPopup {
                 PopupText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "\u{F034E} " + (Location.city || "Unknown location").toUpperCase()
-                    color: cityMouse.containsMouse ? Theme.primary : Theme.fg
+                    color: cityMouse.containsMouse || root.selSec === "place" ? Theme.primary : Theme.fg
                     font.bold: true
                     font.letterSpacing: 1
+                    font.underline: root.selSec === "place"
                     size: 6
 
                     MouseArea {

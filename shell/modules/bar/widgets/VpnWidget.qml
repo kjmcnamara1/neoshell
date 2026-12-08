@@ -5,7 +5,7 @@ import qs.theme
 // Proton VPN: shield (filled + accent when connected); click: connect, pins,
 // countries. Hidden while neither the CLI nor a Proton connection exists.
 BarWidget {
-    shown: Vpn.cli || Vpn.connected
+    shown: Vpn.cli
 
     popup: Component {
         VpnPopup {}

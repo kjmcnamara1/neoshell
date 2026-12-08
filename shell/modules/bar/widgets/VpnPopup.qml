@@ -6,185 +6,372 @@ import qs.components
 import qs.config
 import qs.services
 import qs.theme
+import "vpntree.js" as T
 
-// Proton VPN. Rows: connection (Enter/T: disconnect, or connect fastest),
-// Fastest, pinned targets, then countries. i or / filters; typing a city or a
-// server name (CH#242) offers it too. Enter connects (or switches), P pins or
-// unpins the selected target.
+// Proton VPN. Header: state and the on/off switch (T). Then quick-connect
+// icons (fastest, P2P, Secure Core, Tor, random), the pinned targets as a
+// grid and the server tree: countries > cities > servers, l expands, h
+// collapses, Enter connects to the selected node (a country or city: its
+// fastest server). / opens the filter (country, city or server name; matches
+// open their parents), Ctrl+d/u scroll the tree, P pins or unpins.
 BarPopup {
     id: root
 
+    readonly property var quick: [
+        {
+            kind: "fastest",
+            value: "",
+            label: "Fastest server",
+            glyph: 0xF04C5
+        },
+        {
+            kind: "feature",
+            value: "--p2p",
+            label: "Fastest P2P server",
+            glyph: 0xF0BE0
+        },
+        {
+            kind: "feature",
+            value: "--securecore",
+            label: "Secure Core",
+            glyph: 0xF0498
+        },
+        {
+            kind: "feature",
+            value: "--tor",
+            label: "Tor over VPN",
+            glyph: 0xF0A3C
+        },
+        {
+            kind: "feature",
+            value: "--random",
+            label: "Random server",
+            glyph: 0xF049D
+        }
+    ]
+    readonly property int pinCols: 3
+    readonly property int nQuick: quick.length
+    readonly property int nPins: Vpn.pins.length
+    readonly property int listStart: nQuick + nPins
     property var countries: []
+    property bool searching: false
     property string query: ""
     readonly property string q: query.trim().toLowerCase()
-    readonly property var rows: {
-        const out = [
-            {
-                kind: "state"
-            },
-            {
-                kind: "fastest",
-                value: "",
-                label: "Fastest server"
-            }
-        ];
-        if (q === "")
-            for (const f of [["--p2p", "Fastest P2P server"], ["--securecore", "Secure Core"], ["--tor", "Tor over VPN"], ["--random", "Random server"]])
-                out.push({
-                    kind: "feature",
-                    value: f[0],
-                    label: f[1]
-                });
-        const hit = s => q === "" || s.toLowerCase().includes(q);
-        for (const p of Vpn.pins)
-            if (hit(p.value))
-                out.push(Object.assign({
-                    pinned: true,
-                    label: label(p)
-                }, p));
-        if (q !== "") {
-            if (/#\d+$/.test(q))
-                out.push({
-                    kind: "server",
-                    value: query.trim().toUpperCase(),
-                    label: "Server " + query.trim().toUpperCase()
-                });
-            else
-                out.push({
-                    kind: "city",
-                    value: query.trim(),
-                    label: "City “" + query.trim() + "”"
-                });
-        }
-        for (const c of countries)
-            if (hit(c.name) || hit(c.code))
-                out.push({
-                    kind: "country",
-                    value: c.code,
-                    label: c.name
-                });
-        return out;
+    // Manual expand/collapse by node key; a missing key follows the filter.
+    property var openNodes: ({})
+    readonly property var rows: buildRows()
+    readonly property var row: rows[current - listStart] ?? null
+    readonly property string section: current < nQuick ? "quick" : current < listStart ? "pin" : "list"
+    readonly property var pin: section === "pin" ? Vpn.pins[current - nQuick] : null
+    property string selKey: "" // the selection follows its row across rebuilds
+
+    function buildRows(): var {
+        return T.rows(countries, q, openNodes);
     }
 
-    function label(t: var): string {
-        if (t.label)
-            return t.label;
-        if (t.kind === "country") {
-            const c = countries.find(c => c.code === t.value);
-            return c ? c.name : t.value;
-        }
-        return t.kind === "feature" ? t.value : (t.kind === "city" ? "City " : "Server ") + t.value;
-    }
-
-    // Section a row is listed under; a divider and caption start each one.
-    function group(r: var): string {
-        return r.kind === "state" ? "" : r.pinned ? "PINNED" : r.kind === "fastest" || r.kind === "feature" ? "QUICK CONNECT" : r.kind === "country" ? "COUNTRIES" : "SEARCH";
+    function target(r: var): var {
+        return {
+            kind: r.kind,
+            value: r.value,
+            label: r.label
+        };
     }
 
     function flag(code: string): string {
         return code.length === 2 ? String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65, 0x1F1E6 + code.charCodeAt(1) - 65) : "";
     }
 
+    function pinGlyph(p: var): string {
+        return p.kind === "country" ? flag(p.value) : String.fromCodePoint(p.kind === "server" ? 0xF048B : 0xF0F1D);
+    }
+
+    // The tree row (or pin) is the connected server, by NetworkManager's name.
+    function connectedTo(kind: string, value: string): bool {
+        return Vpn.connected && kind === "server" && Vpn.connection.endsWith(value);
+    }
+
+    function setOpen(r: var, on: bool): void {
+        const o = Object.assign({}, openNodes);
+        o[r.key] = on;
+        openNodes = o;
+    }
+
+    function selectRow(key: string): void {
+        const i = rows.findIndex(r => r.key === key);
+        if (i >= 0)
+            current = listStart + i;
+    }
+
     function activate(i: int): void {
         if (nav && nav.mode === "insert")
             nav.mode = "normal";
-        const r = rows[i];
-        if (!r)
-            return;
-        if (r.kind === "state")
-            Vpn.connected ? Vpn.disconnect() : Vpn.connect(null);
-        else
-            Vpn.connect(r);
+        if (i < nQuick)
+            Vpn.connect(quick[i]);
+        else if (i < listStart)
+            Vpn.connect(Vpn.pins[i - nQuick]);
+        else if (rows[i - listStart])
+            Vpn.connect(target(rows[i - listStart]));
     }
 
-    function key(name: string, count: int): bool {
-        const r = rows[current];
-        if (name === "toggle")
-            Vpn.connected ? Vpn.disconnect() : Vpn.connect(null);
-        else if (name === "pin" && r && r.kind !== "state")
-            Vpn.togglePin(r);
-        else if (name === "dismiss" && r && r.pinned)
-            Vpn.togglePin(r);
+    function down(): void {
+        if (section === "quick")
+            current = nPins > 0 ? nQuick + Math.min(nPins - 1, Math.floor(current * pinCols / nQuick)) : rows.length > 0 ? listStart : current;
+        else if (section === "pin")
+            current = current - nQuick + pinCols < nPins ? current + pinCols : rows.length > 0 ? listStart : current;
         else
+            current = Math.min(count - 1, current + 1);
+    }
+
+    function up(): void {
+        if (section === "list")
+            current = current > listStart ? current - 1 : nPins > 0 ? listStart - 1 : 0;
+        else if (section === "pin")
+            current = current - nQuick >= pinCols ? current - pinCols : Math.min(nQuick - 1, Math.floor((current - nQuick) % pinCols * nQuick / pinCols));
+    }
+
+    function side(delta: int): void {
+        if (section === "quick")
+            current = Math.max(0, Math.min(nQuick - 1, current + delta));
+        else if (section === "pin")
+            current = Math.max(nQuick, Math.min(listStart - 1, current + delta));
+        else if (row) {
+            if (delta > 0) {
+                if (row.expandable && !row.open)
+                    setOpen(row, true);
+                else if (row.open)
+                    current = Math.min(count - 1, current + 1);
+            } else if (row.open) {
+                setOpen(row, false);
+            } else if (row.parent) {
+                selectRow(row.parent);
+            }
+        }
+    }
+
+    function key(name: string, times: int): bool {
+        const n = Math.max(1, times);
+        if (name === "insert") {
+            searching = true;
+            nav.mode = "insert";
+            filterField.forceActiveFocus();
+        } else if (name === "activate" && nav.mode === "insert") {
+            nav.mode = "normal";
+        } else if (name === "down" || name === "up") {
+            for (let k = 0; k < n; k++)
+                name === "down" ? down() : up();
+        } else if (name === "left" || name === "right") {
+            for (let k = 0; k < n; k++)
+                side(name === "right" ? 1 : -1);
+        } else if (name === "half_down" || name === "half_up") {
+            current = section === "list" ? Math.max(listStart, Math.min(count - 1, current + (name === "half_down" ? 10 : -10))) : rows.length > 0 ? listStart : current;
+        } else if (name === "first") {
+            current = 0;
+        } else if (name === "last") {
+            current = count - 1;
+        } else if (name === "toggle") {
+            Vpn.connected ? Vpn.disconnect() : Vpn.connect(null);
+        } else if (name === "pin" && row) {
+            Vpn.togglePin(target(row));
+        } else if (name === "dismiss" && pin) {
+            Vpn.togglePin(pin);
+        } else {
             return false;
+        }
         return true;
     }
 
-    width: Theme.s(400)
+    width: Theme.s(360)
+    headerIds: ["toggle"]
+    headerLabels: ({
+            toggle: "connect / disconnect"
+        })
+    function headerActivate(id: string): void {
+        Vpn.connected ? Vpn.disconnect() : Vpn.connect(null);
+    }
     spacing: Theme.s(8)
-    count: rows.length
-    hasInput: true
-    hints: [
-        {
-            action: "activate",
-            label: "connect"
-        },
-        {
-            action: "pin",
-            label: "pin"
-        },
-        {
+    count: nQuick + nPins + rows.length
+    hasInput: searching
+    hints: {
+        const out = [
+            {
+                action: "down",
+                label: "move"
+            },
+            {
+                action: "activate",
+                label: "connect"
+            }
+        ];
+        if (section === "list" && row && row.expandable)
+            out.push({
+                action: "right",
+                label: "expand"
+            });
+        if (section === "list" && row && (row.open || row.parent))
+            out.push({
+                action: "left",
+                label: "collapse"
+            });
+        if (section === "list")
+            out.push({
+                action: "half_down",
+                label: "scroll"
+            });
+        if (section === "list" && row)
+            out.push({
+                action: "pin",
+                label: Vpn.isPinned(target(row)) ? "unpin" : "pin"
+            });
+        if (pin)
+            out.push({
+                action: "dismiss",
+                label: "unpin"
+            });
+        out.push({
             action: "toggle",
-            label: "on/off"
-        },
-        {
+            label: Vpn.connected ? "disconnect" : "connect fastest"
+        }, {
             action: "insert",
             label: "filter"
-        },
-        {
+        }, {
             action: "close",
             label: "close"
-        }
-    ]
+        });
+        return out;
+    }
     onQChanged: {
         const i = rows.findIndex(r => r.kind === "country");
-        current = q === "" ? 0 : i >= 0 ? i : rows.length - 1;
+        if (q !== "" && searching)
+            current = i >= 0 ? listStart + i : Math.max(0, count - 1);
+    }
+    onCurrentChanged: selKey = section === "list" && row ? row.key : ""
+    onRowsChanged: {
+        if (section === "list" && selKey !== "")
+            selectRow(selKey);
     }
 
-    // Bundled list first; the CLI's own list replaces it when it answers.
+    // Bundled country list first (no cities); the CLI's own cache replaces it.
     FileView {
         path: Paths.shellDir + "/data/vpn-countries.json"
         onLoaded: if (root.countries.length === 0)
-            root.countries = JSON.parse(text())
+            root.countries = JSON.parse(text()).map(c => ({
+                        code: c.code,
+                        name: c.name,
+                        cities: []
+                    }))
     }
 
     Process {
         running: Vpn.cli
-        command: ["protonvpn", "countries", "list"]
+        command: [Paths.helper("nsh-vpn-servers")]
         stdout: StdioCollector {
             onStreamFinished: {
-                const list = [];
-                for (const line of text.split("\n")) {
-                    const m = /^(\S.*?)\s{2,}([A-Z]{2})\s*$/.exec(line);
-                    if (m)
-                        list.push({
-                            name: m[1],
-                            code: m[2]
-                        });
+                try {
+                    const res = JSON.parse(text);
+                    if (res.ok && res.countries.length > 0)
+                        root.countries = res.countries;
+                } catch (e) {
+                    console.warn("nsh-vpn-servers:", e);
                 }
-                if (list.length > 0)
-                    root.countries = list;
+            }
+        }
+    }
+
+    PopupHeader {
+        glyph: String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D)
+        glyphColor: Vpn.connected ? Theme.primary : Theme.muted
+        title: "Proton VPN"
+        status: Vpn.busy ? "Working…" : Vpn.connected ? "Connected  ·  " + Vpn.connection.replace(/^ProtonVPN\s*/, "") : "Disconnected"
+        toggle: Vpn.connected ? 1 : 0
+        selected: root.hid === "toggle"
+        onToggled: Vpn.connected ? Vpn.disconnect() : Vpn.connect(null)
+
+        PopupText {
+            visible: Vpn.error !== ""
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: Vpn.error
+            color: Theme.urgent
+            size: -1
+        }
+    }
+
+    Row {
+        id: quickRow
+
+        width: parent.width
+        spacing: Theme.s(8)
+
+        Repeater {
+            model: root.quick
+
+            VpnTile {
+                required property var modelData
+                required property int index
+
+                width: (quickRow.width - quickRow.spacing * (root.nQuick - 1)) / root.nQuick
+                glyph: String.fromCodePoint(modelData.glyph)
+                selected: root.current === index
+                onClicked: {
+                    root.current = index;
+                    root.activate(index);
+                }
+            }
+        }
+    }
+
+    PopupRule {}
+
+    PopupSection {
+        text: "SERVERS"
+        first: true
+    }
+
+    Grid {
+        id: pinGrid
+
+        visible: root.nPins > 0
+        width: parent.width
+        columns: root.pinCols
+        spacing: Theme.s(8)
+
+        Repeater {
+            model: Vpn.pins
+
+            VpnTile {
+                required property var modelData
+                required property int index
+
+                width: (pinGrid.width - pinGrid.spacing * (root.pinCols - 1)) / root.pinCols
+                glyph: root.pinGlyph(modelData)
+                label: modelData.label || modelData.value
+                active: root.connectedTo(modelData.kind, modelData.value)
+                selected: root.current === root.nQuick + index
+                onClicked: {
+                    root.current = root.nQuick + index;
+                    root.activate(root.current);
+                }
             }
         }
     }
 
     Rectangle {
-        width: root.width
+        visible: root.searching || root.query !== ""
+        width: parent.width
         height: Theme.s(34)
         radius: height / 2
         color: Qt.alpha(Theme.bg, 0.45)
         border.width: 1
-        border.color: filter.activeFocus ? Theme.primary : Qt.alpha(Theme.fg, 0.12)
+        border.color: filterField.activeFocus ? Theme.primary : Qt.alpha(Theme.fg, 0.12)
 
         VimTextField {
-            id: filter
+            id: filterField
 
             anchors.fill: parent
             anchors.leftMargin: 16
             anchors.rightMargin: 16
             verticalAlignment: TextInput.AlignVCenter
             nav: root.nav
-            focus: root.nav !== null && root.nav.mode === "insert"
             color: Theme.fg
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
@@ -192,7 +379,7 @@ BarPopup {
 
             PopupText {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: filter.text === ""
+                visible: filterField.text === ""
                 text: "Country, city or server (CH#242)"
                 color: Theme.muted
             }
@@ -205,12 +392,13 @@ BarPopup {
 
         x: -Theme.popupPadding
         width: root.width + 2 * Theme.popupPadding
-        height: Math.min(contentHeight, 420)
+        height: Math.min(contentHeight, Theme.s(300))
         clip: true
         model: root.rows
-        currentIndex: root.current
+        currentIndex: root.section === "list" ? root.current - root.listStart : -1
         boundsBehavior: Flickable.StopAtBounds
-        onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+        onCurrentIndexChanged: if (currentIndex >= 0)
+            positionViewAtIndex(currentIndex, ListView.Contain)
 
         // ListView resets a delegate's x, so the padding is inside it.
         delegate: Item {
@@ -218,47 +406,31 @@ BarPopup {
 
             required property var modelData
             required property int index
-            readonly property string group: root.group(modelData)
 
             width: list.width
-            height: rowCol.height
+            height: Theme.s(32)
 
-            Column {
-                id: rowCol
-
+            PopupRow {
                 x: Theme.popupPadding
                 width: parent.width - 2 * Theme.popupPadding
-
-                PopupSection {
-                    visible: rowItem.index > 0 && rowItem.group !== root.group(root.rows[rowItem.index - 1])
-                    topPadding: 6
-                    bottomPadding: 2
-                    text: rowItem.group
-                }
-
-                PopupRow {
-                    readonly property var modelData: rowItem.modelData
-
-                    glyph: modelData.kind === "state" ? String.fromCodePoint(Vpn.connected ? 0xF0582 : 0xF099D) : modelData.kind === "fastest" || modelData.kind === "feature" ? String.fromCodePoint(modelData.value === "--tor" ? 0xF0A3C : modelData.value === "--securecore" ? 0xF0498 : modelData.value === "--p2p" ? 0xF0BE0 : modelData.value === "--random" ? 0xF049D : 0xF04C5) : modelData.kind === "country" ? root.flag(modelData.value) : String.fromCodePoint(modelData.kind === "server" ? 0xF048B : 0xF0F1D)
-                    label: modelData.kind === "state" ? (Vpn.busy ? "Working…" : Vpn.connected ? Vpn.connection : "Disconnected") : modelData.label
-                    detail: modelData.kind === "state" ? "" : modelData.pinned || Vpn.isPinned(modelData) ? "\u{F0403}" : ""
-                    toggle: modelData.kind === "state" ? (Vpn.connected ? 1 : 0) : -1
-                    selected: root.current === rowItem.index
-                    onClicked: {
-                        root.current = rowItem.index;
-                        root.activate(rowItem.index);
-                    }
+                indent: rowItem.modelData.depth * Theme.s(18)
+                glyph: rowItem.modelData.kind === "country" ? root.flag(rowItem.modelData.value) : String.fromCodePoint(rowItem.modelData.kind === "server" ? 0xF048B : 0xF0F1D)
+                label: rowItem.modelData.label
+                detail: [Vpn.isPinned(root.target(rowItem.modelData)) ? "\u{F0403}" : "", rowItem.modelData.kind === "server" ? (rowItem.modelData.p2p ? "P2P " : "") + (rowItem.modelData.tor ? "Tor " : "") + rowItem.modelData.load + "%" : rowItem.modelData.expandable ? (rowItem.modelData.open ? "▾" : "▸") + " " + rowItem.modelData.count : ""].filter(s => s).join("  ")
+                active: root.connectedTo(rowItem.modelData.kind, rowItem.modelData.value)
+                selected: root.current === root.listStart + rowItem.index
+                onClicked: {
+                    root.current = root.listStart + rowItem.index;
+                    root.activate(root.current);
                 }
             }
         }
     }
 
     PopupText {
-        visible: Vpn.error !== ""
-        width: root.width
-        wrapMode: Text.Wrap
-        text: Vpn.error
-        color: Theme.urgent
-        size: -1
+        visible: root.rows.length === 0
+        width: parent.width
+        text: root.countries.length === 0 ? "Loading servers…" : "No matches"
+        color: Theme.muted
     }
 }

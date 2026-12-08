@@ -87,15 +87,31 @@ GlassWindow {
             owner.togglePopup(ws[(i + dir + ws.length) % ws.length]);
     }
 
+    // The popup's hints: the header's while a header control is selected, plus
+    // "up → header" when k would enter it.
+    function hintItems(): var {
+        const p = popupContent;
+        if (!p)
+            return [];
+        if (p.hsel >= 0)
+            return p.headerHints;
+        return p.headerIds.length > 0 && p.current <= 0 ? p.hints.concat([
+            {
+                action: "up",
+                label: "header"
+            }
+        ]) : p.hints;
+    }
+
     function popupKey(name: string, count: int): void {
         const p = popupContent;
         if (!p)
             return;
         if (name === "help") {
-            hints.expanded = !hints.expanded;
+            hints.visible = !hints.visible;
             return;
         }
-        if (p.key(name, count))
+        if (p.headerKey(name, count) || p.key(name, count))
             return;
         if (name === "down" || name === "up")
             p.current = Math.max(0, Math.min(p.count - 1, p.current + (name === "down" ? count : -count)));
@@ -311,7 +327,7 @@ GlassWindow {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         onVisibleChanged: {
-            hints.expanded = false;
+            hints.visible = true;
             vimNav.reset();
         }
 
@@ -365,12 +381,21 @@ GlassWindow {
                     }
                 }
 
+                PopupRule {
+                    visible: hints.visible
+                }
+
                 KeyHints {
                     id: hints
 
                     nav: vimNav
                     width: parent.width
-                    items: win.popupContent ? win.popupContent.hints : []
+                    items: win.hintItems().concat([
+                        {
+                            action: "help",
+                            label: "hide"
+                        }
+                    ])
                 }
             }
         }

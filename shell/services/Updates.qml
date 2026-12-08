@@ -20,6 +20,12 @@ Singleton {
     property bool busy: false
     readonly property int count: repo.length + aur.length + mise.length
     readonly property var command: Config.get("updates.command", ["sh", "-c", "cd && MISE_YES=1 exec mise bootstrap --update --upgrade"])
+    readonly property var commands: ({
+            all: command,
+            repo: Config.get("updates.commandRepo", ["sudo", "pacman", "-Syu"]),
+            aur: Config.get("updates.commandAur", ["yay", "-Sua"]),
+            mise: Config.get("updates.commandMise", ["env", "MISE_YES=1", "mise", "upgrade"])
+        })
 
     // Runs `command`, then asks this shell to re-check (bin/nsh updates check),
     // then shows a green DONE / red FAILED banner and waits for Enter.
@@ -42,8 +48,9 @@ Singleton {
         };
     }
 
-    function run(): void {
-        const argv = ["env", "NSH_QML=" + Paths.shellDir + "/shell.qml", "sh", "-c", wrapper, "sh", Paths.repoDir + "/bin/nsh"].concat(command);
+    // kind: "all" | "repo" | "aur" | "mise" (the matching `[updates] command*`).
+    function run(kind: string): void {
+        const argv = ["env", "NSH_QML=" + Paths.shellDir + "/shell.qml", "sh", "-c", wrapper, "sh", Paths.repoDir + "/bin/nsh"].concat(commands[kind] ?? command);
         Terminal.run(argv, Config.get("updates.terminal", []));
     }
 
@@ -82,7 +89,7 @@ Singleton {
             root.check();
         }
         function run(): void {
-            root.run();
+            root.run("all");
         }
         function info(source: string, name: string): void {
             root.info(source, name);

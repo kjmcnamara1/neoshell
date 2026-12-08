@@ -29,6 +29,7 @@ Singleton {
     readonly property string error: [quotaError, statsError].filter(e => e !== "").join("; ")
     readonly property var topQuota: A.topQuota(quotas, warnAt, urgentAt) // null until data
     readonly property bool ready: topQuota !== null
+    readonly property bool busy: quotaProc.running || statsProc.running
 
     property var levels: ({}) // "<provider>/<window>" → ok|warn|urgent, for crossings
     property int quotaFailures: 0

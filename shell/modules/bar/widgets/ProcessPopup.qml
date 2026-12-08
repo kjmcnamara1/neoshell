@@ -205,7 +205,7 @@ BarPopup {
         return l === r.proc.name ? "" : l;
     }
 
-    width: Theme.s(420)
+    width: Theme.s(380)
     spacing: 8
     count: rows.length
     hasInput: filtering
@@ -258,42 +258,20 @@ BarPopup {
         }
     }
 
-    // Usage figures over the graph.
-    Item {
-        width: parent.width
-        height: 92
+    // Usage figures over the usage graph.
+    PopupHeader {
+        glyph: String.fromCodePoint(root.kind === "cpu" ? 0xF0EE0 : 0xF035B)
+        glyphColor: root.levelColor
+        title: root.kind === "cpu" ? "CPU" : "Memory"
+        status: root.kind === "cpu" ? (root.sample ? "load " + root.sample.load.map(l => l.toFixed(2)).join("  ") + "  ·  " + root.sample.cores + " cores" : "") : "swap " + SysStats.gib(SysStats.memory.swapUsed) + " / " + SysStats.gib(SysStats.memory.swapTotal) + " GiB"
+        rightText: root.kind === "cpu" ? Math.round(SysStats.cpu * 100) + "%" : SysStats.gib(SysStats.memory.used) + " / " + SysStats.gib(SysStats.memory.total) + " GiB"
+        rightColor: root.levelColor
 
-        Rectangle {
+        backdrop: Sparkline {
             anchors.fill: parent
-            radius: 10
-            color: Qt.alpha(Theme.fg, 0.04)
-            clip: true
-
-            Sparkline {
-                anchors.fill: parent
-                values: root.kind === "cpu" ? SysStats.cpuHistory : SysStats.memHistory
-                capacity: SysStats.historySize
-                color: root.levelColor
-            }
-        }
-
-        Column {
-            anchors.left: parent.left
-            anchors.leftMargin: 12
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-
-            PopupText {
-                text: root.kind === "cpu" ? Math.round(SysStats.cpu * 100) + "% CPU" : SysStats.gib(SysStats.memory.used) + " / " + SysStats.gib(SysStats.memory.total) + " GiB"
-                size: 8
-                font.bold: true
-                color: root.levelColor
-            }
-
-            PopupText {
-                text: root.kind === "cpu" ? "load across all cores" : "swap " + SysStats.gib(SysStats.memory.swapUsed) + " / " + SysStats.gib(SysStats.memory.swapTotal) + " GiB"
-                color: Theme.muted
-            }
+            values: root.kind === "cpu" ? SysStats.cpuHistory : SysStats.memHistory
+            capacity: SysStats.historySize
+            color: root.levelColor
         }
     }
 

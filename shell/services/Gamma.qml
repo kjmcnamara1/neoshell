@@ -59,6 +59,9 @@ Singleton {
     // already holds the outputs, the GPU/VM has no gamma tables, or auto mode
     // in daytime (6500 K = no tint).
     property int appliedTemp: 0
+    // The temperature in effect: auto mode's current value (what wlsunset
+    // reports), else the manual one. Adjustments step from this.
+    readonly property int current: mode === "auto" && appliedTemp > 0 ? appliedTemp : temp
     property string problem: ""
 
     function setMode(m: string): string {

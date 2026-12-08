@@ -196,3 +196,65 @@ function compact(n) {
 function backoff(failures, baseMs, maxMs) {
     return Math.min(maxMs, baseMs * Math.pow(2, Math.max(0, failures - 1)));
 }
+
+const ACRONYMS = {
+    gpt: "GPT",
+    glm: "GLM",
+    llm: "LLM"
+};
+
+// "claude-sonnet-5-5" → "Sonnet 5.5", "gpt-5-1-codex" → "GPT 5.1 Codex".
+function prettyModel(id) {
+    const parts = String(id).replace(/^claude-/, "").split("-");
+    const out = [];
+    for (const p of parts) {
+        if (/^\d+$/.test(p) && out.length > 0 && /^\d+(\.\d+)*$/.test(out[out.length - 1]))
+            out[out.length - 1] += "." + p;
+        else
+            out.push(p);
+    }
+    return out.map(w => ACRONYMS[w] || w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+// Short facts about local usage for the Agents popup header, which rotates
+// through them: ["Busiest day: Sunday", "5.5M tokens this week", "Mostly Sonnet 5.5", …].
+// `stats` is nsh-ai-stats output; every agent counts. Empty without data.
+function insights(stats) {
+    const agents = stats && stats.agents ? Object.keys(stats.agents).map(k => stats.agents[k]) : [];
+    if (agents.length === 0)
+        return [];
+    const sum = (list, f) => list.reduce((s, x) => s + (finite(f(x)) || 0), 0);
+    const out = [];
+    const days = {};
+    for (const a of agents)
+        for (const d of a.daily30 || [])
+            days[d.date] = (days[d.date] || 0) + (finite(d.tokens && d.tokens.total) || 0);
+    const best = Object.keys(days).sort((a, b) => days[b] - days[a])[0];
+    if (best && days[best] > 0) {
+        const [y, m, d] = best.split("-").map(Number);
+        out.push("Busiest day: " + WEEKDAYS[new Date(y, m - 1, d).getDay()]);
+    }
+    const week = sum(agents, a => a.d7 && a.d7.tokens && a.d7.tokens.total);
+    if (week > 0)
+        out.push(compact(week) + " tokens this week");
+    const models = {};
+    let total = 0;
+    for (const a of agents)
+        for (const m of a.byModel30 || []) {
+            const t = finite(m.tokens && m.tokens.total) || 0;
+            models[m.model] = (models[m.model] || 0) + t;
+            total += t;
+        }
+    const top = Object.keys(models).sort((a, b) => models[b] - models[a])[0];
+    if (top && total > 0)
+        out.push((models[top] / total >= 0.5 ? "Mostly " : "Most used: ") + prettyModel(top));
+    const today = sum(agents, a => a.today && a.today.messages);
+    if (today > 0)
+        out.push(today + " replies today");
+    const cost = sum(agents, a => a.d7 && a.d7.cost);
+    if (cost > 0)
+        out.push("$" + cost.toFixed(2) + " this week");
+    return out;
+}

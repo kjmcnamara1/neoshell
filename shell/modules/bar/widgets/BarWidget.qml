@@ -7,7 +7,7 @@ import qs.theme
 // pointer is over their group, then slide in drawn in `tint` (muted), so the
 // active ones always sit against the clock. With `ownsWheel`, `scrolled(+1|-1)`
 // fires per vertical wheel notch; otherwise the bar handles the wheel. Right
-// click emits `rightClicked`.
+// click emits `rightClicked`, middle click `middleClicked`.
 Item {
     id: root
 
@@ -31,6 +31,7 @@ Item {
 
     signal triggered
     signal rightClicked
+    signal middleClicked
     signal scrolled(int steps)
 
     function togglePopup(): void {
@@ -67,10 +68,12 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: m => {
             if (m.button === Qt.RightButton)
                 root.rightClicked();
+            else if (m.button === Qt.MiddleButton)
+                root.middleClicked();
             else if (root.popup && root.clickPopup)
                 root.togglePopup();
             else

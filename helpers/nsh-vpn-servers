@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Proton VPN servers grouped country > city > server, from the CLI's own cache.
+
+Prints one JSON line:
+  {"ok": true, "countries": [{"code": "CH", "name": "Switzerland", "cities":
+   [{"name": "Zurich", "servers": [{"name": "CH#242", "load": 42, "p2p": false,
+   "tor": false}]}]}]}
+  {"ok": false, "error": "<reason>"}
+Only servers the account's tier can use and that are online; Secure Core routes
+(entry country != exit country) are left out. Cache: ~/.cache/Proton/VPN/serverlist.json
+($NEOSHELL_VPN_CACHE overrides). Exits 0 always.
+"""
+
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+CACHE = os.environ.get("NEOSHELL_VPN_CACHE") or os.path.expanduser("~/.cache/Proton/VPN/serverlist.json")
+NAMES = os.path.join(HERE, "..", "shell", "data", "vpn-countries.json")
+
+
+# Codes missing from shell/data/vpn-countries.json.
+EXTRA = {
+    "AD": "Andorra",
+    "AF": "Afghanistan",
+    "BN": "Brunei",
+    "BT": "Bhutan",
+    "CD": "DR Congo",
+    "CI": "Côte d'Ivoire",
+    "CM": "Cameroon",
+    "CU": "Cuba",
+    "DO": "Dominican Republic",
+    "ER": "Eritrea",
+    "GA": "Gabon",
+    "GL": "Greenland",
+    "GN": "Guinea",
+    "GT": "Guatemala",
+    "HN": "Honduras",
+    "HT": "Haiti",
+    "JM": "Jamaica",
+    "KG": "Kyrgyzstan",
+    "KM": "Comoros",
+    "LA": "Laos",
+    "LI": "Liechtenstein",
+    "LY": "Libya",
+    "MC": "Monaco",
+    "MR": "Mauritania",
+    "MZ": "Mozambique",
+    "NI": "Nicaragua",
+    "PG": "Papua New Guinea",
+    "PS": "Palestine",
+    "SD": "Sudan",
+    "SO": "Somalia",
+    "SS": "South Sudan",
+    "SY": "Syria",
+    "TD": "Chad",
+    "TG": "Togo",
+    "TJ": "Tajikistan",
+    "TM": "Turkmenistan",
+    "UK": "United Kingdom",
+    "XK": "Kosovo",
+    "YE": "Yemen",
+    "ZW": "Zimbabwe",
+}
+
+
+def main() -> dict:
+    try:
+        with open(CACHE, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": str(e)}
+    try:
+        with open(NAMES, encoding="utf-8") as f:
+            names = {c["code"]: c["name"] for c in json.load(f)}
+    except OSError, ValueError, KeyError:
+        names = {}
+    names = {**EXTRA, **names}
+    max_tier = data.get("MaxTier", 2)
+    tree: dict = {}
+    for s in data.get("LogicalServers", []):
+        if s.get("Status") != 1 or s.get("Tier", 0) > max_tier:
+            continue
+        if s.get("EntryCountry") != s.get("ExitCountry") or s.get("Features", 0) & 1:
+            continue
+        cities = tree.setdefault(s["ExitCountry"], {})
+        cities.setdefault(s.get("City") or "—", []).append(
+            {
+                "name": s["Name"],
+                "load": s.get("Load", 0),
+                "p2p": bool(s.get("Features", 0) & 4),
+                "tor": bool(s.get("Features", 0) & 2),
+            }
+        )
+    countries = []
+    for code, cities in tree.items():
+        countries.append(
+            {
+                "code": code,
+                "name": names.get(code, code),
+                "cities": [
+                    {"name": c, "servers": sorted(v, key=lambda x: (x["load"], x["name"]))}
+                    for c, v in sorted(cities.items())
+                ],
+            }
+        )
+    countries.sort(key=lambda c: c["name"])
+    return {"ok": True, "countries": countries}
+
+
+if __name__ == "__main__":
+    json.dump(main(), sys.stdout, separators=(",", ":"))
+    print()

@@ -16,7 +16,7 @@ those directories.
 
 ## Tables
 
-[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
+[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[power]`](#power) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
 
 ## `[theme]`
 
@@ -95,6 +95,12 @@ Top bar on every screen, full width (`nsh bar toggle|show|hide|close`, `nsh bar 
 | --------- | ------- | ---------------- |
 | `enabled` | `true`  | Run this module. |
 
+## `[power]`
+
+| Key               | Default | Description                                                        |
+| ----------------- | ------- | ------------------------------------------------------------------ |
+| `rememberProfile` | `true`  | Unplug/plug switches to the power profile last used on that source |
+
 ## `[bar]`
 
 | Key                    | Default                                                                                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -107,7 +113,7 @@ Top bar on every screen, full width (`nsh bar toggle|show|hide|close`, `nsh bar 
 | `centerLeft`           | `["mic", "camera", "idle", "notifications", "nightlight"]`                                                | See `left`.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `center`               | `["clock"]`                                                                                               | See `left`.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `centerRight`          | `["weather", "updates", "media"]`                                                                         | See `left`.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `right`                | `["windows", "tray", "ai", "cpu", "mem", "vpn", "tailscale", "network", "bluetooth", "battery", "audio"]` | See `left`.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `right`                | `["windows", "tray", "cpu", "mem", "ai", "tailscale", "vpn", "network", "bluetooth", "audio", "battery"]` | See `left`.                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `workspaceLabels`      | `false`                                                                                                   | Print workspace names/indices inside the pills                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `scrollWorkspaces`     | `true`                                                                                                    | Wheel anywhere on the bar (audio and nightlight keep theirs for volume and temperature): up/down switches this screen's workspace, sideways (or Shift + wheel) moves column focus left/right.                                                                                                                                                                                                                                                                  |
 | `scrollColumns`        | `true`                                                                                                    | See `scrollWorkspaces`.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -376,10 +382,13 @@ Proton VPN (`vpn` bar widget; `nsh vpn connect [country|server]|disconnect| togg
 
 Update checks (`updates` bar widget; `nsh updates check|run|status`; interval is [bar] updatesInterval). `command` runs in a terminal from the popup; when it exits the shell re-checks and the terminal shows DONE/FAILED (from its exit status) until Enter, so `command` needs no pause of its own.
 
-| Key        | Default                                                                   | Description                                                                                                                                                         |
-| ---------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `command`  | `["sh", "-c", "cd && MISE_YES=1 exec mise bootstrap --update --upgrade"]` | Argv, run in a terminal                                                                                                                                             |
-| `terminal` | `[]`                                                                      | Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"]. |
+| Key           | Default                                                                   | Description                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command`     | `["sh", "-c", "cd && MISE_YES=1 exec mise bootstrap --update --upgrade"]` | Argv, run in a terminal                                                                                                                                             |
+| `terminal`    | `[]`                                                                      | Terminal argv `command` is appended to; empty = [launcher] terminal. Set it to give the window its own class/app-id, e.g. ["ghostty", "--class=nsh.updates", "-e"]. |
+| `commandRepo` | `["sudo", "pacman", "-Syu"]`                                              | The popup's other three buttons (argv, run in the same terminal). official repositories                                                                             |
+| `commandAur`  | `["yay", "-Sua"]`                                                         | AUR only                                                                                                                                                            |
+| `commandMise` | `["env", "MISE_YES=1", "mise", "upgrade"]`                                | Mise tools                                                                                                                                                          |
 
 ## `[keys.normal]`
 
@@ -467,26 +476,27 @@ Greeter / lockscreen extras on top of [keys.normal].
 
 Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send SIGTERM, X = kill sends SIGKILL; y copies).
 
-| Key            | Default      | Description                                                   |
-| -------------- | ------------ | ------------------------------------------------------------- |
-| `prev_page`    | `["H", "["]` | Calendar: month; media: seek -30 s; weather: earlier          |
-| `next_page`    | `["L", "]"]` | Next page                                                     |
-| `next_track`   | `["n"]`      | Media: next/previous track (MPRIS players only)               |
-| `prev_track`   | `["p"]`      | Prev track                                                    |
-| `mute`         | `["m"]`      | Media: mute the selected stream                               |
-| `next_year`    | `["J"]`      | Calendar                                                      |
-| `prev_year`    | `["K"]`      | Prev year                                                     |
-| `today`        | `["t"]`      | Calendar: today; weather: reset selection and forecast scroll |
-| `week_numbers` | `["w"]`      | Week numbers                                                  |
-| `play_pause`   | `["Space"]`  | Play pause                                                    |
-| `volume_up`    | `["+", "="]` | Volume up                                                     |
-| `volume_down`  | `["-"]`      | Volume down                                                   |
-| `refresh`      | `["r"]`      | Ai: refresh; network/bluetooth: rescan                        |
-| `kill`         | `["X"]`      | Kill                                                          |
-| `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)   |
-| `toggle`       | `["T"]`      | Network: Wi-Fi radio; bluetooth/tailscale/vpn: power          |
-| `speedtest`    | `["s"]`      | Speedtest                                                     |
-| `qr`           | `["Q"]`      | Qr                                                            |
+| Key            | Default      | Description                                                                 |
+| -------------- | ------------ | --------------------------------------------------------------------------- |
+| `prev_page`    | `["H", "["]` | Calendar: month; media: seek -30 s; weather: earlier                        |
+| `next_page`    | `["L", "]"]` | Next page                                                                   |
+| `next_track`   | `["n"]`      | Media: next/previous track (MPRIS players only)                             |
+| `prev_track`   | `["p"]`      | Prev track                                                                  |
+| `mute`         | `["m"]`      | Media: mute the selected stream                                             |
+| `next_year`    | `["J"]`      | Calendar                                                                    |
+| `prev_year`    | `["K"]`      | Prev year                                                                   |
+| `today`        | `["t"]`      | Calendar: today; weather: reset selection and forecast scroll               |
+| `week_numbers` | `["w"]`      | Week numbers                                                                |
+| `play_pause`   | `["Space"]`  | Play pause                                                                  |
+| `volume_up`    | `["+", "="]` | Volume up                                                                   |
+| `volume_down`  | `["-"]`      | Volume down                                                                 |
+| `refresh`      | `["r"]`      | Ai: refresh; network/bluetooth: rescan                                      |
+| `edit`         | `["e"]`      | Ai: edit ~/.agents/AGENTS.md                                                |
+| `kill`         | `["X"]`      | Kill                                                                        |
+| `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)                 |
+| `toggle`       | `["T"]`      | Network: all networking; audio: mute in+out; bluetooth/tailscale/vpn: power |
+| `speedtest`    | `["s"]`      | Speedtest                                                                   |
+| `qr`           | `["Q"]`      | Qr                                                                          |
 
 ## `[keys.outputs]`
 
