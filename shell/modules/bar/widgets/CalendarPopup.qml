@@ -17,6 +17,13 @@ BarPopup {
     readonly property var today: C.fromDate(clock.date)
     property var sel: C.fromDate(new Date())
     property bool weekNumbers: Config.get("bar.calendarWeekNumbers", false)
+    readonly property bool holidays: Config.get("bar.calendarHolidays", true)
+    readonly property bool feasts: Config.get("bar.calendarFeasts", true)
+    readonly property var selEvents: C.events(sel, holidays, feasts)
+
+    function eventColor(kind: string): color {
+        return kind === "us" ? Theme.urgent : Theme.accent2;
+    }
     readonly property var rows: C.grid(sel.y, sel.m, firstDow)
     readonly property real weekW: Theme.s(52)
     readonly property real cellW: Theme.s(68)
@@ -199,6 +206,7 @@ BarPopup {
                             required property var modelData
                             readonly property bool isSel: C.same(modelData, root.sel)
                             readonly property bool isToday: C.same(modelData, root.today)
+                            readonly property var events: C.events(modelData, root.holidays, root.feasts)
 
                             width: root.cellW
                             height: root.cellH
@@ -221,6 +229,28 @@ BarPopup {
                                 color: cell.isToday ? Theme.bg : cell.modelData.inMonth ? Theme.fg : Qt.alpha(Theme.muted, 0.6)
                             }
 
+                            // One dot per holiday/feast under the number (red US, yellow Catholic).
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: parent.height / 2 + Theme.s(13)
+                                spacing: Theme.s(3)
+
+                                Repeater {
+                                    model: cell.events
+
+                                    Rectangle {
+                                        required property var modelData
+
+                                        width: Theme.s(5)
+                                        height: width
+                                        radius: width / 2
+                                        color: Qt.alpha(root.eventColor(modelData.kind), cell.modelData.inMonth ? 1 : 0.5)
+                                        border.width: cell.isToday ? 1 : 0
+                                        border.color: Theme.bg
+                                    }
+                                }
+                            }
+
                             MouseArea {
                                 id: cellMouse
 
@@ -235,6 +265,30 @@ BarPopup {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Selected day's holidays/feasts (empty line otherwise, so the popup keeps its size).
+    Item {
+        visible: root.holidays || root.feasts
+        width: parent.width
+        height: Theme.s(28)
+
+        Row {
+            anchors.centerIn: parent
+            spacing: Theme.s(16)
+
+            Repeater {
+                model: root.selEvents
+
+                PopupText {
+                    required property var modelData
+
+                    text: modelData.name
+                    size: 2
+                    color: root.eventColor(modelData.kind)
                 }
             }
         }

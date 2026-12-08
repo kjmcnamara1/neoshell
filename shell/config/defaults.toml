@@ -117,6 +117,10 @@ workspaceLabels = false # print workspace names/indices inside the pills
 scrollWorkspaces = true
 scrollColumns = true
 calendarWeekNumbers = false # calendar opens with ISO week numbers (w toggles)
+calendarHolidays = true # mark US federal holidays (and observed days) in red in the calendar
+# Mark Catholic solemnities, feasts and the Easter cycle in yellow in the
+# calendar (USCCB dates: Epiphany, Ascension and Corpus Christi on Sunday).
+calendarFeasts = true
 # CPU / RAM colour thresholds (fraction of total): warn = yellow, urgent = red.
 cpuWarn = 0.7
 cpuUrgent = 0.9

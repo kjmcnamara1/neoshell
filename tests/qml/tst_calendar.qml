@@ -98,6 +98,76 @@ TestCase {
         compare(C.step(sel, "activate", today), null);
     }
 
+    function us(y, m, d) {
+        return C.events(day(y, m, d), true, false).map(e => e.name).join(" | ");
+    }
+
+    function rc(y, m, d) {
+        return C.events(day(y, m, d), false, true).map(e => e.name).join(" | ");
+    }
+
+    function test_usHolidays() {
+        compare(us(2026, 0, 19), "Martin Luther King Jr. Day");
+        compare(us(2026, 1, 16), "Washington's Birthday");
+        compare(us(2026, 4, 25), "Memorial Day");
+        compare(us(2026, 8, 7), "Labor Day");
+        compare(us(2026, 9, 12), "Columbus Day");
+        compare(us(2026, 10, 26), "Thanksgiving Day");
+        compare(us(2026, 11, 25), "Christmas Day");
+        compare(us(2026, 11, 24), "");
+        // July 4 2026 is a Saturday: observed Friday the 3rd.
+        compare(us(2026, 6, 3), "Independence Day (observed)");
+        // Juneteenth 2022 was a Sunday: observed Monday; none before 2021.
+        compare(us(2022, 5, 20), "Juneteenth (observed)");
+        compare(us(2020, 5, 19), "");
+        // Jan 1 2028 is a Saturday: observed Dec 31 2027.
+        compare(us(2027, 11, 31), "New Year's Day (observed)");
+        compare(C.events(null, true, true), []);
+    }
+
+    function test_easter() {
+        compare(C.easter(2026), day(2026, 3, 5));
+        compare(C.easter(2025), day(2025, 3, 20));
+        compare(C.easter(2008), day(2008, 2, 23));
+        compare(C.easter(2038), day(2038, 3, 25));
+    }
+
+    function test_catholicFeasts() {
+        compare(rc(2026, 1, 18), "Ash Wednesday");
+        compare(rc(2026, 3, 3), "Good Friday");
+        compare(rc(2026, 3, 5), "Easter Sunday");
+        compare(rc(2026, 4, 17), "Ascension of the Lord"); // USCCB Sunday
+        compare(rc(2026, 4, 24), "Pentecost");
+        compare(rc(2026, 5, 7), "Corpus Christi");
+        compare(rc(2026, 10, 22), "Christ the King");
+        compare(rc(2026, 0, 4), "Epiphany of the Lord");
+        compare(rc(2026, 0, 11), "Baptism of the Lord");
+        compare(rc(2029, 0, 8), "Baptism of the Lord"); // Epiphany on the 7th
+        compare(rc(2026, 7, 15), "Assumption of Mary");
+        compare(rc(2026, 11, 8), "Immaculate Conception");
+        // Sunday Dec 27 2026: Holy Family; the feast of St. John drops.
+        compare(rc(2026, 11, 27), "Holy Family");
+        compare(rc(2022, 11, 30), "Holy Family"); // Christmas on a Sunday
+        compare(rc(2026, 9, 18), ""); // St. Luke on a Sunday drops
+        compare(rc(2023, 7, 6), "Transfiguration of the Lord"); // replaces the Sunday
+        compare(rc(2024, 11, 9), "Immaculate Conception"); // Dec 8 a Sunday of Advent
+        compare(rc(2024, 3, 8), "Annunciation of the Lord"); // Holy Week
+        compare(rc(2035, 2, 17), "St. Joseph"); // Holy Week: Saturday before
+        compare(rc(2022, 5, 23), "Nativity of St. John the Baptist"); // Sacred Heart on the 24th
+        compare(rc(2022, 5, 24), "Sacred Heart of Jesus");
+        compare(rc(2026, 1, 22), ""); // Chair of St. Peter on a Sunday drops
+        compare(C.events(day(2026, 11, 25), true, true), [
+            {
+                name: "Christmas Day",
+                kind: "us"
+            },
+            {
+                name: "Christmas",
+                kind: "catholic"
+            }
+        ]);
+    }
+
     function test_same() {
         verify(C.same(day(2026, 1, 2), day(2026, 1, 2)));
         verify(!C.same(day(2026, 1, 2), day(2026, 2, 2)));
