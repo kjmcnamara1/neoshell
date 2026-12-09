@@ -725,6 +725,11 @@ Calendar events (khal/ICS) are a later dashboard provider.
   (cava + short title, per-player seek/volume/output), audio (icon; volume bars with
   live meters), CPU/RAM process monitors with kill, network (details, Wi-Fi join,
   speed test, QR), Bluetooth (scan on open), Tailscale, Proton VPN (CLI), battery
+  (+ power profiles). Updates popup: while a header button is selected, no package
+  row is highlighted as well. Works for both niri and umbriel compositors.
+  (cava + short title, per-player seek/volume/output), audio (icon; volume bars with
+  live meters), CPU/RAM process monitors with kill, network (details, Wi-Fi join,
+  speed test, QR), Bluetooth (scan on open), Tailscale, Proton VPN (CLI), battery
   (+ power profiles).
 - Launcher: per-mode toggle and in-place mode switch, `@` power menu, optional
   spotlight mode, terminal fallback when `$TERMINAL` is unset. Text fields are pills.

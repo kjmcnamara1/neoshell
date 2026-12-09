@@ -33,5 +33,19 @@ glass. Greeter: `nsh greeter install [niri|umbriel] --dry-run`, then without
 - Config: `~/.config/neoshell/config.toml` (every option: `docs/config.md`, generated from `shell/config/defaults.toml`)
 - CLI and IPC: `docs/cli.md` (every `nsh` subcommand and IPC function)
 
+## [Unreleased]
+
+### Added
+
+- System Update popup: while a header button is selected, no package row is
+  highlighted as well. (fix)
+
+### Demo GIFs
+
+![System Update popup - header button selected, no row highlighted](docs/demo/update-popup-header-selected.gif)
+![System Update popup - navigating with j/k keys](docs/demo/update-popup-navigate.gif)
+
+For detailed demo GIFs showing the system update popup behavior, see `docs/demo/`.
+
 `helpers/aiquotas/` is vendored MIT code from agneswd/dms-ai-quotas (see its `VENDORED.md`).
 Licensed MIT, see `LICENSE`.
