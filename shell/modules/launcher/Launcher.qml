@@ -386,7 +386,8 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             anchors.top: true
             // Fixed top edge so a growing spotlight does not jump.
-            margins.top: Math.round(screen ? screen.height * 0.22 : 200) - inset // qmllint disable missing-property
+            // centred for the expanded height, so the collapsed bar doesn't jump as results appear
+            margins.top: Math.round(screen ? (screen.height - Theme.s(Config.get("launcher.height", 460))) / 2 : 200) - inset // qmllint disable missing-property
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
