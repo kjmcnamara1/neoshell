@@ -1,0 +1,36 @@
+# umbriel config for the neoshell greeter (the umbriel twin of greeter/niri.kdl).
+# `greeter/install.sh umbriel` installs it as /etc/greetd/neoshell/umbriel.toml and greetd
+# runs `umbriel -c` on it as user `greeter`. The greeter quits this umbriel after greetd
+# launches your session. Monitor layout + theme/wallpaper come from `nsh greeter sync`
+# (/var/lib/neoshell-greeter, created by install.sh).
+
+[general]
+  show_cheatsheet = false
+  autostart = [
+    "env NEOSHELL_CONFIG_DIR=/var/lib/neoshell-greeter NEOSHELL_GREETER_DIR=/var/lib/neoshell-greeter NEOSHELL_STATE_DIR=/var/cache/neoshell-greeter NEOSHELL_CACHE_DIR=/var/cache/neoshell-greeter qs -p /usr/share/neoshell/shell/greeter.qml",
+  ]
+
+[input.keyboard]
+  # layout       = "us"
+  numlock_toggle = true
+
+[input.touchpad]
+  tap            = true
+  natural_scroll = true
+
+# No workspace or overview gestures on the login screen.
+[input.touchpad.gestures.three_finger]
+  up    = "none"
+  down  = "none"
+  left  = "none"
+  right = "none"
+
+[input.touchpad.gestures.four_finger]
+  up    = "none"
+  down  = "none"
+  left  = "none"
+  right = "none"
+
+# Your neoshell monitor layout (nsh greeter sync copies ~/.config/umbriel/neoshell/outputs.toml).
+[include.optional]
+  files = ["/var/lib/neoshell-greeter/outputs.toml"]

@@ -20,7 +20,8 @@ systemctl --user enable --now neoshell   # or start /usr/bin/qs -p /usr/share/ne
 ```
 
 Include `/usr/share/neoshell/niri/layer-rules.kdl` from your niri config for blur behind the
-glass. Greeter: `sudo /usr/share/neoshell/greeter/install.sh --dry-run`, then without `--dry-run`.
+glass. Greeter: `nsh greeter install [niri|umbriel] --dry-run`, then without
+`--dry-run` (the greeter runs in umbriel when it is installed, else niri).
 
 ## Development
 

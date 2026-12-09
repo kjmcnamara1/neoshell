@@ -10,7 +10,8 @@ default /var/lib/neoshell-greeter; greeter/install.sh creates it owned by you):
   wallpaper.<ext>      your current wallpaper (--output NAME's, else the first)
   faces/<user>         ~/.face or ~/.face.icon, if present
   fonts.txt            the theme font and whether a system-wide copy exists
-  outputs.kdl          your neoshell monitor layout, if any (greeter niri include)
+  outputs.kdl          your neoshell niri monitor layout, if any (greeter niri include)
+  outputs.toml         your neoshell umbriel monitor layout, if any (greeter umbriel include)
 Every write is printed. Exit 1 on error (e.g. DIR not writable).
 """
 
@@ -21,20 +22,22 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 HERE = Path(__file__).resolve().parent
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
 
 
-def env_dir(name, xdg, default):
+def env_dir(name: str, xdg: str, default: str) -> Path:
     v = os.environ.get(name)
     if v:
         return Path(v)
     return Path(os.environ.get(xdg) or Path.home() / default) / "neoshell"
 
 
-def load_state():
+def load_state() -> dict[str, Any]:
     p = env_dir("NEOSHELL_STATE_DIR", "XDG_STATE_HOME", ".local/state") / "state.json"
     try:
         d = json.loads(p.read_text())
@@ -43,7 +46,7 @@ def load_state():
         return {}
 
 
-def resolved_config(state):
+def resolved_config(state: dict[str, Any]) -> dict[str, Any]:
     cmd = [str(HERE / "nsh-config"), "--theme", str(state.get("theme", "") or "")]
     if state.get("themeFromWallpaper") is True:
         cmd.append("--from-wallpaper")
@@ -57,7 +60,7 @@ def resolved_config(state):
     return d
 
 
-def toml_value(v):
+def toml_value(v: Any) -> str:
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, (int, float)):
@@ -69,9 +72,9 @@ def toml_value(v):
     raise TypeError(f"no TOML for {type(v).__name__}")
 
 
-def toml_dump(tables):
+def toml_dump(tables: dict[str, dict[str, Any]]) -> str:
     """{"a.b": {key: scalar|list}} -> TOML text (flat tables only)."""
-    lines = []
+    lines: list[str] = []
     for name, kv in tables.items():
         if name:
             lines.append(f"\n[{name}]")
@@ -81,7 +84,9 @@ def toml_dump(tables):
     return "\n".join(lines).lstrip("\n") + "\n"
 
 
-def pick_wallpaper(state, config, theme, output):
+def pick_wallpaper(
+    state: dict[str, Any], config: dict[str, Any], theme: dict[str, Any], output: str
+) -> Path | None:
     chosen = state.get("wallpaper") if isinstance(state.get("wallpaper"), dict) else {}
     if output and chosen.get(output):
         return Path(chosen[output])
@@ -103,7 +108,7 @@ def pick_wallpaper(state, config, theme, output):
     return None
 
 
-def system_font(family):
+def system_font(family: str) -> tuple[bool, bool]:
     out = subprocess.run(["fc-list", ":", "family", "file"], capture_output=True, text=True, check=False)
     home = str(Path.home())
     hits = [ln for ln in out.stdout.splitlines() if family.lower() in ln.lower()]
@@ -111,19 +116,19 @@ def system_font(family):
 
 
 class Writer:
-    def __init__(self, root, dry):
+    def __init__(self, root: Path, dry: bool) -> None:
         self.root, self.dry = root, dry
 
-    def _target(self, rel):
+    def _target(self, rel: str) -> Path:
         return self.root / rel
 
-    def text(self, rel, content):
+    def text(self, rel: str, content: str) -> None:
         self._put(rel, lambda tmp: tmp.write_text(content))
 
-    def copy(self, rel, src):
+    def copy(self, rel: str, src: Path) -> None:
         self._put(rel, lambda tmp: shutil.copyfile(src, tmp))
 
-    def _put(self, rel, fill):
+    def _put(self, rel: str, fill: Callable[[Path], Any]) -> None:
         dst = self._target(rel)
         print(f"{'would write' if self.dry else 'write'} {dst}")
         if self.dry:
@@ -140,7 +145,7 @@ class Writer:
             raise
 
 
-def sync(args):
+def sync(args: argparse.Namespace) -> int:
     state = load_state()
     d = resolved_config(state)
     config, theme = d["config"], d["theme"]
@@ -183,7 +188,7 @@ def sync(args):
         + toml_dump({"": tokens, "glass": theme.get("glass", {}), "font": theme.get("font", {})}),
     )
 
-    tables = {
+    tables: dict[str, dict[str, Any]] = {
         "theme": {"name": "synced", "animations": bool(config.get("theme", {}).get("animations", True))},
         "wallpaper": {"default": "", "dirs": [], "backdrop": False},
         "greeter": {k: v for k, v in config.get("greeter", {}).items() if k != "syncDir"},
@@ -225,10 +230,13 @@ def sync(args):
         w.copy("outputs.kdl", outputs)
     else:
         w.text("outputs.kdl", "// No neoshell monitor profile applied yet (nsh outputs apply NAME).\n")
+    umbriel_outputs = Path.home() / ".config/umbriel/neoshell/outputs.toml"
+    if umbriel_outputs.is_file():  # the greeter's umbriel include is optional: no placeholder
+        w.copy("outputs.toml", umbriel_outputs)
     return 0
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="nsh-greeter", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("sync")

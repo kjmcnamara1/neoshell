@@ -5,6 +5,7 @@
 #   nsh config check|edit|path          validate / edit / locate config.toml
 #   nsh doctor                          check dependencies and conflicts
 #   nsh greeter sync [--dir DIR]        sync theme/wallpaper/keys for the greeter
+#   nsh greeter install [ARGS]          sudo greeter/install.sh [niri|umbriel] [--dry-run|--rollback]
 #   nsh install user [--dry-run]        write the systemd user unit
 set -euo pipefail
 
@@ -29,6 +30,8 @@ nsh — neoshell CLI
   nsh config path                     print its path
   nsh doctor                          check dependencies and DMS conflicts
   nsh greeter sync [--dir DIR]        copy theme/wallpaper/keys where the greeter can read them
+  nsh greeter install [niri|umbriel] [--dry-run|--rollback]
+                                      install the greeter (runs greeter/install.sh with sudo)
   nsh install user [--dry-run]        write ~/.config/systemd/user/neoshell.service
   nsh help                            this text
 EOF
@@ -137,7 +140,7 @@ optional	yay	yay	AUR updates
 optional	mise	mise	mise tool updates
 optional	tailscale	tailscale	Tailscale
 optional	protonvpn	proton-vpn-cli	Proton VPN
-optional	greetd	greetd	login greeter (greeter/install.sh)
+optional	greetd	greetd	login greeter (nsh greeter install [niri|umbriel])
 EOF
 }
 
@@ -239,7 +242,11 @@ config)
     ;;
 doctor) doctor ;;
 greeter)
-    [ "${2:-}" = "sync" ] || die "usage: nsh greeter sync [--dir DIR] [--output NAME] [--dry-run]"
+    if [ "${2:-}" = "install" ]; then
+        shift 2
+        exec sudo "$repo/greeter/install.sh" "$@"
+    fi
+    [ "${2:-}" = "sync" ] || die "usage: nsh greeter sync [--dir DIR] [--output NAME] [--dry-run] | nsh greeter install [niri|umbriel] [--dry-run|--rollback]"
     shift 2
     exec "$repo/helpers/nsh-greeter" sync "$@"
     ;;

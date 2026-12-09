@@ -2,9 +2,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Greetd
 import "../../components/auth.js" as A
+import qs.services
 
 // Greeter auth adapter (spec §8.11): Greetd createSession(user) → respond →
-// readyToLaunch → launch(argv, env) → quit the greeter's niri. `mock` (Greetd
+// readyToLaunch → launch(argv, env) → quit the greeter's compositor (niri or umbriel). `mock` (Greetd
 // unavailable or NEOSHELL_GREETER_MOCK=1) accepts the password `test` and logs
 // the launch instead of running anything.
 // Same interface as PamAuth/PolkitAuth: auth, start(), submit(text), cancel().
@@ -17,6 +18,7 @@ Scope {
     // Set before submit; used once greetd is ready to launch.
     property var command: []
     property var environment: []
+    readonly property var quitArgv: Compositor.umbriel ? ["umbriel", "msg", "session-quit", "skip-confirmation"] : ["niri", "msg", "action", "quit", "--skip-confirmation"]
 
     signal launched
 
@@ -63,7 +65,7 @@ Scope {
         }
         if (mock) {
             console.info("neoshell greeter (mock): would launch " + JSON.stringify(command) + " env " + JSON.stringify(environment));
-            console.info("neoshell greeter (mock): would run [\"niri\",\"msg\",\"action\",\"quit\",\"--skip-confirmation\"]");
+            console.info("neoshell greeter (mock): would run " + JSON.stringify(quitArgv));
             launched();
             return;
         }
@@ -89,8 +91,8 @@ Scope {
         }
         function onLaunched(): void {
             root.launched();
-            // greetd starts the session once the greeter (this niri) exits.
-            Quickshell.execDetached(["niri", "msg", "action", "quit", "--skip-confirmation"]);
+            // greetd starts the session once the greeter's compositor exits.
+            Quickshell.execDetached(root.quitArgv);
         }
         function onError(error: string): void {
             root.failed("greetd: " + error);

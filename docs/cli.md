@@ -18,6 +18,7 @@ everything else to the running shell as `qs ipc call <target> <function> [args]`
 | `nsh config edit`                 | Open it in `$EDITOR` (created with a header if missing).                                                    |
 | `nsh config path`                 | Print its path.                                                                                             |
 | `nsh doctor`                      | Required, compositor and optional packages (`deps_table`), config, and DMS conflicts.                       |
+| `nsh greeter install [niri\|umbriel] [--dry-run\|--rollback]` | Run `greeter/install.sh` with sudo: greetd command, greeter compositor config, `/etc/pam.d/neoshell`. Defaults to umbriel when installed. |
 | `nsh greeter sync [--dir DIR]`    | Copy theme, wallpaper, keys and fonts where the greeter (user `greeter`) can read them.                     |
 | `nsh install user [--dry-run]`    | Write `~/.config/systemd/user/neoshell.service` for this checkout (not enabled). The package ships its own. |
 | `nsh <target> <function> [args…]` | Call the running shell (below). Exits non-zero when it is not running.                                      |

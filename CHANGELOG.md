@@ -11,6 +11,11 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 - Commit messages must be [Conventional Commits](https://www.conventionalcommits.org): `mise install`
   sets up a `commit-msg` hook that rejects anything else.
 - This changelog. `mise run release` refuses to release while `[Unreleased]` is empty.
+- The greeter runs in umbriel as well as niri: `greeter/install.sh [niri|umbriel]` picks the
+  compositor, and defaults to umbriel when it is installed. Rerunning it with the other compositor
+  switches the greeter and keeps the original greetd command for `--rollback`.
+- `nsh greeter install [niri|umbriel] [--dry-run|--rollback]` runs the greeter install script with sudo.
+- `nsh greeter sync` also copies the umbriel monitor layout (`outputs.toml`) for the greeter.
 
 ## [0.1.0] - 2026-12-09
 

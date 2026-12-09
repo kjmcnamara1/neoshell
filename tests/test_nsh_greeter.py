@@ -20,7 +20,7 @@ loader.exec_module(G)
 
 
 class TomlDump(unittest.TestCase):
-    def test_roundtrip(self):
+    def test_roundtrip(self) -> None:
         tables = {
             "": {"mode": "dark", "n": 3, "f": 0.5, "b": True},
             "keys.normal": {"down": ["j", "Down"], "Ctrl+x": ['a "q"']},
@@ -34,7 +34,7 @@ class TomlDump(unittest.TestCase):
 
 
 class Sync(unittest.TestCase):
-    def run_sync(self, home, *extra):
+    def run_sync(self, home: Path, *extra: str) -> subprocess.CompletedProcess[str]:
         env = dict(
             os.environ,
             HOME=str(home),
@@ -49,7 +49,7 @@ class Sync(unittest.TestCase):
             [str(HELPER), "sync", *extra], capture_output=True, text=True, env=env, check=False
         )
 
-    def test_sync_writes_readable_tree(self):
+    def test_sync_writes_readable_tree(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             (home / "cfg").mkdir()
@@ -60,6 +60,9 @@ class Sync(unittest.TestCase):
             (home / "state" / "state.json").write_text(json.dumps({"wallpaper": {"DP-1": str(wp)}}))
             (home / ".face").write_bytes(b"face")
             (home / "outputs.kdl").write_text('output "DP-1" { scale 1.5; }\n')
+            umbriel = home / ".config" / "umbriel" / "neoshell"
+            umbriel.mkdir(parents=True)
+            (umbriel / "outputs.toml").write_text('[output."DP-1"]\n  scale = 1.5\n')
             out = home / "sync"
             r = self.run_sync(home, "--dir", str(out))
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -75,6 +78,7 @@ class Sync(unittest.TestCase):
             self.assertEqual((out / "faces" / "tester").read_bytes(), b"face")
             self.assertEqual((out / "wallpaper.png").read_bytes(), b"\x89PNG fake")
             self.assertIn("scale 1.5", (out / "outputs.kdl").read_text())
+            self.assertIn("scale = 1.5", (out / "outputs.toml").read_text())
             self.assertEqual((out / "config.toml").stat().st_mode & 0o777, 0o644)
             # the greeter's own config resolves with no warnings
             env = dict(os.environ, NEOSHELL_CONFIG_DIR=str(out))
@@ -91,7 +95,7 @@ class Sync(unittest.TestCase):
             self.assertEqual(res["warnings"], [])
             self.assertEqual(res["theme"]["dir"], str(out / "themes" / "synced"))
 
-    def test_dry_run_writes_nothing(self):
+    def test_dry_run_writes_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             out = home / "sync"
@@ -100,7 +104,7 @@ class Sync(unittest.TestCase):
             self.assertIn("would write", r.stdout)
             self.assertFalse(out.exists())
 
-    def test_unwritable_dir_fails(self):
+    def test_unwritable_dir_fails(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             out = home / "ro"

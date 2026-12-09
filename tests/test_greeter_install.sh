@@ -31,10 +31,23 @@ export NEOSHELL_GREETD_CONFIG=$tmp/config.toml NEOSHELL_GREETER_ETC=$tmp/etc \
 
 # dry run: prints the swap, writes nothing
 before=$(find "$tmp" | sort)
-out=$(SUDO_USER=$USER "$repo/greeter/install.sh" --dry-run 2>&1)
-want='set [default_session] command = "niri -c '"$tmp"'/etc/niri.kdl"'
-check "dry-run prints the command swap" grep -qF "$want" <<<"$out"
+for c in niri umbriel; do
+    command -v $c >/dev/null || continue
+    out=$(SUDO_USER=$USER "$repo/greeter/install.sh" $c --dry-run 2>&1)
+    want='set [default_session] command = "'$c' -c '"$tmp"'/etc/'$c'.'
+    check "dry-run $c prints the command swap" grep -qF "$want" <<<"$out"
+done
+if command -v umbriel >/dev/null; then
+    out=$(SUDO_USER=$USER "$repo/greeter/install.sh" --dry-run 2>&1)
+    check "dry-run defaults to umbriel when installed" grep -qF 'command = "umbriel -c' <<<"$out"
+fi
 check "dry-run writes nothing" test "$(find "$tmp" | sort)" = "$before"
+# a PATH with every tool install.sh needs except the compositors
+mkdir -p "$tmp/bin"
+for t in dirname realpath date id sed head cat; do ln -s "$(command -v $t)" "$tmp/bin/$t"; done
+out=$(SUDO_USER=$USER PATH="$tmp/bin" "$BASH" "$repo/greeter/install.sh" umbriel --dry-run 2>&1)
+check "refuses a compositor that is not installed" grep -qx 'umbriel is not installed' <<<"$out"
+rm -rf "${tmp:?}/bin"
 
 # rollback restores the saved command (non-root test mode, scratch paths)
 mkdir -p "$tmp/etc"
@@ -55,6 +68,9 @@ echo '// placeholder' >"$tmp/outputs.kdl"
 sed "s|/var/lib/neoshell-greeter/outputs.kdl|$tmp/outputs.kdl|" "$repo/greeter/niri.kdl" >"$tmp/niri.kdl"
 if command -v niri >/dev/null; then
     check "greeter/niri.kdl validates" niri validate -c "$tmp/niri.kdl"
+fi
+if command -v umbriel >/dev/null; then
+    check "greeter/umbriel.toml validates" umbriel config validate -c "$repo/greeter/umbriel.toml"
 fi
 check "pam file includes login" grep -q '^auth[[:space:]]*include[[:space:]]*login' "$repo/greeter/pam-neoshell"
 

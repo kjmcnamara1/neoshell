@@ -39,7 +39,7 @@ optdepends=(
   'mise: mise tool updates'
   'tailscale: Tailscale'
   'proton-vpn-cli: Proton VPN'
-  'greetd: login greeter (sudo /usr/share/neoshell/greeter/install.sh)'
+  'greetd: login greeter (nsh greeter install [niri|umbriel])'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP')

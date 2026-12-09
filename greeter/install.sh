@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Install the neoshell greeter + lockscreen PAM file (spec §8.11). Needs root:
-#   sudo greeter/install.sh --dry-run    print every change, touch nothing
-#   sudo greeter/install.sh              install (backs up everything it replaces)
+#   sudo greeter/install.sh [niri|umbriel] [--dry-run]
+#                                        install (backs up everything it replaces); the
+#                                        compositor the greeter runs in defaults to umbriel
+#                                        when it is installed, else niri. --dry-run prints
+#                                        every change and touches nothing.
 #   sudo greeter/install.sh --rollback   restore the previous greetd command
 # Changes, each printed before it happens:
 #   /usr/share/neoshell/{shell,helpers,themes}   copy of this tree (greeter runs it), unless
 #                                                the neoshell package installed it
-#   /etc/greetd/neoshell/niri.kdl                greeter/niri.kdl (checked with niri validate)
+#   /etc/greetd/neoshell/niri.kdl                greeter/niri.kdl (checked with niri validate), or
+#   /etc/greetd/neoshell/umbriel.toml            greeter/umbriel.toml (umbriel config validate)
 #   /etc/pam.d/neoshell                          greeter/pam-neoshell (lockscreen PAM)
 #   /var/lib/neoshell-greeter                    owned by you (`nsh greeter sync` writes it)
 #   /var/cache/neoshell-greeter                  owned by the greeter user (last user/session)
@@ -18,13 +22,14 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
-dry=0 rollback=0
+dry=0 rollback=0 compositor=""
 for a in "$@"; do
     case "$a" in
+    niri | umbriel) compositor=$a ;;
     --dry-run) dry=1 ;;
     --rollback) rollback=1 ;;
     -h | --help)
-        sed -n '2,19p' "$0"
+        sed -n '2,21p' "$0"
         exit 0
         ;;
     *)
@@ -42,7 +47,14 @@ lib_dir=${NEOSHELL_GREETER_LIB:-/var/lib/neoshell-greeter}
 cache_dir=${NEOSHELL_GREETER_CACHE:-/var/cache/neoshell-greeter}
 backup_dir=${NEOSHELL_GREETER_BACKUP:-/var/backups/neoshell-greeter}/$(date +%Y%m%d-%H%M%S)
 owner=${SUDO_USER:-}
-new_cmd="niri -c $etc_dir/niri.kdl"
+if [ -z "$compositor" ]; then
+    if command -v umbriel >/dev/null; then compositor=umbriel; else compositor=niri; fi
+fi
+case $compositor in
+niri) greeter_cfg=niri.kdl validate=(niri validate -c) ;;
+umbriel) greeter_cfg=umbriel.toml validate=(umbriel config validate -c) ;;
+esac
+new_cmd="$compositor -c $etc_dir/$greeter_cfg"
 
 say() { printf '%s %s\n' "$([ $dry = 1 ] && echo '[dry-run]' || echo '>>')" "$*"; }
 run() {
@@ -82,6 +94,11 @@ swap_command() { # TOML value (already quoted)
     chmod --reference="$greetd_cfg" "$tmp"
     mv "$tmp" "$greetd_cfg"
 }
+
+if [ $rollback = 0 ] && ! command -v "$compositor" >/dev/null; then
+    echo "$compositor is not installed" >&2
+    exit 1
+fi
 
 if [ $rollback = 1 ]; then
     if [ -f "$etc_dir/previous-command" ]; then
@@ -132,12 +149,13 @@ if [ ! -e "$lib_dir/outputs.kdl" ]; then
 fi
 run install -d -m 0700 -o "$greeter_user" "$cache_dir"
 
-# 3. greeter niri config, validated before greetd can use it
-backup "$etc_dir/niri.kdl"
-run install -D -m 0644 "$repo/greeter/niri.kdl" "$etc_dir/niri.kdl"
+# 3. greeter compositor config, validated before greetd can use it
+say "greeter compositor: $compositor"
+backup "$etc_dir/$greeter_cfg"
+run install -D -m 0644 "$repo/greeter/$greeter_cfg" "$etc_dir/$greeter_cfg"
 if [ $dry = 0 ]; then
-    niri validate -c "$etc_dir/niri.kdl" || {
-        echo "niri validate failed; greetd config untouched" >&2
+    "${validate[@]}" "$etc_dir/$greeter_cfg" || {
+        echo "$compositor config validation failed; greetd config untouched" >&2
         exit 1
     }
 fi
@@ -150,10 +168,16 @@ run install -D -m 0644 "$repo/greeter/pam-neoshell" "$pam_file"
 if [ "$current_cmd" = "\"$new_cmd\"" ]; then
     say "greetd already runs the neoshell greeter"
 else
-    run cp -a "$greetd_cfg" "$greetd_cfg.bak"
     backup "$greetd_cfg"
-    say "save previous command to $etc_dir/previous-command: $current_cmd"
-    [ $dry = 1 ] || printf '%s\n' "$current_cmd" >"$etc_dir/previous-command"
+    # Switching compositor keeps the pre-neoshell command as the rollback target.
+    case $current_cmd in
+    *"$etc_dir/"*) say "switch the greeter from: $current_cmd" ;;
+    *)
+        run cp -a "$greetd_cfg" "$greetd_cfg.bak"
+        say "save previous command to $etc_dir/previous-command: $current_cmd"
+        [ $dry = 1 ] || printf '%s\n' "$current_cmd" >"$etc_dir/previous-command"
+        ;;
+    esac
     swap_command "\"$new_cmd\""
 fi
 
