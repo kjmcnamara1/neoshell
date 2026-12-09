@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 REPO = Path(__file__).resolve().parent.parent
 # name -> (template file, default target)
@@ -51,6 +51,15 @@ PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
 class RenderError(Exception):
     pass
+
+
+def as_map(v: object) -> dict[str, Any]:
+    """A JSON table, or {}: isinstance alone would narrow Any to Unknown elements."""
+    return cast("dict[str, Any]", v) if isinstance(v, dict) else {}
+
+
+def as_list(v: object) -> list[Any]:
+    return cast("list[Any]", v) if isinstance(v, list) else []
 
 
 def tokens_of(theme: dict[str, Any]) -> dict[str, str]:
@@ -135,12 +144,12 @@ def main() -> int:
     except RenderError as e:
         print(f"nsh-theme-render: {e}", file=sys.stderr)
         return 1
-    theme_cfg = data["config"].get("theme", {})
-    tokens = tokens_of(data["theme"])
-    overrides = Path(data["theme"].get("dir", "/nonexistent")) / "overrides"
-    targets = theme_cfg.get("targets", {}) or {}
+    theming = as_map(as_map(data.get("config")).get("theme"))
+    tokens = tokens_of(as_map(data.get("theme")))
+    overrides = Path(str(as_map(data.get("theme")).get("dir", "/nonexistent"))) / "overrides"
+    targets = as_map(theming.get("targets"))
     failed = False
-    for name in theme_cfg.get("apply", []) or []:
+    for name in as_list(theming.get("apply")):
         if name not in TEMPLATES:
             print(f"FAIL {name}: unknown template (known: {', '.join(TEMPLATES)})")
             failed = True

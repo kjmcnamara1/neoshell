@@ -32,10 +32,10 @@ class KdlError(Exception):
 
 
 class Node:
-    __slots__ = ("args", "children", "name", "props")
+    __slots__: tuple[str, ...] = ("args", "children", "name", "props")
 
     def __init__(self, name: str) -> None:
-        self.name = name
+        self.name: str = name
         self.args: list[KdlVal] = []
         self.props: dict[str, KdlVal] = {}
         self.children: list[Node] = []
@@ -43,8 +43,8 @@ class Node:
 
 class Parser:
     def __init__(self, text: str) -> None:
-        self.s = text
-        self.i = 0
+        self.s: str = text
+        self.i: int = 0
 
     def error(self, msg: str) -> KdlError:
         line = self.s.count("\n", 0, self.i) + 1

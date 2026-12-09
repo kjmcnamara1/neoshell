@@ -75,6 +75,10 @@ def session_path() -> str:
     return m.group(1) if m else ""
 
 
+def exit_on_signal(*_args: object) -> None:
+    sys.exit(0)
+
+
 def die_with_parent() -> None:
     """SIGTERM this process when the shell that started it dies."""
     try:
@@ -82,7 +86,7 @@ def die_with_parent() -> None:
         libc.prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
     except OSError, AttributeError:
         pass
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGTERM, exit_on_signal)
 
 
 def emit(word: str) -> None:

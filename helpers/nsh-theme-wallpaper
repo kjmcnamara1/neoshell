@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 # neoshell token -> M3 role. ok/warn have no M3 role: fixed per mode.
 ROLE_MAP = {
@@ -42,10 +42,16 @@ class ThemeError(Exception):
     pass
 
 
+def as_map(v: object) -> dict[str, Any]:
+    """A JSON table, or {}: isinstance alone would narrow Any to Unknown elements."""
+    return cast("dict[str, Any]", v) if isinstance(v, dict) else {}
+
+
 def role_colour(colors: dict[str, Any], role: str, mode: str) -> str:
     v = colors.get(role)
-    if isinstance(v, dict):  # matugen 4: {"dark": {"color": ..}, "light": .., "default": ..}
-        v = (v.get(mode) or v.get("default") or {}).get("color")
+    by_mode = as_map(v)  # matugen 4: {"dark": {"color": ..}, "light": .., "default": ..}
+    if by_mode:
+        v = as_map(by_mode.get(mode) or by_mode.get("default")).get("color")
     if not isinstance(v, str) or not v.startswith("#"):
         raise ThemeError(f"matugen output has no usable '{role}' colour")
     return v.upper()
@@ -53,8 +59,8 @@ def role_colour(colors: dict[str, Any], role: str, mode: str) -> str:
 
 def map_roles(matugen: dict[str, Any], mode: str) -> dict[str, str]:
     """Pure: matugen JSON -> {token: '#RRGGBB', mode}."""
-    colors = matugen.get("colors")
-    if not isinstance(colors, dict):
+    colors = as_map(matugen.get("colors"))
+    if not isinstance(matugen.get("colors"), dict):
         raise ThemeError("matugen output has no 'colors' table")
     out = {tok: role_colour(colors, role, mode) for tok, role in ROLE_MAP.items()}
     out.update(FIXED[mode])

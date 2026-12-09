@@ -57,6 +57,16 @@ py=$(grep -rlE '^#!/usr/bin/env python3' bin helpers 2>/dev/null || true)
 ruff check $py tests
 '''
 
+[tasks.typecheck]
+description = "ty + basedpyright over the python helpers (extensionless ones too) and tests"
+run = '''
+set -eu
+# The helpers have no .py suffix, so both tools only see them when named here.
+py=$(grep -rlE '^#!/usr/bin/env python3' bin helpers tests dev 2>/dev/null || true)
+basedpyright $py tests
+ty check tests $py
+'''
+
 [tasks.fmt]
 description = "Format QML, shell, python and markdown in place"
 run = '''
@@ -93,8 +103,8 @@ if [ -d tests/qml ]; then QT_QPA_PLATFORM=offscreen "$QT_BIN/qmltestrunner" -inp
 '''
 
 [tasks.check]
-description = "Everything CI-like: lint + test + niri template validation"
-depends = ["lint", "test", "check:niri"]
+description = "Everything CI-like: lint + typecheck + test + niri template validation"
+depends = ["lint", "typecheck", "test", "check:niri"]
 
 [tasks.doctor]
 description = "Check system deps, DMS ownership conflicts, config validity"

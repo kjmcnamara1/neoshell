@@ -14,7 +14,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 REPO = Path(__file__).resolve().parent.parent
 FALLBACK_THEME = "onenord"
@@ -80,6 +80,15 @@ def cache_dir() -> Path:
     return Path(base) / "neoshell"
 
 
+def as_table(v: object) -> dict[str, Any] | None:
+    """A TOML/JSON table; isinstance alone would narrow Any to Unknown elements."""
+    return cast("dict[str, Any]", v) if isinstance(v, dict) else None
+
+
+def as_list(v: object) -> list[Any] | None:
+    return cast("list[Any]", v) if isinstance(v, list) else None
+
+
 def load_toml(path: Path, required: bool) -> dict[str, Any]:
     try:
         text = path.read_text(encoding="utf-8")
@@ -103,10 +112,19 @@ def load_toml(path: Path, required: bool) -> dict[str, Any]:
         raise ConfigError(f"{path}:{line}:{col}: {msg}")
 
 
-def type_name(v: Any) -> str:
-    return {bool: "bool", int: "int", float: "float", str: "string", list: "array", dict: "table"}.get(
-        type(v), type(v).__name__
-    )
+TYPE_NAMES: dict[type[Any], str] = {
+    bool: "bool",
+    int: "int",
+    float: "float",
+    str: "string",
+    list: "array",
+    dict: "table",
+}
+
+
+def type_name(v: object) -> str:
+    t = type(v)
+    return TYPE_NAMES.get(t, t.__name__)
 
 
 def compatible(default: Any, value: Any) -> bool:
@@ -125,14 +143,16 @@ def merge(default: dict[str, Any], user: dict[str, Any], path: str, warnings: li
             warnings.append(f"unknown option {kp}")
             out[key] = value
             continue
-        d = default[key]
-        if isinstance(d, dict):
-            if not isinstance(value, dict):
+        raw = default[key]
+        d = as_table(raw)
+        table = as_table(value)
+        if d is not None:
+            if table is None:
                 raise ConfigError(f"{kp}: expected table, got {type_name(value)}")
             # Free-form tables (empty in defaults) accept anything.
-            out[key] = merge(d, value, kp, warnings) if d else value
-        elif not compatible(d, value):
-            raise ConfigError(f"{kp}: expected {type_name(d)}, got {type_name(value)}")
+            out[key] = merge(d, table, kp, warnings) if d else value
+        elif not compatible(raw, value):
+            raise ConfigError(f"{kp}: expected {type_name(raw)}, got {type_name(value)}")
         else:
             out[key] = value
     return out
@@ -158,10 +178,11 @@ def chord_error(chord: str) -> str | None:
 
 
 def validate_keys(keys: dict[str, Any]) -> None:
-    for mode, table in keys.items():
-        for action, specs in table.items():
+    for mode, raw_table in keys.items():
+        for action, raw_specs in (as_table(raw_table) or {}).items():
             kp = f"keys.{mode}.{action}"
-            if not isinstance(specs, list) or not all(isinstance(x, str) and x.strip() for x in specs):
+            specs = as_list(raw_specs)
+            if specs is None or not all(isinstance(x, str) and x.strip() for x in specs):
                 raise ConfigError(f"{kp}: expected a list of key spec strings")
             for spec in specs:
                 for chord in spec.split():
@@ -249,12 +270,12 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     if args.from_wallpaper:
         overlay_wallpaper_colours(theme, dirs, warnings)
     for table in THEME_TABLES:
-        override = theme.get(table, {})
-        if not isinstance(override, dict):
+        override = as_table(theme.get(table, {}))
+        if override is None:
             raise ConfigError(
-                f"{theme['dir']}/theme.toml: {table}: expected table, got {type_name(override)}"
+                f"{theme['dir']}/theme.toml: {table}: expected table, got {type_name(theme.get(table))}"
             )
-        theme[table] = merge(config.get(table, {}), override, table, warnings)
+        theme[table] = merge(as_table(config.get(table)) or {}, override, table, warnings)
     return {"ok": True, "config": config, "theme": theme, "themes": list_themes(dirs), "warnings": warnings}
 
 

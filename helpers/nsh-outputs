@@ -42,7 +42,7 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 type OutputDict = dict[str, Any]
 type ProfileMap = dict[str, list[OutputDict]]
@@ -67,6 +67,15 @@ class OutputsError(Exception):
     pass
 
 
+def as_map(v: object) -> dict[str, Any]:
+    """A JSON table, or {}: isinstance alone would narrow Any to Unknown elements."""
+    return cast("dict[str, Any]", v) if isinstance(v, dict) else {}
+
+
+def as_list(v: object) -> list[Any]:
+    return cast("list[Any]", v) if isinstance(v, list) else []
+
+
 def state_file() -> Path:
     base = os.environ.get("NEOSHELL_STATE_DIR") or os.path.join(
         os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "neoshell"
@@ -89,7 +98,7 @@ def from_niri(outputs: dict[str, OutputDict]) -> list[OutputDict]:
     """Pure: `niri msg --json outputs` -> profile outputs (sorted by id)."""
     out: list[OutputDict] = []
     for o in outputs.values():
-        modes, cur, log = o.get("modes") or [], o.get("current_mode"), o.get("logical")
+        modes, cur, log = as_list(o.get("modes")), o.get("current_mode"), as_map(o.get("logical"))
         mode = ""
         if cur is not None and 0 <= cur < len(modes):
             m = modes[cur]
@@ -101,7 +110,7 @@ def from_niri(outputs: dict[str, OutputDict]) -> list[OutputDict]:
                 "make": o.get("make") or "",
                 "model": o.get("model") or "",
                 "serial": o.get("serial") or "",
-                "enabled": log is not None,
+                "enabled": bool(log),
                 "mode": mode,
                 "scale": float(log["scale"]) if log else 1.0,
                 "position": [int(log["x"]), int(log["y"])] if log else [0, 0],
@@ -128,9 +137,9 @@ def from_umbriel(outputs: list[OutputDict]) -> list[OutputDict]:
         ident = o.get("config_name") or o["name"]
         oid = o["name"] if ident in taken else ident
         taken.add(ident)
-        modes = o.get("modes") or []
-        cur = next((m for m in modes if m.get("current")), None)
-        size = o.get("logical_size") or {}
+        modes = as_list(o.get("modes"))
+        cur = next((m for m in modes if as_map(m).get("current")), None)
+        size = as_map(o.get("logical_size"))
         out.append(
             {
                 "id": oid,
@@ -141,7 +150,7 @@ def from_umbriel(outputs: list[OutputDict]) -> list[OutputDict]:
                 "enabled": bool(o.get("enabled")),
                 "mode": f"{cur['width']}x{cur['height']}@{fmt_refresh(cur['refresh_mhz'])}" if cur else "",
                 "scale": float(o.get("scale") or 1.0),
-                "position": [int(o["position"]["x"]), int(o["position"]["y"])],
+                "position": [int(as_map(o["position"])["x"]), int(as_map(o["position"])["y"])],
                 "size": [int(size.get("width", 0)), int(size.get("height", 0))],
                 "transform": o.get("transform") or "normal",
                 "vrr": bool(o.get("adaptive_sync")),
@@ -166,16 +175,17 @@ def clean(o: OutputDict) -> OutputDict:
 
 
 def check_output(o: Any, where: str) -> OutputDict:
-    if not isinstance(o, dict) or not isinstance(o.get("id"), str) or not o["id"]:
+    out = as_map(o)
+    if not isinstance(out.get("id"), str) or not out["id"]:
         raise OutputsError(f"{where}: each output needs a string `id`")
-    if "transform" in o and o["transform"] not in KDL_TRANSFORMS:
-        raise OutputsError(f"{where}: unknown transform {o['transform']!r}")
-    pos = o.get("position", [0, 0])
-    if not (isinstance(pos, list) and len(pos) == 2 and all(isinstance(v, int) for v in pos)):
+    if "transform" in out and out["transform"] not in KDL_TRANSFORMS:
+        raise OutputsError(f"{where}: unknown transform {out['transform']!r}")
+    pos = as_list(out.get("position", [0, 0]))
+    if len(pos) != 2 or not all(isinstance(v, int) for v in pos):
         raise OutputsError(f"{where}: position must be [x, y] integers")
-    if not isinstance(o.get("focus", False), bool):
+    if not isinstance(out.get("focus", False), bool):
         raise OutputsError(f"{where}: focus must be true or false")
-    return o
+    return out
 
 
 def kdl_str(s: str) -> str:
@@ -235,13 +245,13 @@ def toml_value(v: Any) -> str:
     if isinstance(v, (int, float)):
         return repr(v)
     if isinstance(v, list):
-        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+        return "[" + ", ".join(toml_value(x) for x in cast("list[Any]", v)) + "]"
     return json.dumps(str(v))  # a JSON string is a valid TOML basic string
 
 
 def toml_profiles(profiles: ProfileMap, prefix: str) -> str:
     """Pure: {name: [outputs]} -> TOML with [[<prefix>.<name>.outputs]] tables."""
-    chunks = []
+    chunks: list[str] = []
     for name in sorted(profiles):
         for o in profiles[name]:
             body = "\n".join(f"{k} = {toml_value(o[k])}" for k in PROFILE_KEYS if k in o)
@@ -309,11 +319,11 @@ def load_config() -> dict[str, Any]:
 
 def profiles_from(table: dict[str, Any], where: str) -> ProfileMap:
     out: ProfileMap = {}
-    for name, p in (table or {}).items():
-        outs = p.get("outputs") if isinstance(p, dict) else None
+    for name, raw in table.items():
+        outs = as_map(raw).get("outputs")
         if not isinstance(outs, list):
             raise OutputsError(f"{where} profile {name!r}: needs `outputs = [...]`")
-        out[name] = [check_output(o, f"{where} profile {name!r}") for o in outs]
+        out[name] = [check_output(o, f"{where} profile {name!r}") for o in cast("list[Any]", outs)]
     return out
 
 
@@ -333,7 +343,7 @@ def write_state(profiles: ProfileMap) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = (
         "# Monitor profiles saved by neoshell (nsh outputs save). Config\n"
-        "# [outputs.profiles.<name>] wins over a profile of the same name here.\n\n"
+        + "# [outputs.profiles.<name>] wins over a profile of the same name here.\n\n"
         + toml_profiles(profiles, "profiles")
     )
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".outputs-", suffix=".toml")
@@ -509,7 +519,7 @@ def run(args: argparse.Namespace) -> dict[str, Any] | str:
                 raise OutputsError(f"--outputs-json: {e}") from e
             if not isinstance(given, list):
                 raise OutputsError("--outputs-json: expected a list of outputs")
-            outs = [clean(check_output(o, "--outputs-json")) for o in given]
+            outs = [clean(check_output(o, "--outputs-json")) for o in cast("list[Any]", given)]
         else:
             outs = [clean(o) for o in current_outputs(args)]
         if source.get(name) == "config":

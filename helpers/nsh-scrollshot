@@ -70,7 +70,7 @@ class Stitcher:
         self.footer: list[bytes] = []
         self.top: int | None = None
         self.bottom: int | None = None
-        self.frames = 0
+        self.frames: int = 0
 
     def feed(self, rows: list[bytes]) -> None:
         self.frames += 1

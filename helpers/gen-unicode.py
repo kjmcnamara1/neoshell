@@ -14,8 +14,11 @@ names in UnicodeData.txt, so they are left out.
 import json
 import sys
 import urllib.request
-from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 REPO = Path(__file__).resolve().parent.parent
 UCD = "https://www.unicode.org/Public/UCD/latest/ucd/UnicodeData.txt"
