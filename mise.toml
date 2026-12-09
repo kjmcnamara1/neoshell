@@ -1,6 +1,10 @@
 # neoshell dev tooling. `mise trust && mise install` once; `mise tasks` lists tasks.
 # Runtime packages (pacman/AUR) are the table in bin/nsh (deps_table): `mise run doctor` checks them.
 
+[hooks]
+# Conventional Commits check (dev/git-hooks/commit-msg)
+postinstall = "git config core.hooksPath dev/git-hooks"
+
 [tools]
 shellcheck = "0.11.0"
 shfmt = "3.15.0"
@@ -100,7 +104,7 @@ run = "bin/nsh doctor"
 description = "Write the systemd user unit for this checkout; does not enable it"
 run = "bin/nsh install user"
 [tasks.release]
-description = "Release vX.Y.Z: shell/VERSION + PKGBUILD pkgver, commit, tag, push, GitHub release (the AUR workflow publishes it)"
+description = "Release vX.Y.Z: stamp CHANGELOG.md, shell/VERSION + PKGBUILD pkgver, commit, tag, push, GitHub release (the AUR workflow publishes it)"
 usage = 'arg "<version>" help="x.y.z"'
 depends = ["check"]
 run = '''
@@ -109,12 +113,17 @@ v=${usage_version#v}
 echo "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "version must be x.y.z" >&2; exit 1; }
 [ "$(git branch --show-current)" = main ] || { echo "release from main" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "working tree not clean" >&2; exit 1; }
+notes=$(awk '/^## \[Unreleased\]/ { on = 1; next } /^## \[/ { on = 0 } on' CHANGELOG.md)
+printf '%s' "$notes" | grep -q '[^[:space:]]' || { echo "CHANGELOG.md has nothing under [Unreleased]" >&2; exit 1; }
+prev=$(git describe --tags --abbrev=0)
+sed -i -e "s/^## \[Unreleased\]/&\n\n## [$v] - $(date +%F)/" \
+    -e "s|^\[Unreleased\]: .*|[Unreleased]: https://github.com/kjmcnamara1/neoshell/compare/v$v...HEAD\n[$v]: https://github.com/kjmcnamara1/neoshell/compare/$prev...v$v|" CHANGELOG.md
 echo "$v" >shell/VERSION
 sed -i -e "s/^pkgver=.*/pkgver=$v/" -e "s/^pkgrel=.*/pkgrel=1/" packaging/aur/neoshell/PKGBUILD
-git commit -qm "chore: release v$v" shell/VERSION packaging/aur/neoshell/PKGBUILD
+git commit -qm "chore: release v$v" shell/VERSION packaging/aur/neoshell/PKGBUILD CHANGELOG.md
 git tag -a "v$v" -m "v$v"
 git push origin main "v$v"
-gh release create "v$v" --verify-tag --generate-notes
+printf '%s\n' "$notes" | gh release create "v$v" --verify-tag --notes-file -
 '''
 
 # install:greeter is deliberately not a task: greeter/install.sh needs sudo and the owner's OK.

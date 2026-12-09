@@ -27,7 +27,8 @@ glass. Greeter: `sudo /usr/share/neoshell/greeter/install.sh --dry-run`, then wi
 - Design and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`
 - Contributor/agent notes: `AGENTS.md`
 - Dev: `mise trust && mise install`, then `mise run check`, `mise run run` (stop the packaged
-  instance first). Release: `mise run release x.y.z` (tag, GitHub release, AUR via `.github/workflows/aur.yml`)
+  instance first). Commits: Conventional Commits (enforced by a `commit-msg` hook). Changes: `CHANGELOG.md`.
+  Release: `mise run release x.y.z` (tag, GitHub release, AUR via `.github/workflows/aur.yml`)
 - Config: `~/.config/neoshell/config.toml` (every option: `docs/config.md`, generated from `shell/config/defaults.toml`)
 - CLI and IPC: `docs/cli.md` (every `nsh` subcommand and IPC function)
 
