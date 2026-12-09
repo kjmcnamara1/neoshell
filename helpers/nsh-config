@@ -14,6 +14,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 FALLBACK_THEME = "onenord"
@@ -79,7 +80,7 @@ def cache_dir() -> Path:
     return Path(base) / "neoshell"
 
 
-def load_toml(path: Path, required: bool) -> dict:
+def load_toml(path: Path, required: bool) -> dict[str, Any]:
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -102,13 +103,13 @@ def load_toml(path: Path, required: bool) -> dict:
         raise ConfigError(f"{path}:{line}:{col}: {msg}")
 
 
-def type_name(v) -> str:
+def type_name(v: Any) -> str:
     return {bool: "bool", int: "int", float: "float", str: "string", list: "array", dict: "table"}.get(
         type(v), type(v).__name__
     )
 
 
-def compatible(default, value) -> bool:
+def compatible(default: Any, value: Any) -> bool:
     if isinstance(default, bool) or isinstance(value, bool):
         return isinstance(default, bool) and isinstance(value, bool)
     if isinstance(default, float):
@@ -116,7 +117,7 @@ def compatible(default, value) -> bool:
     return type(default) is type(value)
 
 
-def merge(default: dict, user: dict, path: str, warnings: list) -> dict:
+def merge(default: dict[str, Any], user: dict[str, Any], path: str, warnings: list[str]) -> dict[str, Any]:
     out = dict(default)
     for key, value in user.items():
         kp = f"{path}.{key}" if path else key
@@ -156,7 +157,7 @@ def chord_error(chord: str) -> str | None:
     return None
 
 
-def validate_keys(keys: dict) -> None:
+def validate_keys(keys: dict[str, Any]) -> None:
     for mode, table in keys.items():
         for action, specs in table.items():
             kp = f"keys.{mode}.{action}"
@@ -178,14 +179,14 @@ def find_theme(name: str, dirs: list[Path]) -> Path | None:
 
 
 def list_themes(dirs: list[Path]) -> list[str]:
-    names = set()
+    names: set[str] = set()
     for d in dirs:
         if d.is_dir():
             names.update(c.name for c in d.iterdir() if (c / "theme.toml").is_file())
     return sorted(names)
 
 
-def overlay_wallpaper_colours(theme: dict, dirs: list[Path], warnings: list) -> None:
+def overlay_wallpaper_colours(theme: dict[str, Any], dirs: list[Path], warnings: list[str]) -> None:
     """From-wallpaper mode: the generated `wallpaper` theme supplies colours and
     mode; the named theme keeps everything else (glass, font, dir/backgrounds)."""
     f = find_theme(WALLPAPER_THEME, dirs)
@@ -206,7 +207,7 @@ def overlay_wallpaper_colours(theme: dict, dirs: list[Path], warnings: list) -> 
     theme["fromWallpaper"] = True
 
 
-def resolve_theme(name: str, dirs: list[Path], warnings: list) -> dict:
+def resolve_theme(name: str, dirs: list[Path], warnings: list[str]) -> dict[str, Any]:
     f = find_theme(name, dirs)
     if f is None:
         warnings.append(f"theme '{name}' not found, using {FALLBACK_THEME}")
@@ -228,7 +229,7 @@ def resolve_theme(name: str, dirs: list[Path], warnings: list) -> dict:
     return theme
 
 
-def build(args) -> dict:
+def build(args: argparse.Namespace) -> dict[str, Any]:
     warnings: list[str] = []
     defaults = load_toml(Path(args.defaults), required=True)
     user_path = Path(args.user) if args.user else config_dir() / "config.toml"

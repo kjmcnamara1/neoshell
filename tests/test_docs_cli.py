@@ -7,8 +7,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 
-def ipc_functions():
-    out = set()
+def ipc_functions() -> set[tuple[str, str]]:
+    out: set[tuple[str, str]] = set()
     for f in (REPO / "shell").rglob("*.qml"):
         s = f.read_text()
         for m in re.finditer(r"IpcHandler\s*\{", s):
@@ -25,9 +25,9 @@ def ipc_functions():
 
 
 class DocsCli(unittest.TestCase):
-    def test_every_ipc_function_documented(self):
+    def test_every_ipc_function_documented(self) -> None:
         doc = (REPO / "docs" / "cli.md").read_text()
-        missing = []
+        missing: list[str] = []
         for target, name in sorted(ipc_functions()):
             # "nsh target name" or a "/ name" continuation in the same row
             row = re.search(rf"`nsh {re.escape(target)} [^\n]*", doc)

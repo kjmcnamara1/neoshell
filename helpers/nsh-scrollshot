@@ -20,9 +20,10 @@ PROBE = 24  # body rows matched between frames
 MAX_ROWS = 32000  # stop growing past this (memory, viewer limits)
 
 
-def parse_ppm(data):
+def parse_ppm(data: bytes) -> tuple[int, int, list[bytes]]:
     """P6 PPM bytes -> (width, height, [row bytes])."""
-    fields, i = [], 0
+    fields: list[bytes] = []
+    i = 0
     while len(fields) < 4:
         while data[i : i + 1].isspace():
             i += 1
@@ -42,8 +43,8 @@ def parse_ppm(data):
     return w, h, [body[r * stride : (r + 1) * stride] for r in range(h)]
 
 
-def write_png(path, width, rows):
-    def chunk(kind, payload):
+def write_png(path: str, width: int, rows: list[bytes]) -> None:
+    def chunk(kind: bytes, payload: bytes) -> bytes:
         return (
             len(payload).to_bytes(4, "big") + kind + payload + zlib.crc32(kind + payload).to_bytes(4, "big")
         )
@@ -62,15 +63,16 @@ def write_png(path, width, rows):
 class Stitcher:
     """Feed frames (lists of row bytes, same size); result() gives all rows."""
 
-    def __init__(self):
-        self.header = []  # fixed top rows (from the first frame)
-        self.body = []  # stitched scrolling rows
-        self.prev = None
-        self.footer = []
-        self.top = self.bottom = None
+    def __init__(self) -> None:
+        self.header: list[bytes] = []  # fixed top rows (from the first frame)
+        self.body: list[bytes] = []  # stitched scrolling rows
+        self.prev: list[bytes] | None = None
+        self.footer: list[bytes] = []
+        self.top: int | None = None
+        self.bottom: int | None = None
         self.frames = 0
 
-    def feed(self, rows):
+    def feed(self, rows: list[bytes]) -> None:
         self.frames += 1
         if self.prev is None:
             self.prev = rows
@@ -111,18 +113,18 @@ class Stitcher:
         room = MAX_ROWS - len(self.body)
         self.body.extend(added[: max(0, room)])
 
-    def result(self):
+    def result(self) -> list[bytes]:
         return self.header + self.body + self.footer
 
 
-def grab(geom):
+def grab(geom: str) -> tuple[int, int, list[bytes]]:
     p = subprocess.run(["grim", "-t", "ppm", "-g", geom, "-"], capture_output=True, timeout=10, check=False)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.decode().strip() or "grim failed")
     return parse_ppm(p.stdout)
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2

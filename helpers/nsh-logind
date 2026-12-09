@@ -27,6 +27,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterable, Iterator
 
 DEST = "org.freedesktop.login1"
 LINE = re.compile(
@@ -35,7 +36,7 @@ LINE = re.compile(
 OBJPATH = re.compile(r"objectpath '([^']+)'")
 
 
-def parse(line, session):
+def parse(line: str, session: str) -> str | None:
     """One gdbus monitor line -> event word or None."""
     m = LINE.match(line.strip())
     if not m:
@@ -48,7 +49,7 @@ def parse(line, session):
     return None
 
 
-def gdbus_call(path, method, *args):
+def gdbus_call(path: str, method: str, *args: str) -> str:
     out = subprocess.run(
         ["gdbus", "call", "--system", "--dest", DEST, "--object-path", path, "--method", method, *args],
         capture_output=True,
@@ -58,7 +59,7 @@ def gdbus_call(path, method, *args):
     return out.stdout if out.returncode == 0 else ""
 
 
-def session_path():
+def session_path() -> str:
     sid = os.environ.get("XDG_SESSION_ID", "")
     out = ""
     if sid:
@@ -74,7 +75,7 @@ def session_path():
     return m.group(1) if m else ""
 
 
-def die_with_parent():
+def die_with_parent() -> None:
     """SIGTERM this process when the shell that started it dies."""
     try:
         libc = ctypes.CDLL(None, use_errno=True)
@@ -84,19 +85,20 @@ def die_with_parent():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 
 
-def emit(word):
+def emit(word: str) -> None:
     print(word, flush=True)
 
 
-def fake_lines(path):
+def fake_lines(path: str) -> Iterator[str]:
     while True:
         with open(path, encoding="utf-8") as f:
             yield from f
         time.sleep(0.2)
 
 
-def watch():
+def watch() -> int:
     fake = os.environ.get("NEOSHELL_LOGIND_FAKE", "")
+    lines: Iterable[str]
     if fake:
         session = os.environ.get("NEOSHELL_LOGIND_SESSION", "/fake/session")
         lines = fake_lines(fake)
@@ -110,6 +112,7 @@ def watch():
             stdout=subprocess.PIPE,
             text=True,
         )
+        assert proc.stdout is not None
         lines = proc.stdout
     try:
         for line in lines:
@@ -124,7 +127,7 @@ def watch():
     return 0 if proc is None else proc.wait()
 
 
-def inhibit():
+def inhibit() -> int:
     if os.environ.get("NEOSHELL_LOGIND_FAKE"):
         emit("inhibit fake")
         try:
@@ -149,7 +152,7 @@ def inhibit():
     return 1
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     die_with_parent()
     if argv[1:] == ["watch"]:
         return watch()

@@ -14,6 +14,7 @@ Only servers the account's tier can use and that are online; Secure Core routes
 import json
 import os
 import sys
+from typing import Any
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 CACHE = os.environ.get("NEOSHELL_VPN_CACHE") or os.path.expanduser("~/.cache/Proton/VPN/serverlist.json")
@@ -65,7 +66,7 @@ EXTRA = {
 }
 
 
-def main() -> dict:
+def main() -> dict[str, Any]:
     try:
         with open(CACHE, encoding="utf-8") as f:
             data = json.load(f)
@@ -78,7 +79,7 @@ def main() -> dict:
         names = {}
     names = {**EXTRA, **names}
     max_tier = data.get("MaxTier", 2)
-    tree: dict = {}
+    tree: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for s in data.get("LogicalServers", []):
         if s.get("Status") != 1 or s.get("Tier", 0) > max_tier:
             continue
@@ -93,7 +94,7 @@ def main() -> dict:
                 "tor": bool(s.get("Features", 0) & 2),
             }
         )
-    countries = []
+    countries: list[dict[str, Any]] = []
     for code, cities in tree.items():
         countries.append(
             {

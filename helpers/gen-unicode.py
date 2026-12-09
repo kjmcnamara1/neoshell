@@ -14,6 +14,7 @@ names in UnicodeData.txt, so they are left out.
 import json
 import sys
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -22,13 +23,13 @@ EMOJI = "https://www.unicode.org/Public/emoji/latest/emoji-test.txt"
 SKIP_CATEGORIES = {"Cc", "Cs", "Co", "Cn"}
 
 
-def fetch(url):
+def fetch(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": "neoshell-gen-unicode"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read().decode("utf-8")
 
 
-def emoji_entries(text):
+def emoji_entries(text: str) -> Iterator[list[str]]:
     subgroup = ""
     for line in text.splitlines():
         if line.startswith("# subgroup:"):
@@ -43,7 +44,7 @@ def emoji_entries(text):
         yield [char, name, subgroup]
 
 
-def ucd_entries(text):
+def ucd_entries(text: str) -> Iterator[list[str]]:
     for line in text.splitlines():
         fields = line.split(";")
         code, name, cat = fields[0], fields[1], fields[2]
@@ -52,9 +53,10 @@ def ucd_entries(text):
         yield [chr(int(code, 16)), name.lower()]
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     out = Path(argv[1]) if len(argv) > 1 else REPO / "shell" / "data" / "unicode.json"
-    entries, seen = [], set()
+    entries: list[list[str]] = []
+    seen: set[str] = set()
     for e in emoji_entries(fetch(EMOJI)):
         seen.add(e[0])
         entries.append(e)

@@ -16,7 +16,7 @@ import sys
 import time
 
 
-def state(leds_dir):
+def state(leds_dir: str) -> str:
     for path in glob.glob(os.path.join(leds_dir, "*::capslock", "brightness")):
         try:
             with open(path) as f:
@@ -27,7 +27,7 @@ def state(leds_dir):
     return "0"
 
 
-def main():
+def main() -> None:
     try:
         ctypes.CDLL(None).prctl(1, signal.SIGTERM)  # PR_SET_PDEATHSIG
     except OSError, AttributeError:

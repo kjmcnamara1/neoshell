@@ -22,11 +22,12 @@ import subprocess
 import sys
 import time
 import urllib.parse
+from typing import Any
 
 DEVICE_TYPES = ("ethernet", "wifi")
 
 
-def nmcli(*args, check=True, stdin=None, timeout=30):
+def nmcli(*args: str, check: bool = True, stdin: str | None = None, timeout: int = 30) -> str:
     p = subprocess.run(
         ["nmcli", *args], input=stdin, capture_output=True, text=True, timeout=timeout, check=False
     )
@@ -35,9 +36,10 @@ def nmcli(*args, check=True, stdin=None, timeout=30):
     return p.stdout
 
 
-def split_terse(line):
+def split_terse(line: str) -> list[str]:
     """nmcli -t line -> fields (handles \\: and \\\\ escapes)."""
-    out, cur, i = [], "", 0
+    out: list[str] = []
+    cur, i = "", 0
     while i < len(line):
         c = line[i]
         if c == "\\" and i + 1 < len(line):
@@ -54,7 +56,7 @@ def split_terse(line):
     return out
 
 
-def band(freq_mhz):
+def band(freq_mhz: int) -> str:
     if freq_mhz >= 5925:
         return "6 GHz"
     if freq_mhz >= 4900:
@@ -64,10 +66,10 @@ def band(freq_mhz):
     return ""
 
 
-def parse_wifi(text, known):
+def parse_wifi(text: str, known: set[str]) -> list[dict[str, Any]]:
     """`nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY,FREQ,CHAN,BSSID dev wifi list` -> list.
     One row per SSID (strongest, or the one in use); hidden SSIDs dropped."""
-    best = {}
+    best: dict[str, dict[str, Any]] = {}
     for line in text.splitlines():
         f = split_terse(line)
         if len(f) < 7 or not f[1]:
@@ -89,7 +91,7 @@ def parse_wifi(text, known):
     return sorted(best.values(), key=lambda n: (not n["inUse"], not n["known"], -n["signal"]))
 
 
-def read_int(path):
+def read_int(path: str) -> int:
     try:
         with open(path) as f:
             return int(f.read().strip())
@@ -97,7 +99,7 @@ def read_int(path):
         return 0
 
 
-def ping_ms(host):
+def ping_ms(host: str) -> float | None:
     if not host:
         return None
     try:
@@ -110,8 +112,8 @@ def ping_ms(host):
     return float(m.group(1)) if m else None
 
 
-def device_details(dev):
-    out = {}
+def device_details(dev: str) -> dict[str, str]:
+    out: dict[str, str] = {}
     for line in nmcli(
         "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP6.ADDRESS,GENERAL.HWADDR", "device", "show", dev, check=False
     ).splitlines():
@@ -128,13 +130,13 @@ def device_details(dev):
     return out
 
 
-def status():
-    known = set()
+def status() -> dict[str, Any]:
+    known: set[str] = set()
     for line in nmcli("-t", "-f", "NAME,TYPE", "connection", "show").splitlines():
         f = split_terse(line)
         if len(f) >= 2 and f[1] == "802-11-wireless":
             known.add(f[0])
-    devices = []
+    devices: list[dict[str, Any]] = []
     for line in nmcli("-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device").splitlines():
         f = split_terse(line)
         if len(f) < 4 or f[1] not in DEVICE_TYPES:
@@ -149,7 +151,7 @@ def status():
         devices.append(d)
     radio = nmcli("-t", "radio", "wifi", check=False).strip() == "enabled"
     networking = nmcli("networking", check=False).strip() != "disabled"
-    wifi = []
+    wifi: list[dict[str, Any]] = []
     if radio and any(d["type"] == "wifi" for d in devices):
         wifi = parse_wifi(
             nmcli(
@@ -174,16 +176,16 @@ def status():
         "devices": devices,
         "wifi": wifi,
         "ping": {
-            "gateway": ping_ms(primary.get("gateway") if primary else ""),
+            "gateway": ping_ms(primary.get("gateway", "") if primary else ""),
             "internet": ping_ms("1.1.1.1") if primary else None,
         },
     }
 
 
-def wifi_qr_text(ssid, security, psk):
+def wifi_qr_text(ssid: str, security: str, psk: str) -> str:
     """WIFI: URI as phones read it; \\ ; , : " escaped."""
 
-    def esc(s):
+    def esc(s: str) -> str:
         return re.sub(r'([\\;,:"])', r"\\\1", s)
 
     kind = "nopass" if not security else ("WEP" if "WEP" in security else "WPA")
@@ -193,7 +195,7 @@ def wifi_qr_text(ssid, security, psk):
     return out + ";"
 
 
-def qr(ssid, out):
+def qr(ssid: str, out: str) -> dict[str, Any]:
     if not shutil.which("qrencode"):
         raise RuntimeError("qrencode is not installed")
     sec = nmcli(
@@ -210,7 +212,7 @@ def qr(ssid, out):
     return {"ok": True, "path": out}
 
 
-def connect_with_password(ssid, password, known):
+def connect_with_password(ssid: str, password: str, known: bool) -> None:
     """Join a secured network without the password in argv: make the profile,
     then hand the secret to `connection up` through passwd-file on stdin."""
     sec = ""
@@ -247,7 +249,9 @@ def connect_with_password(ssid, password, known):
         raise
 
 
-def curl_speed(args, stdin=None, max_time=15):
+def curl_speed(
+    args: list[str], stdin: bytes | None = None, max_time: int = 15
+) -> tuple[float, float, float, float]:
     """(download B/s, upload B/s, TCP connect s, bytes) of one curl transfer."""
     p = subprocess.run(
         [
@@ -276,7 +280,9 @@ def curl_speed(args, stdin=None, max_time=15):
 CHUNK = 25 * 1024 * 1024  # fast.com servers answer at most 25 MiB per request
 
 
-def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
+def timed_mbps(
+    urls: list[str], upload: bool, streams: int = 3, seconds: float = 8.0, warmup: float = 2.0
+) -> float:
     """Mbps over `seconds` of `streams` keep-alive connections per URL, each
     repeating 25 MiB GETs (or POSTs) like fast.com; bytes in the first
     `warmup` seconds (TCP slow start) are not counted."""
@@ -284,7 +290,7 @@ def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
     stop, start = t0 + seconds, t0 + warmup
     body = os.urandom(CHUNK) if upload else b""
 
-    def stream(url):
+    def stream(url: str) -> int:
         u = urllib.parse.urlsplit(url)
         conn = http.client.HTTPSConnection(u.netloc, timeout=10)
         counted = 0
@@ -327,7 +333,7 @@ def timed_mbps(urls, upload, streams=3, seconds=8.0, warmup=2.0):
     return round(total * 8 / (seconds - warmup) / 1e6, 1)
 
 
-def fast_targets():
+def fast_targets() -> tuple[list[str], str]:
     """fast.com's test servers (Netflix OCAs) and the client's ISP/location,
     with the API token fast.com's own page script carries."""
     page = subprocess.run(
@@ -364,7 +370,7 @@ def fast_targets():
     return urls, d["targets"][0].get("location", {}).get("city", "")
 
 
-def speedtest():
+def speedtest() -> dict[str, Any]:
     """fast.com: its 3 nearest servers, 3 streams each, 8 s down then 8 s up."""
     urls, city = fast_targets()
     urls = urls[:3]
@@ -378,7 +384,7 @@ def speedtest():
     }
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__, file=sys.stderr)
         return 2

@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 # name -> (template file, default target)
@@ -52,7 +53,7 @@ class RenderError(Exception):
     pass
 
 
-def tokens_of(theme: dict) -> dict:
+def tokens_of(theme: dict[str, Any]) -> dict[str, str]:
     theme = {
         "primary": theme.get("accent"),
         "info": theme.get("accent2"),
@@ -64,7 +65,7 @@ def tokens_of(theme: dict) -> dict:
     return out
 
 
-def render(text: str, tokens: dict) -> str:
+def render(text: str, tokens: dict[str, str]) -> str:
     """Pure: substitute {{token}}; unknown tokens raise RenderError."""
     unknown = sorted({m.group(1) for m in PLACEHOLDER.finditer(text) if m.group(1) not in tokens})
     if unknown:
@@ -105,7 +106,7 @@ def install(target: Path, text: str) -> bool:
     return True
 
 
-def load_input(args) -> dict:
+def load_input(args: argparse.Namespace) -> dict[str, Any]:
     if args.input:
         text = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
     else:

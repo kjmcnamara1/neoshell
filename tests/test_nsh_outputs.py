@@ -10,6 +10,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-outputs"
@@ -57,7 +58,7 @@ NIRI = {
 
 
 class Pure(unittest.TestCase):
-    def test_from_niri(self):
+    def test_from_niri(self) -> None:
         o = {x["id"]: x for x in out.from_niri(NIRI)}
         dell = o["Dell Inc. DELL S3221QS AAA111"]
         self.assertEqual(dell["mode"], "3840x2160@59.997")
@@ -72,7 +73,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(dell["modes"], ["3840x2160@59.997"])
         self.assertNotIn("modes", out.clean(dell))
 
-    def test_render(self):
+    def test_render(self) -> None:
         kdl = out.render(out.from_niri(NIRI))
         self.assertIn(
             'output "Dell Inc. DELL S3221QS AAA111" {\n    mode "3840x2160@59.997"\n    scale 1.5\n'
@@ -83,21 +84,21 @@ class Pure(unittest.TestCase):
         self.assertIn('transform "flipped-90"', kdl)
         self.assertNotIn("focus-at-startup", kdl)
 
-    def test_render_focus(self):
+    def test_render_focus(self) -> None:
         kdl = out.render([{"id": "x", "focus": True}])
         self.assertIn("position x=0 y=0\n    focus-at-startup\n}", kdl)
         with self.assertRaises(out.OutputsError):
             out.check_output({"id": "x", "focus": "yes"}, "t")
 
-    def test_kdl_escapes_quotes(self):
+    def test_kdl_escapes_quotes(self) -> None:
         self.assertEqual(out.kdl_str('a "b"\\'), '"a \\"b\\"\\\\"')
 
-    def test_toml_roundtrip(self):
+    def test_toml_roundtrip(self) -> None:
         profiles = {"desk 2": [out.clean(o) for o in out.from_niri(NIRI)]}
         data = tomllib.loads(out.toml_profiles(profiles, "profiles"))
         self.assertEqual(data["profiles"], {"desk 2": {"outputs": profiles["desk 2"]}})
 
-    def test_match(self):
+    def test_match(self) -> None:
         p = {"b": [{"id": "x"}, {"id": "y"}], "a": [{"id": "x"}], "c": [{"id": "y"}, {"id": "x"}]}
         self.assertEqual(out.match(p, ["y", "x"]), "b")
         self.assertEqual(out.match(p, ["x"]), "a")
@@ -105,7 +106,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(out.match(p, ["x", "y"], prefer="c"), "c")
         self.assertEqual(out.match(p, ["x", "y"], prefer="a"), "b")
 
-    def test_check_output(self):
+    def test_check_output(self) -> None:
         with self.assertRaises(out.OutputsError):
             out.check_output({"id": "x", "transform": "sideways"}, "t")
         with self.assertRaises(out.OutputsError):
@@ -115,7 +116,7 @@ class Pure(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("niri"), "niri not installed")
-def umon(name, ident, x, current=True):
+def umon(name: str, ident: str, x: int, current: bool = True) -> dict[str, Any]:
     mode = {"current": current, "width": 1920, "height": 1080, "refresh_mhz": 60000, "preferred": True}
     return {
         "name": name,
@@ -142,7 +143,7 @@ UMBRIEL = [
 
 
 class Umbriel(unittest.TestCase):
-    def test_from_umbriel(self):
+    def test_from_umbriel(self) -> None:
         o = {x["id"]: x for x in out.from_umbriel(UMBRIEL)}
         self.assertEqual(sorted(o), ["Acer S241HL L1", "Dell U 9", "HDMI-A-1"])
         self.assertEqual(o["Acer S241HL L1"]["connector"], "DP-3")  # first connector keeps the identity
@@ -155,7 +156,7 @@ class Umbriel(unittest.TestCase):
         )
         self.assertNotIn("make", out.clean(o["HDMI-A-1"]))  # live-only, never stored
 
-    def test_render_umbriel(self):
+    def test_render_umbriel(self) -> None:
         outs = [out.clean(x) for x in out.from_umbriel(UMBRIEL)]
         outs[1]["focus"] = True
         outs[2]["enabled"] = False
@@ -167,13 +168,13 @@ class Umbriel(unittest.TestCase):
         self.assertEqual(tomllib.loads(text)["output"]["Dell U 9"]["position"], [3840, 0])
 
 
-def load_state_names(tmp: Path) -> list:
+def load_state_names(tmp: Path) -> list[str]:
     f = tmp / "state" / "outputs.toml"
     return list(tomllib.loads(f.read_text()).get("profiles", {})) if f.exists() else []
 
 
 class ConfigRewrite(unittest.TestCase):
-    def test_replace_keeps_neighbours(self):
+    def test_replace_keeps_neighbours(self) -> None:
         text = (
             "[a]\nx = 1\n\n"
             '[[outputs.profiles."p".outputs]]\nid = "A"\n\n'
@@ -189,13 +190,13 @@ class ConfigRewrite(unittest.TestCase):
         self.assertLess(new.index('"r"'), new.index("# about q"))  # in the old place
         self.assertEqual(out.replace_config_profile(text, "p", "p", None).count("outputs.profiles"), 1)
 
-    def test_appends_when_absent(self):
+    def test_appends_when_absent(self) -> None:
         new = out.replace_config_profile("[a]\nx = 1", "n", "n", [{"id": "Z"}])
         self.assertEqual(tomllib.loads(new)["outputs"]["profiles"]["n"]["outputs"], [{"id": "Z"}])
 
 
 class Cli(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "cfg").mkdir()
         self.niri = self.tmp / "niri.json"
@@ -208,10 +209,10 @@ class Cli(unittest.TestCase):
             NEOSHELL_OUTPUTS_TARGET=str(self.target),
         )
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         shutil.rmtree(self.tmp)
 
-    def nsh(self, *args, ok=True):
+    def nsh(self, *args: str, ok: bool = True) -> str:
         p = subprocess.run(
             [str(HELPER), *args, "--niri-json", str(self.niri)],
             capture_output=True,
@@ -222,7 +223,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(p.returncode, 0 if ok else 1, p.stdout + p.stderr)
         return p.stdout
 
-    def test_save_list_apply_delete(self):
+    def test_save_list_apply_delete(self) -> None:
         self.assertEqual(json.loads(self.nsh("match"))["profile"], "")
         self.nsh("save", "desk")
         listed = json.loads(self.nsh("list"))
@@ -237,7 +238,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(json.loads(self.nsh("list"))["profiles"], [])
         self.assertIn("no saved profile", self.nsh("delete", "desk", ok=False))
 
-    def test_rename(self):
+    def test_rename(self) -> None:
         self.nsh("save", "desk")
         self.nsh("save", "couch")
         self.assertEqual(json.loads(self.nsh("rename", "desk", "--to", "work"))["to"], "work")
@@ -250,7 +251,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(json.loads(self.nsh("rename", "cfg", "--to", "y"))["source"], "config")
         self.assertEqual(list(tomllib.loads(cfg.read_text())["outputs"]["profiles"]), ["y"])
 
-    def test_save_given_outputs(self):
+    def test_save_given_outputs(self) -> None:
         edited = [
             {
                 "id": "HDMI-A-1",
@@ -270,7 +271,7 @@ class Cli(unittest.TestCase):
             self.nsh("save", "x", "--outputs-json", '[{"id": "a", "transform": "9"}]', ok=False),
         )
 
-    def test_config_profile_edited_in_place(self):
+    def test_config_profile_edited_in_place(self) -> None:
         cfg = self.tmp / "cfg" / "config.toml"
         original = (
             "# mine\n[bar]\nheight = 30\n\n"
@@ -292,7 +293,7 @@ class Cli(unittest.TestCase):
         self.assertNotIn("outputs", tomllib.loads(cfg.read_text()))
         self.assertIn("# keep me", cfg.read_text())
 
-    def test_invalid_kdl_is_not_installed(self):
+    def test_invalid_kdl_is_not_installed(self) -> None:
         (self.tmp / "cfg" / "config.toml").write_text(
             '[outputs.profiles.bad]\noutputs = [{ id = "X", mode = "not-a-mode" }]\n'
         )

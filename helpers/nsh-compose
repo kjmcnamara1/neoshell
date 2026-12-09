@@ -21,7 +21,12 @@ import os
 import re
 import sys
 import unicodedata
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
+
+type Syms = dict[str, tuple[int, str | None]]
+type Defs = dict[tuple[str, ...], tuple[str, str | None, str | None]]
 
 KEYSYMDEF = Path("/usr/include/X11/keysymdef.h")
 DEFINE = re.compile(r"^#define XK_(\w+)\s+0x([0-9a-fA-F]+)\s*(?:/\*\s*<?U\+([0-9A-Fa-f]+))?")
@@ -40,9 +45,9 @@ KINDS = {
 SHOW = {" ": "␣"}
 
 
-def keysyms(path=KEYSYMDEF):
+def keysyms(path: Path = KEYSYMDEF) -> Syms:
     """keysym name -> (value, character or None)."""
-    out = {}
+    out: Syms = {}
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -56,7 +61,7 @@ def keysyms(path=KEYSYMDEF):
     return out
 
 
-def key_char(name, syms):
+def key_char(name: str, syms: Syms) -> str | None:
     """What a keysym types, or None (dead keys, function keys, ...)."""
     if name in syms:
         return syms[name][1]
@@ -66,15 +71,15 @@ def key_char(name, syms):
     return name if len(name) == 1 else None
 
 
-def typable(name, syms):
+def typable(name: str, syms: Syms) -> bool:
     """A printable-ASCII key: keysym value is the ASCII code."""
     if name in syms:
         return 0x20 <= syms[name][0] <= 0x7E
     return len(name) == 1 and name.isascii() and name.isprintable()
 
 
-def unescape(s):
-    def sub(m):
+def unescape(s: str) -> str:
+    def sub(m: re.Match[str]) -> str:
         if m.group(1):
             return chr(int(m.group(1), 8))
         if m.group(2):
@@ -84,14 +89,14 @@ def unescape(s):
     return ESCAPE.sub(sub, s)
 
 
-def locale_name(env):
+def locale_name(env: Mapping[str, str]) -> str:
     for var in ("LC_ALL", "LC_CTYPE", "LANG"):
         if env.get(var):
             return env[var]
     return "C"
 
 
-def locale_file(sysdir, locale):
+def locale_file(sysdir: Path, locale: str) -> Path | None:
     """The locale's Compose file from compose.dir, or None."""
     try:
         lines = (sysdir / "compose.dir").read_text(encoding="utf-8", errors="replace").splitlines()
@@ -106,7 +111,7 @@ def locale_file(sysdir, locale):
     return None
 
 
-def collect(path, ctx, defs, warnings, seen):
+def collect(path: str | Path, ctx: dict[str, str], defs: Defs, warnings: list[str], seen: set[str]) -> None:
     real = os.path.realpath(path)
     if real in seen:
         return
@@ -132,7 +137,7 @@ def collect(path, ctx, defs, warnings, seen):
         defs[seq] = (unescape(m.group(2)), m.group(3), m.group(4))
 
 
-def describe(char, keysym, comment):
+def describe(char: str, keysym: str | None, comment: str | None) -> str:
     """The Unicode name for one character (Compose comments sometimes start
     with the key sequence, e.g. "v / square root"), else the comment."""
     if len(char) == 1:
@@ -143,15 +148,15 @@ def describe(char, keysym, comment):
     return (comment or keysym or char).lower()
 
 
-def kind(char):
+def kind(char: str) -> str:
     cat = unicodedata.category(char[0]) if char else ""
     return KINDS.get(cat) or {"P": "punctuation", "N": "number", "S": "symbol", "M": "accent"}.get(
         cat[:1], ""
     )
 
 
-def entries(defs, syms, everything):
-    by_char = {}
+def entries(defs: Defs, syms: Syms, everything: bool) -> list[dict[str, Any]]:
+    by_char: dict[str, dict[str, Any]] = {}
     for seq, (char, keysym, comment) in defs.items():
         if len(seq) < 2 or seq[0] != "Multi_key" or not char:
             continue
@@ -174,7 +179,7 @@ def entries(defs, syms, everything):
     return list(by_char.values())
 
 
-def main(argv, env=os.environ):
+def main(argv: list[str], env: Mapping[str, str] = os.environ) -> int:
     args = argv[1:]
     everything = "--all" in args
     args = [a for a in args if a != "--all"]
@@ -183,7 +188,7 @@ def main(argv, env=os.environ):
         return 2
     home = env.get("HOME") or os.path.expanduser("~")
     sysdir = Path(env.get("XLOCALEDIR") or "/usr/share/X11/locale")
-    warnings = []
+    warnings: list[str] = []
     system = locale_file(sysdir, locale_name(env))
     if system is None:
         system = sysdir / "en_US.UTF-8" / "Compose"
@@ -201,7 +206,7 @@ def main(argv, env=os.environ):
     syms = keysyms()
     if not syms:
         warnings.append(f"{KEYSYMDEF}: unreadable, keys show as keysym names")
-    defs = {}
+    defs: Defs = {}
     collect(start, ctx, defs, warnings, set())
     print(
         json.dumps(

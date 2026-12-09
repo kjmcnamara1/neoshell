@@ -8,7 +8,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 
 class DocsConfig(unittest.TestCase):
-    def test_config_docs_fresh(self):
+    def test_config_docs_fresh(self) -> None:
         r = subprocess.run(
             [str(REPO / "helpers" / "gen-config-docs.py"), "--check"],
             capture_output=True,

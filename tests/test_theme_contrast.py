@@ -15,21 +15,22 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 THEMES = sorted(p.parent.name for p in (REPO / "themes").glob("*/theme.toml"))
 WHITE, BLACK = (255, 255, 255), (0, 0, 0)
 
 
-def rgb(hex_colour: str) -> tuple:
+def rgb(hex_colour: str) -> tuple[int, ...]:
     m = re.fullmatch(r"#([0-9a-fA-F]{6})", hex_colour)
     if not m:
         raise ValueError(f"expected #RRGGBB, got {hex_colour!r}")
     return tuple(int(m.group(1)[i : i + 2], 16) for i in (0, 2, 4))
 
 
-def luminance(c: tuple) -> float:
-    def lin(v):
+def luminance(c: tuple[float, ...]) -> float:
+    def lin(v: float) -> float:
         v /= 255
         return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
 
@@ -37,16 +38,16 @@ def luminance(c: tuple) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def ratio(a: tuple, b: tuple) -> float:
+def ratio(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
 
 
-def over(top: tuple, alpha: float, below: tuple) -> tuple:
+def over(top: tuple[float, ...], alpha: float, below: tuple[float, ...]) -> tuple[float, ...]:
     return tuple(alpha * t + (1 - alpha) * b for t, b in zip(top, below))
 
 
-def merged_theme(name: str) -> dict:
+def merged_theme(name: str) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as d:  # no user config, repo themes only
         out = subprocess.run(
             [
@@ -65,7 +66,7 @@ def merged_theme(name: str) -> dict:
     return json.loads(out)["theme"]
 
 
-def report(theme: dict) -> dict:
+def report(theme: dict[str, Any]) -> dict[str, tuple[float, float]]:
     """{backdrop: (fg ratio, muted ratio)} for the glass panel over each backdrop."""
     tint, alpha = rgb(theme["bg"]), float(theme["glass"]["alpha"])
     backs = {"white": WHITE, "black": BLACK, "bg": rgb(theme["bg"])}
@@ -76,21 +77,21 @@ def report(theme: dict) -> dict:
 
 
 class Maths(unittest.TestCase):
-    def test_ratio_extremes(self):
+    def test_ratio_extremes(self) -> None:
         self.assertAlmostEqual(ratio(WHITE, BLACK), 21.0)
         self.assertAlmostEqual(ratio(WHITE, WHITE), 1.0)
 
-    def test_over(self):
+    def test_over(self) -> None:
         self.assertEqual(over(BLACK, 0.5, WHITE), (127.5, 127.5, 127.5))
         self.assertEqual(over(BLACK, 1.0, WHITE), BLACK)
 
 
 class Themes(unittest.TestCase):
-    def test_panel_tint_is_bg(self):
+    def test_panel_tint_is_bg(self) -> None:
         # report() assumes this; change both together.
         self.assertIn("property color tint: Theme.bg", (REPO / "shell/components/GlassPanel.qml").read_text())
 
-    def test_shipped_themes_are_legible_on_glass(self):
+    def test_shipped_themes_are_legible_on_glass(self) -> None:
         self.assertTrue(THEMES)
         for name in THEMES:
             for back, (fg, muted) in report(merged_theme(name)).items():

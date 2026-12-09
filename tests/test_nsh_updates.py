@@ -14,7 +14,7 @@ loader.exec_module(U)
 
 
 class Parse(unittest.TestCase):
-    def test_arrow(self):
+    def test_arrow(self) -> None:
         text = "linux 6.1-1 -> 6.2-1\nbad line\nyay 12.0-1 -> 12.1-1 [ignored]\n"
         self.assertEqual(
             U.parse_arrow(text),
@@ -24,7 +24,7 @@ class Parse(unittest.TestCase):
             ],
         )
 
-    def test_mise_skips_missing_and_current(self):
+    def test_mise_skips_missing_and_current(self) -> None:
         text = json.dumps(
             {
                 "node": {"current": "22.0.0", "latest": "23.0.0"},
@@ -34,7 +34,7 @@ class Parse(unittest.TestCase):
         )
         self.assertEqual(U.parse_mise(text), [{"name": "node", "from": "22.0.0", "to": "23.0.0"}])
 
-    def test_usage(self):
+    def test_usage(self) -> None:
         self.assertEqual(U.main([]), 2)
 
 

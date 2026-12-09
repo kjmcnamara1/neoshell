@@ -19,13 +19,14 @@ import json
 import os
 import sys
 import time
+from typing import Any
 
 PAGE = os.sysconf("SC_PAGE_SIZE")
 TICKS = os.sysconf("SC_CLK_TCK")
 
 
-def meminfo(text):
-    f = {}
+def meminfo(text: str) -> dict[str, int]:
+    f: dict[str, int] = {}
     for line in text.splitlines():
         k, _, v = line.partition(":")
         parts = v.split()
@@ -40,7 +41,7 @@ def meminfo(text):
     }
 
 
-def cpu_jiffies(text):
+def cpu_jiffies(text: str) -> tuple[int, int]:
     """Aggregate `cpu` line -> (busy, total)."""
     for line in text.splitlines():
         if line.startswith("cpu "):
@@ -50,7 +51,7 @@ def cpu_jiffies(text):
     return 0, 0
 
 
-def parse_stat(text):
+def parse_stat(text: str) -> tuple[str, int, int, int, int, bool]:
     """/proc/<pid>/stat -> (comm, ppid, tty_nr, utime+stime ticks, rss pages, is_kthread)."""
     lp, rp = text.index("("), text.rindex(")")
     comm = text[lp + 1 : rp]
@@ -66,22 +67,23 @@ BOUNDARIES = MANAGERS | {"niri", "greetd", "login", "sshd", "tmux: server", "zel
 SHELLS = {"sh", "bash", "dash", "zsh", "fish", "ksh", "tcsh", "nu", "elvish", "xonsh"}
 
 
-def scope(text):
+def scope(text: str) -> str:
     """/proc/<pid>/cgroup -> its systemd app scope ("" when not in one)."""
     leaf = text.strip().rsplit("/", 1)[-1]
     return leaf if leaf.startswith("app-") and leaf.endswith(".scope") else ""
 
 
-def app_roots(info):
+def app_roots(info: dict[int, dict[str, Any]]) -> dict[int, int]:
     """{pid: {"ppid","comm","tty","scope"}} -> {pid: app root pid}."""
 
-    def boundary(pid):
+    def boundary(pid: int) -> bool:
         p = info.get(pid)
         return p is None or pid <= 1 or p["comm"] in BOUNDARIES or (p["comm"] in SHELLS and p["tty"] != 0)
 
-    roots = {}
+    roots: dict[int, int] = {}
     for pid in info:
-        chain, cur = [], pid
+        chain: list[int] = []
+        cur = pid
         while cur not in roots and not boundary(info[cur]["ppid"]) and cur not in chain:
             chain.append(cur)
             cur = info[cur]["ppid"]
@@ -91,29 +93,30 @@ def app_roots(info):
         roots[cur] = root
 
     # Merge roots the user manager started into one app scope.
-    def managed(pid):
+    def managed(pid: int) -> bool:
         p = info[pid]
         parent = info.get(p["ppid"])
-        return p["scope"] and (p["ppid"] <= 1 or (parent is not None and parent["comm"] in MANAGERS))
+        return bool(p["scope"]) and (p["ppid"] <= 1 or (parent is not None and parent["comm"] in MANAGERS))
 
-    first, merged = {}, {}
+    first: dict[str, int] = {}
+    merged: dict[int, int] = {}
     for pid in sorted(set(roots.values())):
         if managed(pid):
             merged[pid] = first.setdefault(info[pid]["scope"], pid)
     return {pid: merged.get(r, r) for pid, r in roots.items()}
 
 
-def read(path):
+def read(path: str) -> str:
     with open(path, "rb") as f:
         return f.read().decode("utf-8", "replace")
 
 
-def sample(prev, prev_total, limit):
+def sample(prev: dict[int, int], prev_total: int, limit: int) -> tuple[dict[str, Any], dict[int, int], int]:
     busy, total = cpu_jiffies(read("/proc/stat"))
     dt = total - prev_total if prev_total else 0
-    cur = {}
-    procs = []
-    info = {}
+    cur: dict[int, int] = {}
+    procs: list[dict[str, Any]] = []
+    info: dict[int, dict[str, Any]] = {}
     for d in os.listdir("/proc"):
         if not d.isdigit():
             continue
@@ -136,7 +139,7 @@ def sample(prev, prev_total, limit):
             {"pid": pid, "name": name, "cmd": cmd[:200], "cpu": round(min(1.0, cpu), 4), "mem": rss * PAGE}
         )
     roots = app_roots(info)
-    apps = {}
+    apps: dict[int, dict[str, Any]] = {}
     for p in procs:
         p["app"] = roots[p["pid"]]
         a = apps.setdefault(p["app"], {"pid": p["app"], "name": "", "cpu": 0.0, "mem": 0, "count": 0})
@@ -167,7 +170,7 @@ def sample(prev, prev_total, limit):
 sample.busy = 0
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     if not argv or argv[0] not in ("watch", "once"):
         print(__doc__, file=sys.stderr)
         return 2
@@ -179,7 +182,8 @@ def main(argv):
             interval = max(0.5, float(args.pop(0)))
         elif a == "--limit":
             limit = max(1, int(args.pop(0)))
-    prev, prev_total = {}, 0
+    prev: dict[int, int] = {}
+    prev_total = 0
     if argv[0] == "once":
         _, prev, prev_total = sample(prev, prev_total, limit)
         time.sleep(0.3)

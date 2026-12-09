@@ -14,12 +14,12 @@ loader.exec_module(C)
 
 
 class State(unittest.TestCase):
-    def led(self, root, name, value):
+    def led(self, root: str | Path, name: str, value: str) -> None:
         d = Path(root) / name
         d.mkdir()
         (d / "brightness").write_text(value + "\n")
 
-    def test_any_led_on(self):
+    def test_any_led_on(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(C.state(root), "0")
             self.led(root, "input4::capslock", "0")

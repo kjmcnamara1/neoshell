@@ -15,7 +15,9 @@ import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / "shell" / "config" / "defaults.toml"
@@ -42,7 +44,7 @@ KEY = re.compile(r"^([A-Za-z_][\w-]*)\s*=\s*(.*)$")
 TABLE = re.compile(r"^\[([^\]]+)\]\s*(?:#.*)?$")
 
 
-def split_inline(value):
+def split_inline(value: str) -> tuple[str, str]:
     """Split `value # comment` outside strings."""
     quote, i = None, 0
     while i < len(value):
@@ -60,15 +62,15 @@ def split_inline(value):
     return value.rstrip(), ""
 
 
-def is_code(lines):
+def is_code(lines: list[str]) -> bool:
     return any(re.match(r"^(\[|\{|\s{2,}\S)", ln) for ln in lines)
 
 
-def prose(lines):
+def prose(lines: list[str]) -> str:
     return " ".join(ln.strip() for ln in lines if ln.strip())
 
 
-def fallback(table, key, head, pending):
+def fallback(table: str | None, key: str, head: str | None, pending: list[str]) -> str:
     """Description for an uncommented key."""
     if table and table.startswith("keys."):
         return key.replace("_", " ").capitalize()
@@ -79,12 +81,12 @@ def fallback(table, key, head, pending):
     raise SystemExit(f"defaults.toml: [{table}] {key} has no comment")
 
 
-def parse(text):
+def parse(text: str) -> list[dict[str, Any]]:
     """[{table, desc: [lines], keys: [(key, value, desc)]}] in file order."""
-    sections = [{"table": None, "desc": [], "keys": []}]
-    pending = []  # comment lines (text after "# ") since the last item
-    last_key = None  # index into the current section's keys for continuations
-    head = None  # last key with a comment block above it, until a blank line
+    sections: list[dict[str, Any]] = [{"table": None, "desc": [], "keys": []}]
+    pending: list[str] = []  # comment lines (text after "# ") since the last item
+    last_key: int | None = None  # index into the current section's keys for continuations
+    head: str | None = None  # last key with a comment block above it, until a blank line
     lines = text.splitlines()
     # The file's own header comment (up to the first blank line after it)
     # is about defaults.toml, not an option; HEADER replaces it.
@@ -132,7 +134,7 @@ def parse(text):
     return [s for s in sections if s["table"] or s["keys"]]
 
 
-def trim(lines):
+def trim(lines: list[str]) -> list[str]:
     while lines and not lines[0]:
         lines = lines[1:]
     while lines and not lines[-1]:
@@ -140,9 +142,10 @@ def trim(lines):
     return lines
 
 
-def blocks(lines):
+def blocks(lines: list[str]) -> list[list[str]]:
     """Blank-line separated comment blocks."""
-    out, cur = [], []
+    out: list[list[str]] = []
+    cur: list[str] = []
     for ln in lines + [""]:
         if ln:
             cur.append(ln)
@@ -152,11 +155,11 @@ def blocks(lines):
     return out
 
 
-def cell(s):
+def cell(s: str) -> str:
     return s.replace("|", "\\|")
 
 
-def render(sections):
+def render(sections: list[dict[str, Any]]) -> str:
     out = [HEADER]
     toc = [s["table"] for s in sections]
     out.append("## Tables\n")
@@ -176,15 +179,15 @@ def render(sections):
     return "\n".join(out).rstrip() + "\n"
 
 
-def anchor(table):
+def anchor(table: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "", table.lower())
 
 
-def check_complete(sections, text):
+def check_complete(sections: list[dict[str, Any]], text: str) -> None:
     """Every key tomllib sees was documented (guards the line parser)."""
     seen = {(s["table"], k) for s in sections for k, _, _ in s["keys"]}
 
-    def walk(t, prefix):
+    def walk(t: dict[str, Any], prefix: str) -> Iterator[tuple[str, str]]:
         for k, v in t.items():
             path = f"{prefix}.{k}" if prefix else k
             if isinstance(v, dict):
@@ -197,7 +200,7 @@ def check_complete(sections, text):
         raise SystemExit(f"gen-config-docs: keys not parsed: {missing}")
 
 
-def main():
+def main() -> int:
     text = SRC.read_text()
     sections = parse(text)
     check_complete(sections, text)

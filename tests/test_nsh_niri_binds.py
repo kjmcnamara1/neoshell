@@ -9,6 +9,7 @@ import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-niri-binds"
@@ -18,7 +19,7 @@ _spec.loader.exec_module(nb)
 
 
 class ParseTest(unittest.TestCase):
-    def test_nodes_args_props_children(self):
+    def test_nodes_args_props_children(self) -> None:
         nodes = nb.parse('a 1 "two" k=#true { b; c "x" }\nd')
         self.assertEqual([n.name for n in nodes], ["a", "d"])
         a = nodes[0]
@@ -26,7 +27,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(a.props, {"k": True})
         self.assertEqual([(c.name, c.args) for c in a.children], [("b", []), ("c", ["x"])])
 
-    def test_comments_and_slashdash(self):
+    def test_comments_and_slashdash(self) -> None:
         nodes = nb.parse(
             textwrap.dedent("""
             // line
@@ -39,45 +40,45 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(nodes[0].args, ["kept"])
         self.assertEqual([c.name for c in nodes[1].children], ["shown"])
 
-    def test_strings(self):
+    def test_strings(self) -> None:
         n = nb.parse(r'''a "q\"uote\n" r#"raw "x" \n"# #"v2 raw"# "\u{41}"''')[0]
         self.assertEqual(n.args, ['q"uote\n', 'raw "x" \\n', "v2 raw", "A"])
 
-    def test_continuation_and_semicolons(self):
+    def test_continuation_and_semicolons(self) -> None:
         nodes = nb.parse("a 1 \\\n  2; b 3\n(t)c")
         self.assertEqual([(n.name, n.args) for n in nodes], [("a", [1, 2]), ("b", [3]), ("c", [])])
 
-    def test_keywords_v1_and_identifiers_stay_strings(self):
+    def test_keywords_v1_and_identifiers_stay_strings(self) -> None:
         n = nb.parse("a true null inf move-left -3 +x")[0]
         self.assertEqual(n.args, [True, None, "inf", "move-left", -3, "+x"])
 
-    def test_errors(self):
+    def test_errors(self) -> None:
         for bad in ['a "open', "a {", "}", "a \\ x"]:
             with self.assertRaises(nb.KdlError, msg=bad):
                 nb.parse(bad)
 
 
 class BindsTest(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def write(self, name, text):
+    def write(self, name: str, text: str) -> Path:
         p = self.dir / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(textwrap.dedent(text))
         return p
 
-    def run_helper(self, path):
+    def run_helper(self, path: Path) -> dict[str, Any]:
         out = subprocess.run(
             [sys.executable, str(HELPER), str(path)], capture_output=True, text=True, check=True
         )
         return json.loads(out.stdout)
 
-    def test_binds_with_titles_and_argv(self):
+    def test_binds_with_titles_and_argv(self) -> None:
         cfg = self.write(
             "config.kdl",
             """
@@ -106,7 +107,7 @@ class BindsTest(unittest.TestCase):
         )
         self.assertEqual(by["Mod+T"]["file"], str(cfg))
 
-    def test_includes_relative_optional_and_override(self):
+    def test_includes_relative_optional_and_override(self) -> None:
         self.write(
             "sub/binds.kdl",
             """
@@ -131,7 +132,7 @@ class BindsTest(unittest.TestCase):
         self.assertEqual(len(out["warnings"]), 1)
         self.assertIn("also-missing.kdl: not found", out["warnings"][0])
 
-    def test_parse_error_and_cycle_are_warnings(self):
+    def test_parse_error_and_cycle_are_warnings(self) -> None:
         self.write("bad.kdl", 'binds { Mod+B "unterminated }')
         cfg = self.write(
             "config.kdl",
@@ -147,7 +148,7 @@ class BindsTest(unittest.TestCase):
         self.assertTrue(any("bad.kdl: line 1" in w for w in out["warnings"]))
         self.assertTrue(any("cycle" in w for w in out["warnings"]))
 
-    def test_real_niri_config_parses(self):
+    def test_real_niri_config_parses(self) -> None:
         real = Path.home() / ".config" / "niri" / "config.kdl"
         if not real.exists():
             self.skipTest("no niri config")

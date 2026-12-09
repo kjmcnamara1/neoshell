@@ -22,7 +22,7 @@ S = "/org/freedesktop/login1/session/_310"
 
 
 class Parse(unittest.TestCase):
-    def test_prepare_for_sleep(self):
+    def test_prepare_for_sleep(self) -> None:
         self.assertEqual(
             L.parse("/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)", S),
             "sleep",
@@ -32,14 +32,14 @@ class Parse(unittest.TestCase):
             "wake",
         )
 
-    def test_session_lock_only_ours(self):
+    def test_session_lock_only_ours(self) -> None:
         self.assertEqual(L.parse(S + ": org.freedesktop.login1.Session.Lock ()", S), "lock")
         self.assertEqual(L.parse(S + ": org.freedesktop.login1.Session.Unlock ()", S), "unlock")
         self.assertIsNone(
             L.parse("/org/freedesktop/login1/session/c2: org.freedesktop.login1.Session.Lock ()", S)
         )
 
-    def test_ignores_noise(self):
+    def test_ignores_noise(self) -> None:
         for line in [
             "Monitoring signals from all objects owned by org.freedesktop.login1",
             "The name org.freedesktop.login1 is owned by :1.6",
@@ -51,12 +51,12 @@ class Parse(unittest.TestCase):
         ]:
             self.assertIsNone(L.parse(line, S), line)
 
-    def test_session_unknown(self):
+    def test_session_unknown(self) -> None:
         self.assertIsNone(L.parse(S + ": org.freedesktop.login1.Session.Lock ()", ""))
 
 
 class FakeWatch(unittest.TestCase):
-    def test_reads_fake_file(self):
+    def test_reads_fake_file(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             fake = Path(d) / "events"
             fake.write_text(
@@ -67,24 +67,26 @@ class FakeWatch(unittest.TestCase):
             )
             env = dict(os.environ, NEOSHELL_LOGIND_FAKE=str(fake))
             p = subprocess.Popen([str(HELPER), "watch"], stdout=subprocess.PIPE, text=True, env=env)
+            assert p.stdout is not None
             got = [p.stdout.readline().strip() for _ in range(3)]
             p.kill()
             p.wait()
             p.stdout.close()
             self.assertEqual(got, ["sleep", "lock", "wake"])
 
-    def test_fake_inhibit_ends_with_stdin(self):
+    def test_fake_inhibit_ends_with_stdin(self) -> None:
         env = dict(os.environ, NEOSHELL_LOGIND_FAKE="/dev/null")
         p = subprocess.Popen(
             [str(HELPER), "inhibit"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
         )
+        assert p.stdout is not None and p.stdin is not None
         self.assertEqual(p.stdout.readline().strip(), "inhibit fake")
         self.assertIsNone(p.poll())
         p.stdin.close()
         self.assertEqual(p.wait(timeout=5), 0)
         p.stdout.close()
 
-    def test_exits_with_parent(self):
+    def test_exits_with_parent(self) -> None:
         # A short-lived parent starts `watch` on a FIFO nobody writes to (it blocks
         # opening it) and exits; PR_SET_PDEATHSIG must end the helper too.
         with tempfile.TemporaryDirectory() as d:
@@ -119,7 +121,7 @@ class FakeWatch(unittest.TestCase):
                 os.kill(pid, 9)
                 self.fail("helper outlived its parent")
 
-    def test_usage(self):
+    def test_usage(self) -> None:
         r = subprocess.run([str(HELPER)], capture_output=True, text=True, check=False)
         self.assertEqual(r.returncode, 2)
 

@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-ai-stats"
@@ -25,7 +26,17 @@ PRICES = {
 }
 
 
-def line(mid, model="m-priced", rid="r", inp=0, out=0, cr=0, cw=0, ts="2026-12-04T12:00:00Z", **usage):
+def line(
+    mid: str,
+    model: str = "m-priced",
+    rid: str = "r",
+    inp: int = 0,
+    out: int = 0,
+    cr: int = 0,
+    cw: int = 0,
+    ts: str = "2026-12-04T12:00:00Z",
+    **usage: Any,
+) -> str:
     u = {
         "input_tokens": inp,
         "output_tokens": out,
@@ -46,7 +57,7 @@ def line(mid, model="m-priced", rid="r", inp=0, out=0, cr=0, cw=0, ts="2026-12-0
     )
 
 
-def pb_varint(n):
+def pb_varint(n: int) -> bytes:
     out = bytearray()
     while True:
         b = n & 0x7F
@@ -56,7 +67,7 @@ def pb_varint(n):
             return bytes(out)
 
 
-def pb(*fields):
+def pb(*fields: tuple[int, int | bytes]) -> bytes:
     """(field, int | bytes) pairs -> a protobuf message."""
     out = b""
     for f, v in fields:
@@ -67,7 +78,7 @@ def pb(*fields):
     return out
 
 
-def agy_db(path, steps, names):
+def agy_db(path: Path, steps: list[tuple[int, int, int, int, int, int]], names: dict[int, str]) -> None:
     """An agy conversation: steps [(epoch, model enum, input, output, cache_write,
     cache_read)], names {enum: model name}."""
     con = sqlite3.connect(path)
@@ -85,7 +96,7 @@ def agy_db(path, steps, names):
 
 
 class NshAiStatsTest(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         self.claude = root / "claude"
@@ -98,10 +109,10 @@ class NshAiStatsTest(unittest.TestCase):
         self.agy = root / "agy"
         self.oc = root / "opencode"
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def run_helper(self, today="2026-12-04"):
+    def run_helper(self, today: str = "2026-12-04") -> dict[str, Any]:
         env = {
             **os.environ,
             "CLAUDE_CONFIG_DIR": str(self.claude),
@@ -119,17 +130,17 @@ class NshAiStatsTest(unittest.TestCase):
         self.assertTrue(out["ok"], out)
         return out
 
-    def append(self, text, path=None):
+    def append(self, text: str, path: Path | None = None) -> None:
         with open(path or self.file, "a") as fh:
             fh.write(text)
 
-    def test_empty_projects(self):
+    def test_empty_projects(self) -> None:
         out = self.run_helper()
         self.assertEqual(out["today"]["tokens"]["total"], 0)
         self.assertEqual(len(out["daily30"]), 30)
         self.assertEqual(out["daily30"][-1]["date"], "2026-12-04")
 
-    def test_incremental_append_reads_only_new_bytes(self):
+    def test_incremental_append_reads_only_new_bytes(self) -> None:
         self.append(line("a", inp=100, out=10))
         first = self.run_helper()
         self.assertEqual(first["today"]["tokens"]["input"], 100)
@@ -145,7 +156,7 @@ class NshAiStatsTest(unittest.TestCase):
         self.assertEqual(third["today"]["tokens"]["input"], 105)
         self.assertEqual(third["today"]["messages"], 2)
 
-    def test_partial_last_line_waits(self):
+    def test_partial_last_line_waits(self) -> None:
         full = line("a", inp=7)
         self.append(full[:20])
         out = self.run_helper()
@@ -156,7 +167,7 @@ class NshAiStatsTest(unittest.TestCase):
         self.assertEqual(out["today"]["tokens"]["input"], 7)
         self.assertEqual(out["today"]["messages"], 1)
 
-    def test_dedupe_streamed_and_resumed(self):
+    def test_dedupe_streamed_and_resumed(self) -> None:
         self.append(line("a", inp=10, out=1) * 3)  # streamed reply: 3 lines, one message
         self.append(line("a", rid="other", inp=1))  # same id, other request: counted
         self.append(line("a", inp=10, out=1), self.proj / "resumed.jsonl")  # copied history
@@ -164,21 +175,21 @@ class NshAiStatsTest(unittest.TestCase):
         self.assertEqual(out["today"]["messages"], 2)
         self.assertEqual(out["today"]["tokens"]["input"], 11)
 
-    def test_synthetic_skipped(self):
+    def test_synthetic_skipped(self) -> None:
         self.append(line("s", model="<synthetic>", inp=1000))
         self.append(line("a", inp=1))
         out = self.run_helper()
         self.assertEqual(out["today"]["tokens"]["input"], 1)
         self.assertEqual([m["model"] for m in out["byModel30"]], ["m-priced"])
 
-    def test_truncation_rereads_from_start(self):
+    def test_truncation_rereads_from_start(self) -> None:
         self.append(line("a", inp=1) + line("b", inp=2) + line("c", inp=4))
         self.run_helper()
         self.file.write_text(line("d", inp=8))  # shorter than the stored offset
         out = self.run_helper()
         self.assertEqual(out["today"]["tokens"]["input"], 15)
 
-    def test_replaced_file_rereads_and_dedupes(self):
+    def test_replaced_file_rereads_and_dedupes(self) -> None:
         self.append(line("a", inp=1))
         self.run_helper()
         tmp = self.proj / "new.tmp"
@@ -187,7 +198,7 @@ class NshAiStatsTest(unittest.TestCase):
         out = self.run_helper()
         self.assertEqual(out["today"]["tokens"]["input"], 7)
 
-    def test_unknown_model_counts_tokens_without_cost(self):
+    def test_unknown_model_counts_tokens_without_cost(self) -> None:
         self.append(line("a", model="m-mystery", inp=50, out=5))
         self.append(line("b", inp=1_000_000))
         out = self.run_helper()
@@ -197,7 +208,7 @@ class NshAiStatsTest(unittest.TestCase):
         costs = {m["model"]: m["cost"] for m in out["byModel30"]}
         self.assertEqual(costs, {"m-priced": 1.0, "m-mystery": None})
 
-    def test_cost_cache_write_ttl_and_fast(self):
+    def test_cost_cache_write_ttl_and_fast(self) -> None:
         self.append(
             line(
                 "a",
@@ -215,7 +226,7 @@ class NshAiStatsTest(unittest.TestCase):
         # (10 output + 0.1 read + 2 * 2 (5m) + 2 * 4 (1h)) * 2 fast
         self.assertAlmostEqual(out["today"]["cost"], (10 + 0.1 + 2 + 8) * 2)
 
-    def test_windows_and_local_days(self):
+    def test_windows_and_local_days(self) -> None:
         self.append(line("old", inp=1, ts="2026-11-01T12:00:00Z"))
         self.append(line("w", inp=10, ts="2026-11-30T12:00:00Z"))
         self.append(line("t", inp=100, ts="2026-12-04T23:30:00Z"))
@@ -239,7 +250,7 @@ class NshAiStatsTest(unittest.TestCase):
         p = subprocess.run([str(HELPER)], env=env, capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(p.stdout)["today"]["tokens"]["input"], 0)
 
-    def test_price_change_rebuilds(self):
+    def test_price_change_rebuilds(self) -> None:
         self.append(line("a", inp=1_000_000))
         self.assertEqual(self.run_helper()["today"]["cost"], 1.0)
         PRICES2 = json.loads(json.dumps(PRICES))
@@ -249,31 +260,29 @@ class NshAiStatsTest(unittest.TestCase):
         self.assertEqual(out["today"]["cost"], 3.0)
         self.assertEqual(out["today"]["messages"], 1)
 
-    def test_corrupt_cache_recovers(self):
+    def test_corrupt_cache_recovers(self) -> None:
         self.append(line("a", inp=3))
         self.cache.mkdir()
         (self.cache / "ai-stats.json").write_text("{nope")
         self.assertEqual(self.run_helper()["today"]["tokens"]["input"], 3)
 
-    def test_subagent_files_included(self):
+    def test_subagent_files_included(self) -> None:
         sub = self.proj / "sess" / "subagents"
         sub.mkdir(parents=True)
         self.append(line("x", inp=9), sub / "agent-1.jsonl")
         self.assertEqual(self.run_helper()["today"]["tokens"]["input"], 9)
 
 
-
-
 class NshAiStatsAgyTest(NshAiStatsTest):
     # 2026-12-04 12:00 UTC and 2026-11-20 12:00 UTC
     T1, T2 = 1796385600, 1795176000
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         (self.agy / "conversations").mkdir(parents=True)
         self.db = self.agy / "conversations" / "c.db"
 
-    def test_agy_totals_and_agents(self):
+    def test_agy_totals_and_agents(self) -> None:
         agy_db(self.db, [(self.T1, 7, 100, 20, 3, 50), (self.T2, 7, 1, 2, 0, 0)], {7: "gemini-x"})
         self.append(line("a", inp=10))
         out = self.run_helper()
@@ -287,7 +296,7 @@ class NshAiStatsAgyTest(NshAiStatsTest):
         self.assertIsNone(a["byModel30"][0]["cost"])
         self.assertEqual(a["unpriced"], ["gemini-x"])
 
-    def test_agy_unnamed_model_and_rescan(self):
+    def test_agy_unnamed_model_and_rescan(self) -> None:
         agy_db(self.db, [(self.T1, 9, 5, 5, 0, 0)], {})
         self.assertEqual(self.run_helper()["agents"]["antigravity"]["byModel30"][0]["model"], "model-9")
         self.db.unlink()
@@ -297,21 +306,21 @@ class NshAiStatsAgyTest(NshAiStatsTest):
         self.db.unlink()
         self.assertNotIn("antigravity", self.run_helper()["agents"])
 
-    def test_no_agy_no_claude(self):
+    def test_no_agy_no_claude(self) -> None:
         self.assertEqual(self.run_helper()["agents"], {})
 
 
 class NshAiStatsOpencodeTest(NshAiStatsTest):
     T1 = 1796385600000  # 2026-12-04 12:00 UTC, ms
 
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
         self.oc.mkdir()
         con = sqlite3.connect(self.oc / "opencode.db")
         con.execute("CREATE TABLE session_message (id text primary key, time_created integer, data text)")
 
-        def msg(i, provider, model, cost, **tokens):
-            data = {"model": {"id": model, "providerID": provider}, "cost": cost}
+        def msg(i: int, provider: str, model: str, cost: float, **tokens: int) -> None:
+            data: dict[str, Any] = {"model": {"id": model, "providerID": provider}, "cost": cost}
             if tokens:
                 data["tokens"] = {
                     "input": tokens.get("inp", 0),
@@ -328,7 +337,7 @@ class NshAiStatsOpencodeTest(NshAiStatsTest):
         con.commit()
         con.close()
 
-    def test_opencode_totals_skip_claude_agent(self):
+    def test_opencode_totals_skip_claude_agent(self) -> None:
         a = self.run_helper()["agents"]["opencode"]
         want = {"input": 11, "output": 7, "cache_read": 100, "cache_write": 1, "total": 119}
         self.assertEqual(a["today"]["tokens"], want)
@@ -336,7 +345,7 @@ class NshAiStatsOpencodeTest(NshAiStatsTest):
         self.assertEqual(a["byModel30"][0]["model"], "free-x")
         self.assertAlmostEqual(a["byModel30"][0]["cost"], 0.5)
 
-    def test_no_opencode_db(self):
+    def test_no_opencode_db(self) -> None:
         (self.oc / "opencode.db").unlink()
         self.assertNotIn("opencode", self.run_helper()["agents"])
 

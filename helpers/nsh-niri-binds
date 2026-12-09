@@ -18,6 +18,9 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
+
+type KdlVal = str | int | float | bool | None
 
 ESCAPES = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", '"': '"', "/": "/", "b": "\b", "f": "\f", "s": " "}
 BARE_END = set(' \t\r\n;{}()="/\\')
@@ -31,27 +34,27 @@ class KdlError(Exception):
 class Node:
     __slots__ = ("args", "children", "name", "props")
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         self.name = name
-        self.args = []
-        self.props = {}
-        self.children = []
+        self.args: list[KdlVal] = []
+        self.props: dict[str, KdlVal] = {}
+        self.children: list[Node] = []
 
 
 class Parser:
-    def __init__(self, text):
+    def __init__(self, text: str) -> None:
         self.s = text
         self.i = 0
 
-    def error(self, msg):
+    def error(self, msg: str) -> KdlError:
         line = self.s.count("\n", 0, self.i) + 1
         return KdlError(f"line {line}: {msg}")
 
-    def peek(self, n=0):
+    def peek(self, n: int = 0) -> str:
         j = self.i + n
         return self.s[j] if j < len(self.s) else ""
 
-    def skip_block_comment(self):
+    def skip_block_comment(self) -> None:
         depth = 0
         while self.i < len(self.s):
             if self.s.startswith("/*", self.i):
@@ -66,7 +69,7 @@ class Parser:
                 self.i += 1
         raise self.error("unterminated /* comment")
 
-    def skip_space(self, newlines):
+    def skip_space(self, newlines: bool) -> bool:
         """Skip blanks and comments; newlines too when `newlines`. Returns True
         if a newline (a node terminator) was crossed while not skipping them."""
         while self.i < len(self.s):
@@ -98,9 +101,9 @@ class Parser:
                 return False
         return False
 
-    def string(self):
+    def string(self) -> str:
         self.i += 1  # opening quote
-        out = []
+        out: list[str] = []
         while True:
             c = self.peek()
             if c == "":
@@ -125,7 +128,7 @@ class Parser:
             else:
                 raise self.error(f"bad escape \\{e}")
 
-    def raw_string(self):
+    def raw_string(self) -> str:
         if self.peek() == "r":
             self.i += 1
         hashes = 0
@@ -143,7 +146,7 @@ class Parser:
         self.i = end + len(close)
         return val
 
-    def is_raw_start(self):
+    def is_raw_start(self) -> bool:
         j = self.i + (1 if self.peek() == "r" else 0)
         if self.peek() == "r" and self.peek(1) == '"':
             return True
@@ -153,7 +156,7 @@ class Parser:
             j += 1
         return j < len(self.s) and self.s[j] == '"'
 
-    def bare(self):
+    def bare(self) -> str:
         start = self.i
         while self.i < len(self.s) and self.s[self.i] not in BARE_END:
             self.i += 1
@@ -161,7 +164,7 @@ class Parser:
             raise self.error(f"unexpected {self.peek()!r}")
         return self.s[start : self.i]
 
-    def value(self):
+    def value(self) -> tuple[KdlVal, bool]:
         """One string/identifier/number/keyword. Returns (value, was_quoted)."""
         if self.peek() == "(":  # type annotation: ignore
             end = self.s.index(")", self.i)
@@ -182,8 +185,8 @@ class Parser:
                 pass
         return word, False
 
-    def nodes(self, closing):
-        out = []
+    def nodes(self, closing: bool) -> list[Node]:
+        out: list[Node] = []
         while True:
             self.skip_space(newlines=True)
             while self.peek() == ";":
@@ -208,7 +211,7 @@ class Parser:
             if not drop:
                 out.append(node)
 
-    def node(self):
+    def node(self) -> Node:
         name, _ = self.value()
         node = Node(str(name))
         while True:
@@ -240,11 +243,11 @@ class Parser:
                 node.args.append(val)
 
 
-def parse(text):
+def parse(text: str) -> list[Node]:
     return Parser(text).nodes(closing=False)
 
 
-def action_argv(name, args, props):
+def action_argv(name: str, args: list[KdlVal], props: dict[str, KdlVal]) -> list[str]:
     if name == "spawn":
         return [str(a) for a in args]
     if name == "spawn-sh":
@@ -255,7 +258,13 @@ def action_argv(name, args, props):
     return argv + [str(a) for a in args]
 
 
-def collect(path, binds, warnings, seen, optional=False):
+def collect(
+    path: str | Path,
+    binds: dict[str, dict[str, Any]],
+    warnings: list[str],
+    seen: set[Path],
+    optional: bool = False,
+) -> None:
     path = Path(os.path.expanduser(str(path)))
     real = path.resolve()
     if real in seen:
@@ -301,14 +310,15 @@ def collect(path, binds, warnings, seen, optional=False):
                 }
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     if len(argv) > 2:
         print("usage: nsh-niri-binds [config.kdl]", file=sys.stderr)
         return 2
     default = os.environ.get("NIRI_CONFIG") or os.path.join(
         os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "niri", "config.kdl"
     )
-    binds, warnings = {}, []
+    binds: dict[str, dict[str, Any]] = {}
+    warnings: list[str] = []
     collect(argv[1] if len(argv) > 1 else default, binds, warnings, set())
     print(json.dumps({"ok": True, "binds": list(binds.values()), "warnings": warnings}))
     return 0

@@ -14,12 +14,12 @@ S = importlib.util.module_from_spec(spec)
 loader.exec_module(S)
 
 
-def page(n):
+def page(n: int) -> list[bytes]:
     """A tall 'document': row i is unique content."""
     return [bytes([i % 251, (i * 7) % 253, 3]) * 4 for i in range(n)]
 
 
-def view(doc, offset, height, header=0, footer=0):
+def view(doc: list[bytes], offset: int, height: int, header: int = 0, footer: int = 0) -> list[bytes]:
     """What a viewport shows at a scroll offset, with sticky bars."""
     head = [b"\xff\x00\x00" * 4] * header
     foot = [b"\x00\xff\x00" * 4] * footer
@@ -27,14 +27,14 @@ def view(doc, offset, height, header=0, footer=0):
 
 
 class Stitch(unittest.TestCase):
-    def test_plain_scroll(self):
+    def test_plain_scroll(self) -> None:
         doc = page(400)
         st = S.Stitcher()
         for off in (0, 0, 40, 95, 150, 150, 210):
             st.feed(view(doc, off, 100))
         self.assertEqual(st.result(), doc[:310])
 
-    def test_sticky_header_and_footer_kept_once(self):
+    def test_sticky_header_and_footer_kept_once(self) -> None:
         doc = page(400)
         st = S.Stitcher()
         for off in (0, 30, 70, 120):
@@ -44,14 +44,14 @@ class Stitch(unittest.TestCase):
         self.assertEqual(rows[10:-5], doc[: 120 + 85])
         self.assertEqual(rows[-5:], [b"\x00\xff\x00" * 4] * 5)
 
-    def test_jump_beyond_a_frame_is_skipped(self):
+    def test_jump_beyond_a_frame_is_skipped(self) -> None:
         doc = page(600)
         st = S.Stitcher()
         for off in (0, 50, 400):
             st.feed(view(doc, off, 100))
         self.assertEqual(st.result(), doc[:150])
 
-    def test_ppm_and_png(self):
+    def test_ppm_and_png(self) -> None:
         w, h, rows = S.parse_ppm(b"P6\n# c\n2 2\n255\n" + bytes(range(12)))
         self.assertEqual((w, h, rows), (2, 2, [bytes(range(6)), bytes(range(6, 12))]))
         with tempfile.TemporaryDirectory() as d:

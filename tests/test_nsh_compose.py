@@ -8,6 +8,7 @@ from contextlib import redirect_stdout
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-compose"
@@ -27,7 +28,7 @@ SYMS = {
 
 
 class Fixture(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
@@ -45,7 +46,7 @@ class Fixture(unittest.TestCase):
         )
         self.env = {"HOME": str(self.dir), "XLOCALEDIR": str(loc), "LANG": "xx_XX.utf8"}
 
-    def run_main(self, *args, env=None):
+    def run_main(self, *args: str, env: dict[str, str] | None = None) -> dict[str, Any]:
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(nc.main(["nsh-compose", *args], env or self.env), 0)
@@ -53,20 +54,21 @@ class Fixture(unittest.TestCase):
 
 
 class ParseTest(Fixture):
-    def defs(self, path):
-        defs, warnings = {}, []
+    def defs(self, path: Path) -> dict[tuple[str, ...], tuple[str, str | None, str | None]]:
+        defs: dict[tuple[str, ...], tuple[str, str | None, str | None]] = {}
+        warnings: list[str] = []
         ctx = {"%H": str(self.dir), "%L": str(self.dir / "locale/xx_XX.UTF-8/Compose"), "%S": "", "%%": "%"}
         nc.collect(path, ctx, defs, warnings, set())
         self.assertEqual(warnings, [])
         return defs
 
-    def test_lines_and_escapes(self):
+    def test_lines_and_escapes(self) -> None:
         defs = self.defs(self.dir / "locale/xx_XX.UTF-8/Compose")
         self.assertEqual(defs[("Multi_key", "C", "equal")], ("€", "EuroSign", "EURO SIGN"))
         self.assertEqual(defs[("Multi_key", "Greek_alpha", "equal")][0], "A")  # octal escape
         self.assertIn(("dead_acute", "e"), defs)
 
-    def test_include_and_override(self):
+    def test_include_and_override(self) -> None:
         user = self.dir / "XCompose"
         user.write_text(
             'include "%L"\n<Multi_key> <C> <equal> : "₠" # mine\n<Multi_key> <e> <e> : "#" numbersign\n'
@@ -76,7 +78,7 @@ class ParseTest(Fixture):
         self.assertEqual(defs[("Multi_key", "e", "e")][0], "#")
         self.assertEqual(list(defs)[-1], ("Multi_key", "e", "e"))
 
-    def test_entries_group_and_filter(self):
+    def test_entries_group_and_filter(self) -> None:
         defs = self.defs(self.dir / "locale/xx_XX.UTF-8/Compose")
         got = {e["char"]: e for e in nc.entries(defs, SYMS, False)}
         self.assertEqual(sorted(got), ["é", "€"])
@@ -87,32 +89,32 @@ class ParseTest(Fixture):
         self.assertEqual(every["é"]["seqs"][-1], ["dead_acute", "e"])
         self.assertEqual(every["A"]["seqs"], [["α", "="]])
 
-    def test_space_shows_and_unicode_keysyms(self):
+    def test_space_shows_and_unicode_keysyms(self) -> None:
         self.assertEqual(nc.key_char("U2192", {}), "→")
         defs = {("Multi_key", "space", "space"): (" ", "nobreakspace", None)}
         (e,) = nc.entries(defs, SYMS, False)
         self.assertEqual(e["seqs"], [["␣", "␣"]])
         self.assertEqual(e["name"], "no-break space")
 
-    def test_name_ignores_sequence_in_comment(self):
+    def test_name_ignores_sequence_in_comment(self) -> None:
         self.assertEqual(nc.describe("√", "U221A", "v / square root"), "square root")
         self.assertEqual(nc.describe("Е̄", None, "CYRILLIC E plus MACRON"), "cyrillic e plus macron")
 
 
 class MainTest(Fixture):
-    def test_locale_file_by_default(self):
+    def test_locale_file_by_default(self) -> None:
         out = self.run_main()
         self.assertTrue(out["ok"])
         self.assertEqual({e["char"] for e in out["entries"]}, {"é", "€"})
 
-    def test_user_file_wins(self):
+    def test_user_file_wins(self) -> None:
         (self.dir / ".XCompose").write_text('<Multi_key> <o> <c> : "©" copyright\n')
         out = self.run_main()
         self.assertEqual([e["char"] for e in out["entries"]], ["©"])
         env = dict(self.env, XCOMPOSEFILE=str(self.dir / "missing"))
         self.assertEqual([e["char"] for e in self.run_main(env=env)["entries"]], ["©"])
 
-    def test_missing_file_warns(self):
+    def test_missing_file_warns(self) -> None:
         out = self.run_main(str(self.dir / "nope"))
         self.assertEqual(out["entries"], [])
         self.assertEqual(len(out["warnings"]), 1)

@@ -9,13 +9,15 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 WALL = REPO / "helpers" / "nsh-theme-wallpaper"
 RENDER = REPO / "helpers" / "nsh-theme-render"
 
 
-def load(path, name):
+def load(path: Path, name: str) -> ModuleType:
     loader = importlib.machinery.SourceFileLoader(name, str(path))
     spec = importlib.util.spec_from_loader(name, loader)
     mod = importlib.util.module_from_spec(spec)
@@ -27,7 +29,7 @@ wall = load(WALL, "nsh_theme_wallpaper")
 rend = load(RENDER, "nsh_theme_render")
 
 
-def m3(role_colours):
+def m3(role_colours: dict[str, tuple[str, str]]) -> dict[str, Any]:
     """matugen 4 shape: role -> {dark/light/default: {color}}."""
     return {
         "colors": {
@@ -57,7 +59,7 @@ THEME = {
 
 
 class MapperTest(unittest.TestCase):
-    def test_maps_every_token_for_mode(self):
+    def test_maps_every_token_for_mode(self) -> None:
         for mode, idx in (("dark", 0), ("light", 1)):
             out = wall.map_roles(m3(ROLES), mode)
             self.assertEqual(out["mode"], mode)
@@ -67,17 +69,17 @@ class MapperTest(unittest.TestCase):
             self.assertEqual(out["bg"], ROLES["surface"][idx].upper())
             self.assertEqual(out["ok"], wall.FIXED[mode]["ok"])
 
-    def test_flat_role_values_accepted(self):
+    def test_flat_role_values_accepted(self) -> None:
         flat = {"colors": {r: d for r, (d, _) in ROLES.items()}}
         self.assertEqual(wall.map_roles(flat, "dark")["fg"], ROLES["on_surface"][0].upper())
 
-    def test_missing_role_is_an_error(self):
+    def test_missing_role_is_an_error(self) -> None:
         roles = dict(ROLES)
         del roles["primary"]
         with self.assertRaises(wall.ThemeError):
             wall.map_roles(m3(roles), "dark")
 
-    def test_writes_generated_theme_into_cache(self):
+    def test_writes_generated_theme_into_cache(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             j = Path(tmp) / "m.json"
             j.write_text(json.dumps(m3(ROLES)))
@@ -100,17 +102,22 @@ class MapperTest(unittest.TestCase):
 
 
 class RenderTest(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.tpl = self.root / "templates"
         shutil.copytree(REPO / "templates", self.tpl)
         self.out = self.root / "out"
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def run_render(self, apply, theme=None, targets=None):
+    def run_render(
+        self,
+        apply: list[str],
+        theme: dict[str, Any] | None = None,
+        targets: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
         data = {
             "ok": True,
             "theme": theme or THEME,
@@ -129,20 +136,20 @@ class RenderTest(unittest.TestCase):
             check=False,
         )
 
-    def test_render_substitutes_and_drops_alpha(self):
+    def test_render_substitutes_and_drops_alpha(self) -> None:
         toks = rend.tokens_of(THEME)
         self.assertEqual(rend.render("a {{bg}} {{ name }}", toks), "a #000000 t")
 
-    def test_unknown_token_fails(self):
+    def test_unknown_token_fails(self) -> None:
         with self.assertRaises(rend.RenderError):
             rend.render("{{nope}}", rend.tokens_of(THEME))
 
-    def test_empty_apply_writes_nothing(self):
+    def test_empty_apply_writes_nothing(self) -> None:
         proc = self.run_render([])
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertFalse(self.out.exists())
 
-    def test_renders_all_shipped_templates(self):
+    def test_renders_all_shipped_templates(self) -> None:
         proc = self.run_render(list(rend.TEMPLATES))
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         kdl = (self.out / "niri" / "colors.kdl").read_text()
@@ -152,7 +159,7 @@ class RenderTest(unittest.TestCase):
         again = self.run_render(["niri"])
         self.assertIn("same niri", again.stdout)
 
-    def test_invalid_niri_result_never_replaces_target(self):
+    def test_invalid_niri_result_never_replaces_target(self) -> None:
         target = self.out / "niri" / "colors.kdl"
         target.parent.mkdir(parents=True)
         target.write_text("// good\n")
@@ -163,7 +170,7 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(target.read_text(), "// good\n")
         self.assertEqual(sorted(p.name for p in target.parent.iterdir()), ["colors.kdl"])
 
-    def test_theme_override_replaces_template(self):
+    def test_theme_override_replaces_template(self) -> None:
         tdir = self.root / "theme"
         (tdir / "overrides").mkdir(parents=True)
         (tdir / "overrides" / "ghostty").write_text("bg={{bg}}\n")
@@ -171,7 +178,7 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertEqual((self.out / "ghostty" / "ghostty").read_text(), "bg=#000000\n")
 
-    def test_unknown_template_name_fails(self):
+    def test_unknown_template_name_fails(self) -> None:
         proc = self.run_render(["kitty"])
         self.assertEqual(proc.returncode, 1)
         self.assertIn("unknown template", proc.stdout)
