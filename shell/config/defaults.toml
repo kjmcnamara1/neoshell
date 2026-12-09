@@ -20,12 +20,14 @@ wallpaperMode = "dark" # "dark" | "light"
 # App templates (templates/*) re-rendered on every theme change. Empty = nothing
 # outside neoshell is touched. Known: "niri" (focus-ring/border colours, include
 # "neoshell/colors.kdl" from config.kdl), "ghostty" (`theme = neoshell`),
-# "gtk3", "gtk4" (gtk.css; replaces your own gtk.css!).
+# "gtk3", "gtk4" (gtk.css; replaces your own gtk.css!), "qt5", "qt6" (qt5ct/qt6ct
+# colour scheme; select "Neoshell" in qt5ct/qt6ct Appearance once).
 apply = []
 
 # Per-template target paths, e.g. ghostty = "~/.config/ghostty/themes/mine".
 # Defaults: niri ~/.config/niri/neoshell/colors.kdl, ghostty
-# ~/.config/ghostty/themes/neoshell, gtk3/gtk4 ~/.config/gtk-{3,4}.0/gtk.css.
+# ~/.config/ghostty/themes/neoshell, gtk3/gtk4 ~/.config/gtk-{3,4}.0/gtk.css,
+# qt5/qt6 ~/.config/qt{5,6}ct/colors/neoshell.conf.
 [theme.targets]
 
 [glass]

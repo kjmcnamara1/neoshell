@@ -163,7 +163,17 @@ class RenderTest(unittest.TestCase):
         kdl = (self.out / "niri" / "colors.kdl").read_text()
         self.assertIn('active-color "#00ffff"', kdl)
         self.assertNotIn("{{", (self.out / "ghostty" / "ghostty").read_text())
-        self.assertIn("@define-color window_bg_color #000000;", (self.out / "gtk4" / "gtk.css").read_text())
+        gtk = (self.out / "gtk4" / "gtk.css").read_text()
+        self.assertIn("@define-color window_bg_color #000000;", gtk)
+        self.assertIn("@define-color theme_selected_bg_color #00ffff;", gtk)
+        qt = (self.out / "qt6" / "qtct.conf").read_text()
+        self.assertNotIn("{{", qt)
+        active = next(l for l in qt.splitlines() if l.startswith("active_colors="))
+        colors = [c.strip() for c in active.split("=", 1)[1].split(",")]
+        self.assertEqual(len(colors), 22)  # QPalette roles 0..21 incl. Accent
+        self.assertEqual(colors[0], "#ffffff")  # WindowText = fg
+        self.assertEqual(colors[9], "#000000")  # Base = bg
+        self.assertEqual(colors[12], "#00ffff")  # Highlight = primary (accent fallback)
         again = self.run_render(["niri"])
         self.assertIn("same niri", again.stdout)
 

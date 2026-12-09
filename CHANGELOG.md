@@ -16,6 +16,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   switches the greeter and keeps the original greetd command for `--rollback`.
 - `nsh greeter install [niri|umbriel] [--dry-run|--rollback]` runs the greeter install script with sudo.
 - `nsh greeter sync` also copies the umbriel monitor layout (`outputs.toml`) for the greeter.
+- App templates for Qt and fuller GTK: `[theme] apply` accepts `qt5`/`qt6`, which render a
+  qt5ct/qt6ct colour scheme (`~/.config/qt{5,6}ct/colors/neoshell.conf`; select "Neoshell" under
+  Appearance in qt5ct/qt6ct once), and the `gtk3`/`gtk4` template now also defines the classic
+  GTK3 `theme_*` colours alongside the libadwaita ones.
 
 ## [0.1.0] - 2026-12-09
 
