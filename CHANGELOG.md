@@ -27,6 +27,11 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   `nsh-ai-stats` ignores opencode's recorded per-message cost (subscription/free
   models), so OpenCode totals and the daily sparkline show tokens, like Antigravity.
 
+### Fixed
+
+- System Update popup: while a header button is selected, no package row is
+  highlighted as well.
+
 ## [0.1.0] - 2026-12-09
 
 First packaged release.

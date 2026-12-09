@@ -174,7 +174,7 @@ BarPopup {
 
                             required property var modelData
                             readonly property int row: root.packages.findIndex(p => p.source === group.modelData.source && p.name === modelData.name)
-                            readonly property bool selected: root.current === row
+                            readonly property bool selected: root.hsel < 0 && root.current === row
 
                             width: group.width
                             height: 22
