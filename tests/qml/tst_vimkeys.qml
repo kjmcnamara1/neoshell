@@ -108,6 +108,14 @@ TestCase {
     function test_ctrl_chord() {
         compare(run(normalTable, [ev(Qt.Key_D, "\x04", Qt.ControlModifier)]).action, "half_down");
     }
+    function test_alt_upper_means_shift() {
+        const t = {
+            fine: ["Alt+h"],
+            coarse: ["Alt+H"]
+        };
+        compare(run(t, [ev(Qt.Key_H, "h", Qt.AltModifier)]).action, "fine");
+        compare(run(t, [ev(Qt.Key_H, "H", Qt.AltModifier | Qt.ShiftModifier)]).action, "coarse");
+    }
     function test_plain_d_is_not_ctrl_d() {
         const r = run(normalTable, [ch("d")]);
         compare(r.action, null);

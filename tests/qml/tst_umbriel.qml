@@ -123,12 +123,42 @@ TestCase {
         const to = E.scale(E.move(from, 0, 10, 0, {}, false), 0, 1);
         const cmds = E.previewCommands(from, to, {
             "Dell X 1": "DP-1"
-        }, "", true);
+        }, "", {
+            "Dell X 1": "Dell X 1"
+        });
         compare(cmds, [["umbriel", "config", "set", 'output."Dell X 1".scale', "1.75"], ["umbriel", "config", "set", 'output."Dell X 1".position', "[10, 0]"]]);
         compare(E.unsetKeys(cmds.concat(cmds)), cmds.map(c => c[3]));
         compare(E.umbrielSet("D", ["scale", "2"])[4], "2.0");
         compare(E.umbrielSet("D", ["off"]).slice(3), ['output."D".enabled', "false"]);
         compare(E.umbrielSet("D", ["mode", "1920x1080@60.000"])[4], '"1920x1080@60.000"');
         compare(E.umbrielSet("D", ["position", "set", "--", "-5", "0"])[4], "[-5, 0]");
+    }
+
+    // Two identical monitors share an identity: the one holding it is keyed by
+    // connector, so turning it off can't switch off its twin.
+    function test_previewSharedIdentity() {
+        const from = [
+            {
+                id: "Acer S 1",
+                enabled: true
+            },
+            {
+                id: "HDMI-A-1",
+                enabled: true
+            }
+        ];
+        const off = id => from.map(o => Object.assign({}, o, o.id === id ? {
+                enabled: false
+            } : {}));
+        const conn = {
+            "Acer S 1": "DP-3",
+            "HDMI-A-1": "HDMI-A-1"
+        };
+        const keys = {
+            "Acer S 1": "DP-3",
+            "HDMI-A-1": "HDMI-A-1"
+        };
+        compare(E.previewCommands(from, off("Acer S 1"), conn, "", keys), [["umbriel", "config", "set", 'output."DP-3".enabled', "false"]]);
+        compare(E.previewCommands(from, off("HDMI-A-1"), conn, "", keys), [["umbriel", "config", "set", 'output."HDMI-A-1".enabled', "false"]]);
     }
 }

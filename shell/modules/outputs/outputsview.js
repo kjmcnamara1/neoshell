@@ -24,12 +24,11 @@ function logicalSize(o, sizes) {
     return [Math.round(w), Math.round(h)];
 }
 
-// Rectangles for the enabled outputs, scaled to fit boxW × boxH and centred.
-// Returns [{id, x, y, w, h}] in box coordinates.
+// Rectangles for every output (disabled ones too, at their last position, so
+// they can still be picked), scaled to fit boxW × boxH and centred.
+// Returns [{id, x, y, w, h, enabled, focus}] in box coordinates.
 function rects(outputs, sizes, boxW, boxH) {
-    var on = (outputs || []).filter(function (o) {
-        return o.enabled !== false;
-    });
+    var on = outputs || [];
     if (on.length === 0)
         return [];
     var items = on.map(function (o) {
@@ -40,7 +39,9 @@ function rects(outputs, sizes, boxW, boxH) {
             x: p[0],
             y: p[1],
             w: s[0],
-            h: s[1]
+            h: s[1],
+            enabled: o.enabled !== false,
+            focus: o.focus === true
         };
     });
     var minX = Math.min.apply(null, items.map(function (r) {
@@ -63,7 +64,9 @@ function rects(outputs, sizes, boxW, boxH) {
             x: offX + (r.x - minX) * k,
             y: offY + (r.y - minY) * k,
             w: r.w * k,
-            h: r.h * k
+            h: r.h * k,
+            enabled: r.enabled,
+            focus: r.focus
         };
     });
 }
@@ -72,4 +75,30 @@ function rects(outputs, sizes, boxW, boxH) {
 function shortName(id) {
     var parts = String(id).split(" ");
     return parts.length >= 3 ? parts.slice(-3, -1).join(" ") : String(id);
+}
+
+// Switcher label for an output: "{first word of make} {last word of model}"
+// from its live entry, else shortName(id) (profile outputs not connected).
+function displayName(id, live) {
+    if (live && (live.make || live.model)) {
+        var make = String(live.make || "").trim().split(/\s+/)[0];
+        var model = String(live.model || "").trim().split(/\s+/).pop();
+        return (make + " " + model).trim();
+    }
+    return shortName(id);
+}
+
+// Identify numbers: every connected output by connector name, from 1.
+// {connector: n}; the switcher and `nsh outputs identify` share it.
+function identifyNumbers(current) {
+    var names = (current || []).map(function (o) {
+        return o.connector;
+    }).filter(function (c) {
+        return !!c;
+    }).sort();
+    var m = {};
+    names.forEach(function (c, i) {
+        m[c] = i + 1;
+    });
+    return m;
 }

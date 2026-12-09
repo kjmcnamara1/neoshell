@@ -21,10 +21,6 @@ Scope {
         })
     readonly property var hintItems: [
         {
-            action: "down",
-            label: "next"
-        },
-        {
             action: "activate",
             label: "open"
         },

@@ -66,10 +66,6 @@ BarPopup {
     hints: {
         const slider = current === 0 || current === inputRow;
         return [
-            {
-                action: "down",
-                label: "move"
-            }
         ].concat(slider ? [
             {
                 action: "left",

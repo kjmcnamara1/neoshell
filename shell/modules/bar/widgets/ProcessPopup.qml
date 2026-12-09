@@ -211,10 +211,6 @@ BarPopup {
     hasInput: filtering
     hints: [
         {
-            action: "down",
-            label: "move"
-        },
-        {
             action: "right",
             label: "expand"
         },

@@ -333,12 +333,16 @@ command = "wlsunset" # program name or path
 # `umbriel config validate`, first); include it from niri's config.kdl
 # (umbriel: `[include.optional] files = ["neoshell/outputs.toml"]`) to take
 # effect. Profiles saved from the switcher live in
-# <state>/outputs.toml; a config profile of the same name wins.
+# <state>/outputs.toml; a config profile of the same name wins. Editing,
+# renaming or deleting a config profile in the switcher rewrites just that
+# profile here in config.toml (the previous file is kept as config.toml.bak).
 [modules.outputs]
 enabled = true
 autoSwitch = true # apply the profile whose outputs equal the connected set
 
 [outputs]
+# How long `nsh outputs identify` shows each screen's number, ms.
+identifyMs = 3000
 target = "" # "" = ~/.config/niri/neoshell/outputs.kdl (umbriel: ~/.config/umbriel/neoshell/outputs.toml)
 
 # [outputs.profiles.desk]
@@ -499,19 +503,28 @@ qr = ["Q"]
 new = ["n"] # save the current layout as a new profile
 edit = ["e"]
 clear_name = ["c"] # rename a saved profile from an empty name (i renames, cursor at the end)
+identify = ["I"] # show each screen's number at its top right
 
 # Switcher edit mode (replaces [keys.normal]; `close` from there discards edits).
 [keys.outputs_edit]
-left = ["h", "Left"] # move 10 px, snapping to neighbour edges
-right = ["l", "Right"]
-up = ["k", "Up"]
-down = ["j", "Down"]
-fine_left = ["H", "Shift+Left"] # move 1 px, no snapping
-fine_right = ["L", "Shift+Right"]
-fine_up = ["K", "Shift+Up"]
-fine_down = ["J", "Shift+Down"]
-next_section = ["Tab"] # next output
-prev_section = ["Shift+Tab"]
+select_left = ["h", "Left"] # select the output that way
+select_right = ["l", "Right"]
+select_up = ["k", "Up"]
+select_down = ["j", "Down"]
+next_section = ["w", "Tab"] # next output
+prev_section = ["b", "Shift+Tab"]
+left = ["H", "Shift+Left"] # move 10 px, snapping to neighbour edges
+right = ["L", "Shift+Right"]
+up = ["K", "Shift+Up"]
+down = ["J", "Shift+Down"]
+free_left = ["Alt+H"] # move 10 px, no snapping
+free_right = ["Alt+L"]
+free_up = ["Alt+K"]
+free_down = ["Alt+J"]
+fine_left = ["Alt+h", "Alt+Left"] # move 1 px, no snapping
+fine_right = ["Alt+l", "Alt+Right"]
+fine_up = ["Alt+k", "Alt+Up"]
+fine_down = ["Alt+j", "Alt+Down"]
 scale_up = ["+", "="]
 scale_down = ["-"]
 next_mode = ["m"]
@@ -519,4 +532,5 @@ rotate = ["r"]
 toggle_output = ["Space"]
 focus_output = ["f"] # focus this output when niri starts
 save = ["s"]
+identify = ["I"]
 help = ["?"]

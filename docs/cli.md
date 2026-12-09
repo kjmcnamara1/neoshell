@@ -161,12 +161,13 @@ The widget has to be in the focused output's bar, or the call returns an error.
 
 ### outputs (monitor profiles)
 
-| Call                                     |                                                                 |
-| ---------------------------------------- | --------------------------------------------------------------- |
-| `nsh outputs toggle`                     | The switcher (`i`/`c` rename, `n` save, `e` edit, `dd` delete). |
-| `nsh outputs apply <name>` → / `cycle` → | Apply a profile / the next one that fits.                       |
-| `nsh outputs save <name>` →              | Save the live layout.                                           |
-| `nsh outputs list` →                     | Profiles and the current layout.                                |
+| Call                                     |                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `nsh outputs toggle`                     | The switcher (`i`/`c` rename, `n` save, `e` edit, `dd` delete, `I` identify). |
+| `nsh outputs apply <name>` → / `cycle` → | Apply a profile / the next one that fits.                                     |
+| `nsh outputs save <name>` →              | Save the live layout.                                                         |
+| `nsh outputs identify`                   | Show each screen's number (colours match the switcher).                       |
+| `nsh outputs list` →                     | Profiles and the current layout.                                              |
 
 ### network-ish services
 

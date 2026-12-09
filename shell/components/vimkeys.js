@@ -74,6 +74,9 @@ function parseChord(spec) {
         if (c.shift)
             throw new Error("Shift+" + key + ": write the typed character instead, e.g. '" + key.toUpperCase() + "'");
         c.text = key;
+        // "Alt+H": an upper-case letter under a modifier means Shift is held too.
+        if ((c.ctrl || c.alt || c.meta) && key !== key.toLowerCase())
+            c.shift = true;
     } else {
         throw new Error("unknown key '" + key + "' in key spec '" + spec + "'");
     }

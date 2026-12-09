@@ -61,6 +61,30 @@ function move(outputs, i, dx, dy, sizes, snap) {
     return out;
 }
 
+// Index of the output nearest to output i in direction (dx, dy) (one of ±1, 0),
+// by centres; off-axis distance counts double. i itself when none lies that way.
+function neighbour(outputs, i, dx, dy, sizes) {
+    var centre = function (o) {
+        var e = edges(o, sizes);
+        return [(e.l + e.r) / 2, (e.t + e.b) / 2];
+    };
+    var c = centre(outputs[i]), best = i, bestCost = Infinity;
+    for (var k = 0; k < outputs.length; k++) {
+        if (k === i)
+            continue;
+        var n = centre(outputs[k]);
+        var along = (n[0] - c[0]) * dx + (n[1] - c[1]) * dy;
+        var across = Math.abs((n[0] - c[0]) * dy) + Math.abs((n[1] - c[1]) * dx);
+        if (along <= 0)
+            continue;
+        if (along + 2 * across < bestCost) {
+            bestCost = along + 2 * across;
+            best = k;
+        }
+    }
+    return best;
+}
+
 // Scale in 0.25 steps, 0.5–4.
 function scale(outputs, i, dir) {
     var out = copy(outputs);
@@ -106,9 +130,11 @@ function nextMode(outputs, i, modes) {
 // to `to` (both outputs arrays, matched by id). connectors maps id -> connector
 // for connected outputs; anything else is skipped. Changed fields are sent, all
 // of them when an output comes back on. `keep` (a connector) is never turned
-// off: the switcher is drawn on it. With `umbriel` the argv lists are
-// `umbriel config set output."<id>".<key> <toml>` runtime overrides (keyed by
-// profile id, as the generated config is); unsetKeys lists what to drop after.
+// off: the switcher is drawn on it. With `umbriel` (id -> the [output."<name>"]
+// section the generated config uses: the identity, or the connector for
+// identical monitors that share one) the argv lists are `umbriel config set
+// output."<name>".<key> <toml>` runtime overrides; unsetKeys lists what to drop
+// after. Keying an override by a shared identity would hit both monitors.
 function previewCommands(from, to, connectors, keep, umbriel) {
     var before = {};
     (from || []).forEach(function (o) {
@@ -121,7 +147,7 @@ function previewCommands(from, to, connectors, keep, umbriel) {
         if (!c || !b)
             return;
         var cmd = function (args) {
-            cmds.push(umbriel ? umbrielSet(o.id, args) : ["niri", "msg", "output", c].concat(args));
+            cmds.push(umbriel ? umbrielSet(umbriel[o.id] || o.id, args) : ["niri", "msg", "output", c].concat(args));
         };
         var on = o.enabled !== false;
         var wasOn = b.enabled !== false;

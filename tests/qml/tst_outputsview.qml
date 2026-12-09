@@ -44,19 +44,48 @@ TestCase {
                 id: "off",
                 enabled: false,
                 mode: "1000x500",
-                position: [5000, 0]
+                position: [2000, 0]
             }
-        ], {}, 200, 200);
-        compare(r.length, 2);
+        ], {}, 300, 300);
+        compare(r.length, 3); // disabled outputs stay, flagged
         compare(r[0].x, 0);
         compare(r[0].w, 100);
-        compare(r[0].y, 75); // 2000×500 into 200×200: k = 0.1, 50 high, centred
+        compare(r[0].y, 125); // 3000×500 into 300×300: k = 0.1, 50 high, centred
         compare(r[1].x, 100);
+        compare([r[2].x, r[2].enabled, r[0].enabled], [200, false, true]);
+        compare(r[0].focus, false);
     }
 
     function test_rectsEmpty() {
         compare(V.rects([], {}, 100, 100), []);
         compare(V.rects(null, {}, 100, 100), []);
+    }
+
+    function test_displayName() {
+        compare(V.displayName("Dell Inc. DELL S3221QS X", {
+            make: "Dell Inc.",
+            model: "DELL S3221QS"
+        }), "Dell S3221QS");
+        compare(V.displayName("Acer Technologies S241HL L1", null), "Technologies S241HL");
+    }
+
+    function test_identifyNumbers() {
+        compare(V.identifyNumbers([
+            {
+                connector: "HDMI-A-1"
+            },
+            {
+                connector: "DP-2"
+            },
+            {
+                connector: "DP-10"
+            },
+            {}
+        ]), {
+            "DP-10": 1,
+            "DP-2": 2,
+            "HDMI-A-1": 3
+        });
     }
 
     function test_shortName() {

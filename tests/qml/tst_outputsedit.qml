@@ -133,4 +133,18 @@ TestCase {
             L: "DP-1"
         }), []);
     }
+
+    function test_neighbour() {
+        // 2x2 grid of 100x100 at (0,0) (100,0) (0,100) (100,100), plus a wide one below
+        const o = [[0, 0], [100, 0], [0, 100], [100, 100]].map((p, k) => ({
+                    id: "o" + k,
+                    mode: "100x100",
+                    position: p
+                }));
+        compare(E.neighbour(o, 0, 1, 0, {}), 1);
+        compare(E.neighbour(o, 0, 0, 1, {}), 2);
+        compare(E.neighbour(o, 3, -1, 0, {}), 2);
+        compare(E.neighbour(o, 3, 0, -1, {}), 1);
+        compare(E.neighbour(o, 0, -1, 0, {}), 0); // nothing to the left
+    }
 }

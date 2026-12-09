@@ -98,10 +98,6 @@ BarPopup {
             label: "details"
         },
         {
-            action: "up",
-            label: "header"
-        },
-        {
             action: "refresh",
             label: "check again"
         },

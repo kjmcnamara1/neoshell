@@ -17,7 +17,9 @@ name (the connector name only when make and model are both unknown):
 (`focus`: niri focuses this output at startup; the first one listed wins.)
 Profiles come from config `[outputs.profiles.<name>] outputs = [...]` and from
 <state>/outputs.toml (`[[profiles.<name>.outputs]]`, written by save/delete).
-A config profile wins over a state one of the same name and cannot be deleted.
+A config profile wins over a state one of the same name. save/rename/delete of a
+config profile rewrite its tables in config.toml in place (the rest of the file,
+comments included, is kept; the old file is kept as config.toml.bak).
 `apply` renders the profile to KDL, checks it with `niri validate` (through a
 wrapper config that includes it) and moves it to the target:
 $NEOSHELL_OUTPUTS_TARGET, else config `[outputs] target`, else
@@ -33,6 +35,8 @@ Output is one JSON line, except `toml` and `render` (text). Exit 1 on error.
 import argparse
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -90,6 +94,9 @@ def from_niri(outputs: dict) -> list:
             {
                 "id": output_id(o),
                 "connector": o["name"],
+                "make": o.get("make") or "",
+                "model": o.get("model") or "",
+                "serial": o.get("serial") or "",
                 "enabled": log is not None,
                 "mode": mode,
                 "scale": float(log["scale"]) if log else 1.0,
@@ -123,6 +130,9 @@ def from_umbriel(outputs: list) -> list:
             {
                 "id": oid,
                 "connector": o["name"],
+                "make": o.get("make") or "",
+                "model": o.get("model") or "",
+                "serial": o.get("serial") or "",
                 "enabled": bool(o.get("enabled")),
                 "mode": f"{cur['width']}x{cur['height']}@{fmt_refresh(cur['refresh_mhz'])}" if cur else "",
                 "scale": float(o.get("scale") or 1.0),
@@ -327,6 +337,74 @@ def write_state(profiles: dict) -> None:
     os.replace(tmp, path)
 
 
+def config_file() -> Path:
+    base = os.environ.get("NEOSHELL_CONFIG_DIR") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "neoshell"
+    )
+    return Path(base) / "config.toml"
+
+
+def replace_config_profile(text: str, name: str, new_name: str, outputs: list | None) -> str:
+    """Pure: config.toml text with every table of profile `name` removed and,
+    unless outputs is None, `new_name`'s [[outputs.profiles.<new_name>.outputs]]
+    tables put where the first one was (else appended)."""
+    key = r"(?:" + "|".join(re.escape(q) for q in (json.dumps(name), f"'{name}'", name)) + r")"
+    own = re.compile(r"^\s*\[\[?\s*outputs\s*\.\s*profiles\s*\.\s*" + key + r"\s*[.\]]")
+    header = re.compile(r"^\s*\[")
+    lines = text.splitlines(keepends=True)
+    out, at, i = [], None, 0
+    while i < len(lines):
+        if not own.match(lines[i]):
+            out.append(lines[i])
+            i += 1
+            continue
+        j = i + 1
+        while j < len(lines) and not header.match(lines[j]):
+            j += 1
+        k = j  # comments and blank lines just above the next header belong to it
+        while k > i + 1 and (not lines[k - 1].strip() or lines[k - 1].lstrip().startswith("#")):
+            k -= 1
+        if at is None:
+            at = len(out)
+        if any(ln.strip() for ln in lines[k:j]):  # keep a comment, not bare blank lines
+            out.extend(lines[k:j])
+        i = j
+    if outputs is not None:
+        block = toml_profiles({new_name: outputs}, "outputs.profiles") + "\n"
+        if at is None:
+            if out and not out[-1].endswith("\n"):
+                out.append("\n")
+            out.append(("\n" if out else "") + block)
+        else:
+            out.insert(at, block)
+    return "".join(out).rstrip("\n") + "\n"
+
+
+def write_config_profile(name: str, new_name: str, outputs: list | None) -> None:
+    """Rewrite one profile in config.toml; checks the result parses and only
+    that profile changed before replacing the file."""
+    path = config_file().resolve()
+    old = path.read_text()
+    new = replace_config_profile(old, name, new_name, outputs)
+    try:
+        before, after = tomllib.loads(old), tomllib.loads(new)
+    except tomllib.TOMLDecodeError as e:
+        raise OutputsError(f"{path}: refusing to write, result does not parse: {e}") from e
+    want = dict(before.get("outputs", {}).get("profiles", {}))
+    want.pop(name, None)
+    if outputs is not None:
+        want[new_name] = {"outputs": outputs}
+    if after.get("outputs", {}).get("profiles", {}) != want or {
+        k: v for k, v in after.items() if k != "outputs"
+    } != {k: v for k, v in before.items() if k != "outputs"}:
+        raise OutputsError(f"{path}: refusing to write, the rewrite would change more than profile {name!r}")
+    shutil.copy2(path, path.with_name(path.name + ".bak"))
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".config-", suffix=".toml")
+    with os.fdopen(fd, "w") as f:
+        f.write(new)
+    os.replace(tmp, path)
+
+
 def all_profiles(cfg: dict) -> tuple[dict, dict]:
     """(merged {name: outputs}, {name: "config"|"state"})."""
     state = load_state()
@@ -417,9 +495,6 @@ def run(args) -> dict | str:
     if not name:
         raise OutputsError(f"{args.cmd}: profile name required")
     if args.cmd == "save":
-        if source.get(name) == "config":
-            raise OutputsError(f"profile {name!r} is defined in config.toml; pick another name")
-        state = load_state()
         if args.outputs_json:
             try:
                 given = json.loads(args.outputs_json)
@@ -427,19 +502,25 @@ def run(args) -> dict | str:
                 raise OutputsError(f"--outputs-json: {e}") from e
             if not isinstance(given, list):
                 raise OutputsError("--outputs-json: expected a list of outputs")
-            state[name] = [clean(check_output(o, "--outputs-json")) for o in given]
+            outs = [clean(check_output(o, "--outputs-json")) for o in given]
         else:
-            state[name] = [clean(o) for o in current_outputs(args)]
+            outs = [clean(o) for o in current_outputs(args)]
+        if source.get(name) == "config":
+            write_config_profile(name, name, outs)
+            return {"ok": True, "profile": name, "outputs": outs, "source": "config"}
+        state = load_state()
+        state[name] = outs
         write_state(state)
-        return {"ok": True, "profile": name, "outputs": state[name]}
+        return {"ok": True, "profile": name, "outputs": outs}
     if args.cmd == "rename":
         new = args.to
         if not new or not all(c.isalnum() or c in "-_" for c in new):
             raise OutputsError("rename: --to NEW (letters, digits, - and _)")
-        if source.get(name) == "config":
-            raise OutputsError(f"profile {name!r} is defined in config.toml; rename it there")
         if new in profiles:
             raise OutputsError(f"profile {new!r} already exists")
+        if source.get(name) == "config":
+            write_config_profile(name, new, [clean(o) for o in profiles[name]])
+            return {"ok": True, "renamed": name, "to": new, "source": "config"}
         state = load_state()
         if name not in state:
             raise OutputsError(f"no saved profile {name!r}")
@@ -448,7 +529,8 @@ def run(args) -> dict | str:
         return {"ok": True, "renamed": name, "to": new}
     if args.cmd == "delete":
         if source.get(name) == "config":
-            raise OutputsError(f"profile {name!r} is defined in config.toml; remove it there")
+            write_config_profile(name, name, None)
+            return {"ok": True, "deleted": name, "source": "config"}
         state = load_state()
         if name not in state:
             raise OutputsError(f"no saved profile {name!r}")

@@ -194,10 +194,6 @@ BarPopup {
     hints: {
         const out = [
             {
-                action: "down",
-                label: "move"
-            },
-            {
                 action: "activate",
                 label: "connect"
             }

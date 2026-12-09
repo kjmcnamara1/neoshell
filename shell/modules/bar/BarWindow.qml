@@ -91,12 +91,7 @@ GlassWindow {
             return [];
         if (p.hsel >= 0)
             return p.headerHints;
-        return p.headerIds.length > 0 && p.current <= 0 ? p.hints.concat([
-            {
-                action: "up",
-                label: "header"
-            }
-        ]) : p.hints;
+        return p.hints;
     }
 
     function popupKey(name: string, count: int): void {

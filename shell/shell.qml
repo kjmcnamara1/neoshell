@@ -94,6 +94,12 @@ ShellRoot {
         OutputsSwitcher {}
     }
 
+    LazyLoader {
+        active: Config.get("modules.outputs.enabled", true)
+
+        OutputsIdentify {}
+    }
+
     // Off until cutover (DMS locks now); lock/idle/polkit are tested nested.
     LazyLoader {
         active: Config.get("modules.lock.enabled", false)

@@ -44,10 +44,6 @@ BarPopup {
     count: 2
     hints: {
         return [
-            {
-                action: "down",
-                label: "move"
-            }
         ].concat([
             {
                 action: "left",

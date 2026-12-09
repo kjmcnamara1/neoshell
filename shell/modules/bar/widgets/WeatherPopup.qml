@@ -158,10 +158,6 @@ BarPopup {
     spacing: Theme.s(14)
     hints: [
         {
-            action: "down",
-            label: "select"
-        },
-        {
             action: "activate",
             label: selSec === "place" ? "change place" : "copy"
         },

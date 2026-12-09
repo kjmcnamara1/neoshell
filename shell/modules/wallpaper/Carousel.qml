@@ -185,14 +185,6 @@ Scope {
                         width: parent.width
                         items: [
                             {
-                                action: "left",
-                                label: "prev"
-                            },
-                            {
-                                action: "right",
-                                label: "next"
-                            },
-                            {
                                 action: "activate",
                                 label: "set all"
                             },

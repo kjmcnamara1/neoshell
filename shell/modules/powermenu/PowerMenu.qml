@@ -306,14 +306,6 @@ Scope {
                         nav: vimNav
                         items: [
                             {
-                                action: "left",
-                                label: "prev"
-                            },
-                            {
-                                action: "right",
-                                label: "next"
-                            },
-                            {
                                 action: "activate",
                                 label: "run"
                             },

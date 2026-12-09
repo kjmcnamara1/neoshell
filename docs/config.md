@@ -336,7 +336,7 @@ Screen temperature: runs wlsunset (pacman -S wlsunset; without it the service re
 
 ## `[modules.outputs]`
 
-Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-outputs). Outputs are matched by their "make model serial" name, not the connector. Applying writes `target` (validated with `niri validate`, or on umbriel `umbriel config validate`, first); include it from niri's config.kdl (umbriel: `[include.optional] files = ["neoshell/outputs.toml"]`) to take effect. Profiles saved from the switcher live in <state>/outputs.toml; a config profile of the same name wins.
+Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-outputs). Outputs are matched by their "make model serial" name, not the connector. Applying writes `target` (validated with `niri validate`, or on umbriel `umbriel config validate`, first); include it from niri's config.kdl (umbriel: `[include.optional] files = ["neoshell/outputs.toml"]`) to take effect. Profiles saved from the switcher live in <state>/outputs.toml; a config profile of the same name wins. Editing, renaming or deleting a config profile in the switcher rewrites just that profile here in config.toml (the previous file is kept as config.toml.bak).
 
 | Key          | Default | Description                                             |
 | ------------ | ------- | ------------------------------------------------------- |
@@ -345,9 +345,10 @@ Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-output
 
 ## `[outputs]`
 
-| Key      | Default | Description                                                                                 |
-| -------- | ------- | ------------------------------------------------------------------------------------------- |
-| `target` | `""`    | "" = ~/.config/niri/neoshell/outputs.kdl (umbriel: ~/.config/umbriel/neoshell/outputs.toml) |
+| Key          | Default | Description                                                                                 |
+| ------------ | ------- | ------------------------------------------------------------------------------------------- |
+| `identifyMs` | `3000`  | How long `nsh outputs identify` shows each screen's number, ms.                             |
+| `target`     | `""`    | "" = ~/.config/niri/neoshell/outputs.kdl (umbriel: ~/.config/umbriel/neoshell/outputs.toml) |
 
 ## `[outputs.profiles]`
 
@@ -546,28 +547,38 @@ Monitor-profile switcher extras on top of [keys.normal] (dd/x delete, y copies T
 | `new`        | `["n"]` | Save the current layout as a new profile                                 |
 | `edit`       | `["e"]` | Edit                                                                     |
 | `clear_name` | `["c"]` | Rename a saved profile from an empty name (i renames, cursor at the end) |
+| `identify`   | `["I"]` | Show each screen's number at its top right                               |
 
 ## `[keys.outputs_edit]`
 
 Switcher edit mode (replaces [keys.normal]; `close` from there discards edits).
 
-| Key             | Default                | Description                             |
-| --------------- | ---------------------- | --------------------------------------- |
-| `left`          | `["h", "Left"]`        | Move 10 px, snapping to neighbour edges |
-| `right`         | `["l", "Right"]`       | Right                                   |
-| `up`            | `["k", "Up"]`          | Up                                      |
-| `down`          | `["j", "Down"]`        | Down                                    |
-| `fine_left`     | `["H", "Shift+Left"]`  | Move 1 px, no snapping                  |
-| `fine_right`    | `["L", "Shift+Right"]` | Fine right                              |
-| `fine_up`       | `["K", "Shift+Up"]`    | Fine up                                 |
-| `fine_down`     | `["J", "Shift+Down"]`  | Fine down                               |
-| `next_section`  | `["Tab"]`              | Next output                             |
-| `prev_section`  | `["Shift+Tab"]`        | Prev section                            |
-| `scale_up`      | `["+", "="]`           | Scale up                                |
-| `scale_down`    | `["-"]`                | Scale down                              |
-| `next_mode`     | `["m"]`                | Next mode                               |
-| `rotate`        | `["r"]`                | Rotate                                  |
-| `toggle_output` | `["Space"]`            | Toggle output                           |
-| `focus_output`  | `["f"]`                | Focus this output when niri starts      |
-| `save`          | `["s"]`                | Save                                    |
-| `help`          | `["?"]`                | Help                                    |
+| Key             | Default                  | Description                             |
+| --------------- | ------------------------ | --------------------------------------- |
+| `select_left`   | `["h", "Left"]`          | Select the output that way              |
+| `select_right`  | `["l", "Right"]`         | Select right                            |
+| `select_up`     | `["k", "Up"]`            | Select up                               |
+| `select_down`   | `["j", "Down"]`          | Select down                             |
+| `next_section`  | `["w", "Tab"]`           | Next output                             |
+| `prev_section`  | `["b", "Shift+Tab"]`     | Prev section                            |
+| `left`          | `["H", "Shift+Left"]`    | Move 10 px, snapping to neighbour edges |
+| `right`         | `["L", "Shift+Right"]`   | Right                                   |
+| `up`            | `["K", "Shift+Up"]`      | Up                                      |
+| `down`          | `["J", "Shift+Down"]`    | Down                                    |
+| `free_left`     | `["Alt+H"]`              | Move 10 px, no snapping                 |
+| `free_right`    | `["Alt+L"]`              | Free right                              |
+| `free_up`       | `["Alt+K"]`              | Free up                                 |
+| `free_down`     | `["Alt+J"]`              | Free down                               |
+| `fine_left`     | `["Alt+h", "Alt+Left"]`  | Move 1 px, no snapping                  |
+| `fine_right`    | `["Alt+l", "Alt+Right"]` | Fine right                              |
+| `fine_up`       | `["Alt+k", "Alt+Up"]`    | Fine up                                 |
+| `fine_down`     | `["Alt+j", "Alt+Down"]`  | Fine down                               |
+| `scale_up`      | `["+", "="]`             | Scale up                                |
+| `scale_down`    | `["-"]`                  | Scale down                              |
+| `next_mode`     | `["m"]`                  | Next mode                               |
+| `rotate`        | `["r"]`                  | Rotate                                  |
+| `toggle_output` | `["Space"]`              | Toggle output                           |
+| `focus_output`  | `["f"]`                  | Focus this output when niri starts      |
+| `save`          | `["s"]`                  | Save                                    |
+| `identify`      | `["I"]`                  | Identify                                |
+| `help`          | `["?"]`                  | Help                                    |

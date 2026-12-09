@@ -64,26 +64,14 @@ BarPopup {
     }
     hints: menuPage ? [
         {
-            action: "down",
-            label: "move"
-        },
-        {
             action: "activate",
             label: "select"
-        },
-        {
-            action: "left",
-            label: "back"
         },
         {
             action: "close",
             label: "close"
         }
     ] : [
-        {
-            action: "down",
-            label: "move"
-        },
         {
             action: "activate",
             label: "open"

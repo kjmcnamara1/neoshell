@@ -717,14 +717,6 @@ Scope {
                         width: parent.width
                         items: root.route.provider.name === "clipboard" && !root.subItems ? [
                             {
-                                action: "down",
-                                label: "down"
-                            },
-                            {
-                                action: "up",
-                                label: "up"
-                            },
-                            {
                                 action: "activate",
                                 label: "copy"
                             },
@@ -749,14 +741,6 @@ Scope {
                                 label: "close"
                             }
                         ] : [
-                            {
-                                action: "down",
-                                label: "down"
-                            },
-                            {
-                                action: "up",
-                                label: "up"
-                            },
                             {
                                 action: "activate",
                                 label: "open"

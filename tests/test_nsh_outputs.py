@@ -120,6 +120,9 @@ def umon(name, ident, x, current=True):
     return {
         "name": name,
         "config_name": ident,
+        "make": "Acer Technologies",
+        "model": "S241HL",
+        "serial": "L1",
         "enabled": True,
         "scale": 1.0,
         "position": {"x": x, "y": 0},
@@ -147,6 +150,10 @@ class Umbriel(unittest.TestCase):
         self.assertFalse(o["HDMI-A-1"]["shared"])
         self.assertEqual(o["Dell U 9"]["mode"], "1920x1080@60.000")
         self.assertEqual(o["Dell U 9"]["position"], [3840, 0])
+        self.assertEqual(
+            [o["HDMI-A-1"][k] for k in ("make", "model", "serial")], ["Acer Technologies", "S241HL", "L1"]
+        )
+        self.assertNotIn("make", out.clean(o["HDMI-A-1"]))  # live-only, never stored
 
     def test_render_umbriel(self):
         outs = [out.clean(x) for x in out.from_umbriel(UMBRIEL)]
@@ -158,6 +165,33 @@ class Umbriel(unittest.TestCase):
         self.assertIn("focus_at_startup = true", text)
         self.assertIn('[output."HDMI-A-1"]\nenabled = false\n', text)
         self.assertEqual(tomllib.loads(text)["output"]["Dell U 9"]["position"], [3840, 0])
+
+
+def load_state_names(tmp: Path) -> list:
+    f = tmp / "state" / "outputs.toml"
+    return list(tomllib.loads(f.read_text()).get("profiles", {})) if f.exists() else []
+
+
+class ConfigRewrite(unittest.TestCase):
+    def test_replace_keeps_neighbours(self):
+        text = (
+            "[a]\nx = 1\n\n"
+            '[[outputs.profiles."p".outputs]]\nid = "A"\n\n'
+            '[[outputs.profiles."p".outputs]]\nid = "B"\n\n'
+            "# about q\n"
+            '[[outputs.profiles."q".outputs]]\nid = "C"\n'
+        )
+        new = out.replace_config_profile(text, "p", "r", [{"id": "Z"}])
+        d = tomllib.loads(new)
+        self.assertEqual(
+            d["outputs"]["profiles"], {"r": {"outputs": [{"id": "Z"}]}, "q": {"outputs": [{"id": "C"}]}}
+        )
+        self.assertLess(new.index('"r"'), new.index("# about q"))  # in the old place
+        self.assertEqual(out.replace_config_profile(text, "p", "p", None).count("outputs.profiles"), 1)
+
+    def test_appends_when_absent(self):
+        new = out.replace_config_profile("[a]\nx = 1", "n", "n", [{"id": "Z"}])
+        self.assertEqual(tomllib.loads(new)["outputs"]["profiles"]["n"]["outputs"], [{"id": "Z"}])
 
 
 class Cli(unittest.TestCase):
@@ -211,10 +245,10 @@ class Cli(unittest.TestCase):
         self.assertIn("already exists", self.nsh("rename", "work", "--to", "couch", ok=False))
         self.assertIn("letters, digits", self.nsh("rename", "work", "--to", "a b", ok=False))
         self.assertIn("no saved profile", self.nsh("rename", "desk", "--to", "x", ok=False))
-        (self.tmp / "cfg" / "config.toml").write_text(
-            '[outputs.profiles.cfg]\noutputs = [{ id = "HDMI-A-1" }]\n'
-        )
-        self.assertIn("rename it there", self.nsh("rename", "cfg", "--to", "y", ok=False))
+        cfg = self.tmp / "cfg" / "config.toml"
+        cfg.write_text('[outputs.profiles.cfg]\noutputs = [{ id = "HDMI-A-1" }]\n')
+        self.assertEqual(json.loads(self.nsh("rename", "cfg", "--to", "y"))["source"], "config")
+        self.assertEqual(list(tomllib.loads(cfg.read_text())["outputs"]["profiles"]), ["y"])
 
     def test_save_given_outputs(self):
         edited = [
@@ -236,13 +270,27 @@ class Cli(unittest.TestCase):
             self.nsh("save", "x", "--outputs-json", '[{"id": "a", "transform": "9"}]', ok=False),
         )
 
-    def test_config_profile_wins_and_is_protected(self):
-        (self.tmp / "cfg" / "config.toml").write_text(
-            '[outputs.profiles.desk]\noutputs = [{ id = "HDMI-A-1", scale = 2.0 }]\n'
+    def test_config_profile_edited_in_place(self):
+        cfg = self.tmp / "cfg" / "config.toml"
+        original = (
+            "# mine\n[bar]\nheight = 30\n\n"
+            '[outputs.profiles.desk]\noutputs = [{ id = "HDMI-A-1", scale = 2.0 }]\n\n'
+            "# keep me\n[osd]\ntimeout = 900\n"
         )
-        self.assertIn("defined in config.toml", self.nsh("save", "desk", ok=False))
-        self.assertIn("defined in config.toml", self.nsh("delete", "desk", ok=False))
-        self.assertIn("scale 2", self.nsh("render", "desk"))
+        cfg.write_text(original)
+        self.assertIn("scale 2", self.nsh("render", "desk"))  # config wins
+        edited = [{"id": "HDMI-A-1", "enabled": True, "scale": 1.5, "position": [0, 0]}]
+        self.nsh("save", "desk", "--outputs-json", json.dumps(edited))
+        text = cfg.read_text()
+        self.assertIn("# mine", text)
+        self.assertIn("# keep me\n[osd]", text)
+        self.assertEqual(tomllib.loads(text)["outputs"]["profiles"]["desk"]["outputs"], edited)
+        self.assertEqual(tomllib.loads(text)["osd"], {"timeout": 900})
+        self.assertEqual((self.tmp / "cfg" / "config.toml.bak").read_text(), original)
+        self.assertEqual(load_state_names(self.tmp), [])  # nothing went to the state file
+        self.nsh("delete", "desk")
+        self.assertNotIn("outputs", tomllib.loads(cfg.read_text()))
+        self.assertIn("# keep me", cfg.read_text())
 
     def test_invalid_kdl_is_not_installed(self):
         (self.tmp / "cfg" / "config.toml").write_text(

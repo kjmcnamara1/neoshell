@@ -4,7 +4,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import qs.theme
 import "../modules/outputs/outputsedit.js" as E
+import "../modules/outputs/outputsview.js" as V
 
 // Monitor profiles through helpers/nsh-outputs (one helper run at a time,
 // queued). `listing` is the helper's `list` JSON: {current, match, target,
@@ -24,6 +26,29 @@ Singleton {
         })
     property string lastError: ""
     property bool switcherOpen: false
+    // `nsh outputs identify`: a numbered badge on every screen for a few seconds.
+    property bool identifying: false
+    // {connector: n} for connected outputs; n picks identifyColor(n).
+    readonly property var identifyNumbers: V.identifyNumbers(listing.current)
+    // The theme's non-grey colours, in order; cycles past seven outputs.
+    readonly property var identifyPalette: [Theme.accent, Theme.primary, Theme.accent2, Theme.info, Theme.ok, Theme.warn, Theme.urgent]
+
+    function identifyColor(n: int): color {
+        return identifyPalette[(n - 1) % identifyPalette.length];
+    }
+
+    function identify(): void {
+        refresh();
+        identifying = true;
+        identifyTimer.restart();
+    }
+
+    Timer {
+        id: identifyTimer
+
+        interval: Config.get("outputs.identifyMs", 3000)
+        onTriggered: root.identifying = false
+    }
     readonly property string active: ShellState.get("outputsProfile", "")
     readonly property var names: listing.profiles.map(p => p.name)
     readonly property string screenKey: Quickshell.screens.map(s => s.name).sort().join(",")
@@ -136,11 +161,43 @@ Singleton {
     }
 
     // outputs: an edited list (switcher edit mode); omit to save the live layout.
-    function save(name: string, outputs: var): string {
+    // andApply: apply it once saved (edit mode), so the previewed layout is
+    // written to the compositor config instead of reverting.
+    function save(name: string, outputs: var, andApply: bool): string {
         if (!/^[A-Za-z0-9_-]+$/.test(name))
             return "error: profile names are letters, digits, - and _";
-        run(["save", name].concat(outputs ? ["--outputs-json", JSON.stringify(outputs)] : []), () => root.refresh());
+        if (andApply)
+            holdPreview = true;
+        run(["save", name].concat(outputs ? ["--outputs-json", JSON.stringify(outputs)] : []), res => {
+            root.refresh();
+            if (!andApply)
+                return;
+            if (!res.ok) {
+                root.releasePreview();
+                return;
+            }
+            // names is not refreshed yet, so skip apply()'s lookup
+            root.run(["apply", name], r => {
+                root.releasePreview(); // umbriel: drop the overrides only once the file has the layout
+                if (!r.ok)
+                    return;
+                ShellState.set("outputsProfile", name);
+                root.applied(name);
+            });
+        });
         return "saving " + name;
+    }
+
+    // True from an edit-mode save until its apply finishes: the preview's
+    // umbriel overrides stay up meanwhile, so the screens don't jump back.
+    property bool holdPreview: false
+
+    function releasePreview(): void {
+        holdPreview = false;
+        if (previewKeys.length > 0 && !previewing) {
+            preview(previewKeys.map(k => ["umbriel", "config", "unset", k]));
+            previewKeys = [];
+        }
     }
 
     function rename(name: string, to: string): string {
@@ -195,10 +252,8 @@ Singleton {
         if (previewing)
             return;
         previewSettle.restart();
-        if (previewKeys.length > 0) {
-            preview(previewKeys.map(k => ["umbriel", "config", "unset", k]));
-            previewKeys = [];
-        }
+        if (!holdPreview)
+            releasePreview();
     }
     Component.onCompleted: {
         lastScreenKey = screenKey;
@@ -271,8 +326,12 @@ Singleton {
             return root.cycle();
         }
 
+        function identify(): void {
+            root.identify();
+        }
+
         function save(name: string): string {
-            return root.save(name, null);
+            return root.save(name, null, false);
         }
 
         function list(): string {

@@ -10,14 +10,15 @@ import qs.theme
 import qs.components
 import qs.services
 
-// Volume / mic / brightness / Caps Lock on-screen display, bottom centre of the focused
+// Volume / mic / brightness / Caps Lock / monitor-profile on-screen display, bottom centre of the focused
 // output. It reacts to service change signals, so changes made by any program
 // (wpctl, pavucontrol, ...) show it too.
 // nsh osd show <volume|mic|brightness> <0..1>
 Scope {
     id: root
 
-    property string kind: "volume" // "volume" | "mic" | "brightness"
+    property string kind: "volume" // "volume" | "mic" | "brightness" | "capslock" | "profile"
+    property string label: "" // profile: the monitor profile just applied
     property real value: 0 // 0..1 (volume may exceed 1)
     property bool muted: false
     property string output: "" // brightness: the one screen it shows on; "" = every screen
@@ -73,6 +74,8 @@ Scope {
             return CapsLock.icon;
         if (kind === "brightness")
             return String.fromCodePoint(0xF00E0); // nf-md-brightness_7
+        if (kind === "profile")
+            return String.fromCodePoint(0xF0379); // nf-md-monitor_multiple
         if (kind === "mic")
             return String.fromCodePoint(muted ? 0xF036D : 0xF036C); // microphone(_off)
         if (muted || value <= 0)
@@ -131,6 +134,15 @@ Scope {
 
         function onChanged(output: string, percent: real) {
             root.showOn("brightness", percent, false, output);
+        }
+    }
+
+    Connections {
+        target: Outputs
+
+        function onApplied(name: string) {
+            root.label = name;
+            root.show("profile", 1, false);
         }
     }
 
@@ -224,8 +236,17 @@ Scope {
                         font.pixelSize: root.kind === "capslock" && CapsLock.glyph === "" ? 24 : 20 // Material Symbols' 24 px grid
                     }
 
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.kind === "profile"
+                        text: root.label
+                        color: Theme.fg
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize
+                    }
+
                     Rectangle {
-                        visible: root.kind !== "capslock"
+                        visible: root.kind !== "capslock" && root.kind !== "profile"
                         anchors.verticalCenter: parent.verticalCenter
                         width: 180
                         height: 6
@@ -242,7 +263,7 @@ Scope {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: root.kind !== "capslock"
+                        visible: root.kind !== "capslock" && root.kind !== "profile"
                         width: 40
                         horizontalAlignment: Text.AlignRight
                         text: Math.round(root.value * 100) + "%"
