@@ -15,9 +15,9 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / "shell" / "config" / "defaults.toml"
@@ -187,11 +187,11 @@ def check_complete(sections: list[dict[str, Any]], text: str) -> None:
     """Every key tomllib sees was documented (guards the line parser)."""
     seen = {(s["table"], k) for s in sections for k, _, _ in s["keys"]}
 
-    def walk(t: dict[str, Any], prefix: str) -> Iterator[tuple[str, str]]:
+    def walk(t: Mapping[str, object], prefix: str) -> Iterator[tuple[str, str]]:
         for k, v in t.items():
             path = f"{prefix}.{k}" if prefix else k
             if isinstance(v, dict):
-                yield from walk(v, path)
+                yield from walk(cast("Mapping[str, object]", v), path)
             else:
                 yield prefix, k
 

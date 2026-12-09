@@ -10,13 +10,14 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-outputs"
 
 loader = importlib.machinery.SourceFileLoader("nsh_outputs", str(HELPER))
 spec = importlib.util.spec_from_loader("nsh_outputs", loader)
+assert spec is not None
 out = importlib.util.module_from_spec(spec)
 loader.exec_module(out)
 
@@ -77,7 +78,7 @@ class Pure(unittest.TestCase):
         kdl = out.render(out.from_niri(NIRI))
         self.assertIn(
             'output "Dell Inc. DELL S3221QS AAA111" {\n    mode "3840x2160@59.997"\n    scale 1.5\n'
-            '    transform "normal"\n    position x=0 y=1080\n    variable-refresh-rate\n}',
+            + '    transform "normal"\n    position x=0 y=1080\n    variable-refresh-rate\n}',
             kdl,
         )
         self.assertIn('output "Acer Technologies S241HL Unknown" {\n    off\n}', kdl)
@@ -196,6 +197,12 @@ class ConfigRewrite(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    tmp: Path
+    niri: Path
+    target: Path
+    env: dict[str, str]
+
+    @override
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "cfg").mkdir()
@@ -209,6 +216,7 @@ class Cli(unittest.TestCase):
             NEOSHELL_OUTPUTS_TARGET=str(self.target),
         )
 
+    @override
     def tearDown(self) -> None:
         shutil.rmtree(self.tmp)
 

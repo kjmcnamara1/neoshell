@@ -8,11 +8,12 @@ from contextlib import redirect_stdout
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-compose"
 _spec = spec_from_loader("nsh_compose", SourceFileLoader("nsh_compose", str(HELPER)))
+assert _spec is not None and _spec.loader is not None
 nc = module_from_spec(_spec)
 _spec.loader.exec_module(nc)
 
@@ -28,6 +29,10 @@ SYMS = {
 
 
 class Fixture(unittest.TestCase):
+    dir: Path
+    env: dict[str, str]
+
+    @override
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -37,12 +42,12 @@ class Fixture(unittest.TestCase):
         (loc / "compose.dir").write_text("# comment\nxx_XX.UTF-8/Compose:\t\txx_XX.UTF-8\n")
         (loc / "xx_XX.UTF-8" / "Compose").write_text(
             "# system\n"
-            '<Multi_key> <apostrophe> <e> : "é" eacute # LATIN SMALL LETTER E WITH ACUTE\n'
-            '<Multi_key> <e> <apostrophe> : "é" eacute # LATIN SMALL LETTER E WITH ACUTE\n'
-            '<Multi_key> <C> <equal> : "€" EuroSign # EURO SIGN\n'
-            '<dead_acute> <e> : "é" eacute # dead key, not Compose\n'
-            '<Multi_key> <dead_acute> <e> : "é" eacute\n'
-            '<Multi_key> <Greek_alpha> <equal> : "\\101" # needs a Greek key\n'
+            + '<Multi_key> <apostrophe> <e> : "é" eacute # LATIN SMALL LETTER E WITH ACUTE\n'
+            + '<Multi_key> <e> <apostrophe> : "é" eacute # LATIN SMALL LETTER E WITH ACUTE\n'
+            + '<Multi_key> <C> <equal> : "€" EuroSign # EURO SIGN\n'
+            + '<dead_acute> <e> : "é" eacute # dead key, not Compose\n'
+            + '<Multi_key> <dead_acute> <e> : "é" eacute\n'
+            + '<Multi_key> <Greek_alpha> <equal> : "\\101" # needs a Greek key\n'
         )
         self.env = {"HOME": str(self.dir), "XLOCALEDIR": str(loc), "LANG": "xx_XX.utf8"}
 

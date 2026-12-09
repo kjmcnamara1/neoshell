@@ -18,7 +18,9 @@ def ipc_functions() -> set[tuple[str, str]]:
                 depth += (s[j] == "{") - (s[j] == "}")
                 j += 1
             body = s[i:j]
-            target = re.search(r'target:\s*"([^"]+)"', body).group(1)
+            m_target = re.search(r'target:\s*"([^"]+)"', body)
+            assert m_target is not None
+            target = m_target.group(1)
             for name in re.findall(r"function\s+(\w+)\s*\(", body):
                 out.add((target, name))
     return out

@@ -120,7 +120,7 @@ def write_atomic(path: Path, text: str) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("image")
     ap.add_argument("--mode", choices=("dark", "light"), default="dark")
     ap.add_argument("--matugen-json", help="use this matugen JSON instead of running matugen (tests)")

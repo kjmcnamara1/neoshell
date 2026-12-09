@@ -7,7 +7,7 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-config"
@@ -47,6 +47,14 @@ BASE_THEME = textwrap.dedent(
 
 
 class NshConfigTest(unittest.TestCase):
+    tmp: tempfile.TemporaryDirectory[str]
+    root: Path
+    defaults: Path
+    user: Path
+    builtin_themes: Path
+    user_themes: Path
+
+    @override
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -59,6 +67,7 @@ class NshConfigTest(unittest.TestCase):
         self.write_theme(self.builtin_themes, "base", BASE_THEME)
         self.write_theme(self.builtin_themes, "onenord", BASE_THEME.replace("#000000", "#2e3440"))
 
+    @override
     def tearDown(self) -> None:
         self.tmp.cleanup()
 

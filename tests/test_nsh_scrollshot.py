@@ -10,6 +10,7 @@ from pathlib import Path
 HELPER = Path(__file__).resolve().parent.parent / "helpers" / "nsh-scrollshot"
 loader = importlib.machinery.SourceFileLoader("nsh_scrollshot", str(HELPER))
 spec = importlib.util.spec_from_loader("nsh_scrollshot", loader)
+assert spec is not None
 S = importlib.util.module_from_spec(spec)
 loader.exec_module(S)
 

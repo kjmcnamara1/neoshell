@@ -111,7 +111,11 @@ def read(path: str) -> str:
         return f.read().decode("utf-8", "replace")
 
 
+_prev_busy = 0
+
+
 def sample(prev: dict[int, int], prev_total: int, limit: int) -> tuple[dict[str, Any], dict[int, int], int]:
+    global _prev_busy
     busy, total = cpu_jiffies(read("/proc/stat"))
     dt = total - prev_total if prev_total else 0
     cur: dict[int, int] = {}
@@ -157,17 +161,14 @@ def sample(prev: dict[int, int], prev_total: int, limit: int) -> tuple[dict[str,
         a["cpu"] = round(min(1.0, a["cpu"]), 4)
     out = {
         "mem": meminfo(read("/proc/meminfo")),
-        "cpu": round((busy - sample.busy) / dt, 4) if dt > 0 else 0.0,
+        "cpu": round((busy - _prev_busy) / dt, 4) if dt > 0 else 0.0,
         "load": list(os.getloadavg()),
         "cores": os.cpu_count() or 1,
         "procs": [p for p in procs if p["app"] in shown],
         "apps": [apps[pid] for pid in sorted(shown)],
     }
-    sample.busy = busy
+    _prev_busy = busy
     return out, cur, total
-
-
-sample.busy = 0
 
 
 def main(argv: list[str]) -> int:

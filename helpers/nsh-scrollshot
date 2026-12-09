@@ -92,6 +92,7 @@ class Stitcher:
             self.top, self.bottom = top, bottom
             self.header = self.prev[:top]
             self.body = self.prev[top : h - bottom]
+        assert self.top is not None and self.bottom is not None
         t, b = self.top, self.bottom
         prev_body, new_body = self.prev[t : h - b], rows[t : h - b]
         self.footer = rows[h - b :] if b else []

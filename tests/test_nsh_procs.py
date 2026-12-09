@@ -13,6 +13,7 @@ HELPER = REPO / "helpers" / "nsh-procs"
 
 loader = importlib.machinery.SourceFileLoader("nsh_procs", str(HELPER))
 spec = importlib.util.spec_from_loader("nsh_procs", loader)
+assert spec is not None
 P = importlib.util.module_from_spec(spec)
 loader.exec_module(P)
 

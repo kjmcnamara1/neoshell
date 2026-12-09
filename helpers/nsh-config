@@ -259,7 +259,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--defaults", default=str(REPO / "shell" / "config" / "defaults.toml"))
     ap.add_argument(
         "--user", default=None, help="user config.toml (default: $NEOSHELL_CONFIG_DIR or ~/.config/neoshell)"

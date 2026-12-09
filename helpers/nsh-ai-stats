@@ -52,6 +52,7 @@ import json
 import os
 import sqlite3
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -136,7 +137,7 @@ def num(v: Any) -> int | float:
 
 
 def line_cost(
-    price: dict[str, Any] | None, u: dict[str, Any], tokens: dict[str, int | float]
+    price: dict[str, Any] | None, u: dict[str, Any], tokens: Mapping[str, int | float]
 ) -> float | None:
     """USD for one reply, or None for an unpriced model."""
     if price is None:

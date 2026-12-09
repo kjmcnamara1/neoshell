@@ -9,11 +9,12 @@ import unittest
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-niri-binds"
 _spec = spec_from_loader("nsh_niri_binds", SourceFileLoader("nsh_niri_binds", str(HELPER)))
+assert _spec is not None and _spec.loader is not None
 nb = module_from_spec(_spec)
 _spec.loader.exec_module(nb)
 
@@ -59,10 +60,15 @@ class ParseTest(unittest.TestCase):
 
 
 class BindsTest(unittest.TestCase):
+    tmp: tempfile.TemporaryDirectory[str]
+    dir: Path
+
+    @override
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
 
+    @override
     def tearDown(self) -> None:
         self.tmp.cleanup()
 

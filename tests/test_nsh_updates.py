@@ -9,6 +9,7 @@ from pathlib import Path
 HELPER = Path(__file__).resolve().parent.parent / "helpers" / "nsh-updates"
 loader = importlib.machinery.SourceFileLoader("nsh_updates", str(HELPER))
 spec = importlib.util.spec_from_loader("nsh_updates", loader)
+assert spec is not None
 U = importlib.util.module_from_spec(spec)
 loader.exec_module(U)
 

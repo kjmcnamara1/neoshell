@@ -74,20 +74,21 @@ def parse_wifi(text: str, known: set[str]) -> list[dict[str, Any]]:
         f = split_terse(line)
         if len(f) < 7 or not f[1]:
             continue
+        ssid = f[1]
         freq = int(re.sub(r"\D", "", f[4]) or 0)
-        net = {
-            "ssid": f[1],
+        net: dict[str, Any] = {
+            "ssid": ssid,
             "inUse": f[0] == "*",
             "signal": int(f[2] or 0),
             "security": f[3] if f[3] not in ("", "--") else "",
             "freq": freq,
             "band": band(freq),
             "chan": f[5],
-            "known": f[1] in known,
+            "known": ssid in known,
         }
-        cur = best.get(net["ssid"])
+        cur = best.get(ssid)
         if cur is None or net["inUse"] or (not cur["inUse"] and net["signal"] > cur["signal"]):
-            best[net["ssid"]] = net
+            best[ssid] = net
     return sorted(best.values(), key=lambda n: (not n["inUse"], not n["known"], -n["signal"]))
 
 
@@ -141,7 +142,13 @@ def status() -> dict[str, Any]:
         f = split_terse(line)
         if len(f) < 4 or f[1] not in DEVICE_TYPES:
             continue
-        d = {"dev": f[0], "type": f[1], "state": f[2], "connection": f[3], "connected": f[2] == "connected"}
+        d: dict[str, Any] = {
+            "dev": f[0],
+            "type": f[1],
+            "state": f[2],
+            "connection": f[3],
+            "connected": f[2] == "connected",
+        }
         if d["connected"]:
             d.update(device_details(f[0]))
         base = f"/sys/class/net/{f[0]}"

@@ -15,6 +15,7 @@ HELPER = REPO / "helpers" / "nsh-logind"
 
 loader = importlib.machinery.SourceFileLoader("nsh_logind", str(HELPER))
 spec = importlib.util.spec_from_loader("nsh_logind", loader)
+assert spec is not None
 L = importlib.util.module_from_spec(spec)
 loader.exec_module(L)
 
@@ -61,9 +62,9 @@ class FakeWatch(unittest.TestCase):
             fake = Path(d) / "events"
             fake.write_text(
                 "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (true,)\n"
-                "/fake/session: org.freedesktop.login1.Session.Lock ()\n"
-                "/other: org.freedesktop.login1.Session.Unlock ()\n"
-                "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)\n"
+                + "/fake/session: org.freedesktop.login1.Session.Lock ()\n"
+                + "/other: org.freedesktop.login1.Session.Unlock ()\n"
+                + "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)\n"
             )
             env = dict(os.environ, NEOSHELL_LOGIND_FAKE=str(fake))
             p = subprocess.Popen([str(HELPER), "watch"], stdout=subprocess.PIPE, text=True, env=env)

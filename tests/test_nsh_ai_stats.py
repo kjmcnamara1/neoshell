@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 REPO = Path(__file__).resolve().parent.parent
 HELPER = REPO / "helpers" / "nsh-ai-stats"
@@ -96,6 +96,16 @@ def agy_db(path: Path, steps: list[tuple[int, int, int, int, int, int]], names: 
 
 
 class NshAiStatsTest(unittest.TestCase):
+    tmp: tempfile.TemporaryDirectory[str]
+    claude: Path
+    proj: Path
+    cache: Path
+    prices: Path
+    file: Path
+    agy: Path
+    oc: Path
+
+    @override
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
@@ -109,6 +119,7 @@ class NshAiStatsTest(unittest.TestCase):
         self.agy = root / "agy"
         self.oc = root / "opencode"
 
+    @override
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
@@ -275,8 +286,11 @@ class NshAiStatsTest(unittest.TestCase):
 
 class NshAiStatsAgyTest(NshAiStatsTest):
     # 2026-12-04 12:00 UTC and 2026-11-20 12:00 UTC
-    T1, T2 = 1796385600, 1795176000
+    T1: int = 1796385600
+    T2: int = 1795176000
+    db: Path
 
+    @override
     def setUp(self) -> None:
         super().setUp()
         (self.agy / "conversations").mkdir(parents=True)
@@ -311,8 +325,9 @@ class NshAiStatsAgyTest(NshAiStatsTest):
 
 
 class NshAiStatsOpencodeTest(NshAiStatsTest):
-    T1 = 1796385600000  # 2026-12-04 12:00 UTC, ms
+    T1: int = 1796385600000  # 2026-12-04 12:00 UTC, ms
 
+    @override
     def setUp(self) -> None:
         super().setUp()
         self.oc.mkdir()

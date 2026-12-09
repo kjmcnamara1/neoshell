@@ -562,7 +562,7 @@ def run(args: argparse.Namespace) -> dict[str, Any] | str:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument(
         "cmd", choices=["current", "list", "match", "save", "delete", "rename", "toml", "render", "apply"]
     )

@@ -23,10 +23,17 @@ import sys
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 type Syms = dict[str, tuple[int, str | None]]
 type Defs = dict[tuple[str, ...], tuple[str, str | None, str | None]]
+
+
+class Entry(TypedDict):
+    char: str
+    name: str
+    kind: str
+    seqs: list[list[str]]
 
 KEYSYMDEF = Path("/usr/include/X11/keysymdef.h")
 DEFINE = re.compile(r"^#define XK_(\w+)\s+0x([0-9a-fA-F]+)\s*(?:/\*\s*<?U\+([0-9A-Fa-f]+))?")
@@ -155,8 +162,8 @@ def kind(char: str) -> str:
     )
 
 
-def entries(defs: Defs, syms: Syms, everything: bool) -> list[dict[str, Any]]:
-    by_char: dict[str, dict[str, Any]] = {}
+def entries(defs: Defs, syms: Syms, everything: bool) -> list[Entry]:
+    by_char: dict[str, Entry] = {}
     for seq, (char, keysym, comment) in defs.items():
         if len(seq) < 2 or seq[0] != "Multi_key" or not char:
             continue
@@ -166,12 +173,13 @@ def entries(defs: Defs, syms: Syms, everything: bool) -> list[dict[str, Any]]:
         shown = [SHOW.get(c, c) if (c := key_char(k, syms)) else k for k in keys]
         e = by_char.get(char)
         if e is None:
-            e = by_char[char] = {
-                "char": char,
-                "name": describe(char, keysym, comment),
-                "kind": kind(char),
-                "seqs": [],
-            }
+            e = Entry(
+                char=char,
+                name=describe(char, keysym, comment),
+                kind=kind(char),
+                seqs=[],
+            )
+            by_char[char] = e
         if shown not in e["seqs"]:
             e["seqs"].append(shown)
     for e in by_char.values():

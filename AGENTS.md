@@ -8,6 +8,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M15 (cutover d
 
 - `mise trust && mise install` once (it also points `core.hooksPath` at `dev/git-hooks`); `mise tasks` lists tasks. New tools and tasks go in `mise.toml`, never pacman/pip/Makefile.
 - `mise run check` (lint + test + niri validation) must be green before calling anything done.
+- Python types: `ty check` and `basedpyright` both pass. `pyrightconfig.json` turns off the rules that do not fit this codebase: `reportExplicitAny`/`reportAny` (TOML, sqlite and JSON data are `Any`), `reportUnusedCallResult`, and `reportUninitializedInstanceVariable` (unittest classes fill attributes in `setUp`).
 - Commits are [Conventional Commits](https://www.conventionalcommits.org) (`feat(scope): …`, `fix: …`; types in `dev/git-hooks/commit-msg`, which rejects anything else). Merge commits keep git's default message.
 - User-visible changes get a line under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog: Added / Changed / Fixed / Removed) in the same commit. `mise run release` refuses an empty `[Unreleased]` and uses it as the release notes.
 - Tests: python `tests/test_*.py` (unittest; one file: `python3 -m unittest tests.test_nsh_config` from the repo root), CLI `tests/test_*.sh`, QML `tests/qml/tst_*.qml` (qmltestrunner, offscreen). One QML file: `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests/qml/tst_vimnav.qml`.

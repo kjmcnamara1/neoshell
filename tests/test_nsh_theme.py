@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, override
 
 REPO = Path(__file__).resolve().parent.parent
 WALL = REPO / "helpers" / "nsh-theme-wallpaper"
@@ -20,6 +20,7 @@ RENDER = REPO / "helpers" / "nsh-theme-render"
 def load(path: Path, name: str) -> ModuleType:
     loader = importlib.machinery.SourceFileLoader(name, str(path))
     spec = importlib.util.spec_from_loader(name, loader)
+    assert spec is not None
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
     return mod
@@ -102,6 +103,12 @@ class MapperTest(unittest.TestCase):
 
 
 class RenderTest(unittest.TestCase):
+    tmp: tempfile.TemporaryDirectory[str]
+    root: Path
+    tpl: Path
+    out: Path
+
+    @override
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -109,6 +116,7 @@ class RenderTest(unittest.TestCase):
         shutil.copytree(REPO / "templates", self.tpl)
         self.out = self.root / "out"
 
+    @override
     def tearDown(self) -> None:
         self.tmp.cleanup()
 

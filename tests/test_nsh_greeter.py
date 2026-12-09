@@ -15,6 +15,7 @@ HELPER = REPO / "helpers" / "nsh-greeter"
 
 loader = importlib.machinery.SourceFileLoader("nsh_greeter", str(HELPER))
 spec = importlib.util.spec_from_loader("nsh_greeter", loader)
+assert spec is not None
 G = importlib.util.module_from_spec(spec)
 loader.exec_module(G)
 
