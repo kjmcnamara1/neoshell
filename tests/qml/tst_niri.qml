@@ -247,12 +247,26 @@ TestCase {
         compare(N.outputWorkspaces(seeded(), "nope"), []);
     }
 
+    function test_overview() {
+        const s = N.reduce(N.empty(), {
+            OverviewOpenedOrClosed: {
+                is_open: true
+            }
+        });
+        compare(s.overviewOpen, true);
+        compare(N.reduce(s, {
+            OverviewOpenedOrClosed: {
+                is_open: false
+            }
+        }).overviewOpen, false);
+    }
+
     function test_neighbourWorkspace() {
         const s = seeded();
-        compare(N.neighbourWorkspace(s, "DP-2", 1), 12);
-        compare(N.neighbourWorkspace(s, "DP-2", -1), -1);
-        compare(N.neighbourWorkspace(s, "HDMI-A-1", 1), 22);
-        compare(N.neighbourWorkspace(s, "nope", 1), -1);
+        compare(N.neighbourWorkspace(s, "DP-2", 1).id, 12);
+        compare(N.neighbourWorkspace(s, "DP-2", -1), null);
+        compare(N.neighbourWorkspace(s, "HDMI-A-1", 1).id, 22);
+        compare(N.neighbourWorkspace(s, "nope", 1), null);
     }
 
     function test_unknownEventIsNoop() {

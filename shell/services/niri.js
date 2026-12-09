@@ -9,6 +9,7 @@
 //   windows:    [{id, title, app_id, workspace_id, is_focused, is_urgent,
 //                 is_floating, pos: [column, row] | null (1-based; null floating)}],
 //   layouts:    {names: ["English (US)"], current: 0},
+//   overviewOpen: false,
 // }
 
 function empty() {
@@ -19,7 +20,8 @@ function empty() {
         layouts: {
             names: [],
             current: 0
-        }
+        },
+        overviewOpen: false
     };
 }
 
@@ -197,6 +199,10 @@ function reduce(state, ev) {
             }
         });
 
+    if (ev.OverviewOpenedOrClosed)
+        return withState(state, {
+            overviewOpen: !!ev.OverviewOpenedOrClosed.is_open
+        });
     return state;
 }
 
@@ -256,11 +262,10 @@ function outputApps(state, output) {
     return out;
 }
 
-// Id of the workspace `dir` (+1 down, -1 up) from `output`'s active one, or
-// -1 at either end (no wrap, like niri's focus-workspace-up/down).
+// The workspace `dir` (+1 down, -1 up) from `output`'s active one, or null at
+// either end (no wrap, like niri's focus-workspace-up/down).
 function neighbourWorkspace(state, output, dir) {
     const list = state.workspaces.filter(ws => ws.output === output);
     const i = list.findIndex(ws => ws.is_active);
-    const next = i < 0 ? null : list[i + dir];
-    return next ? next.id : -1;
+    return (i < 0 ? null : list[i + dir]) || null;
 }

@@ -88,7 +88,7 @@ Scope {
 
             module: "polkit"
             glass: card
-            screen: Niri.focusedScreen()
+            screen: Compositor.focusedScreen()
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive

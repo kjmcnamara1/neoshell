@@ -2,12 +2,13 @@
 
 .import "../launcher.js" as L
 
-// `?`: niri binds with a hotkey-overlay-title (helpers/nsh-niri-binds). Enter
-// triggers the bind's action through the same argv.
+// `?`: niri binds with a hotkey-overlay-title (helpers/nsh-niri-binds), or
+// every umbriel bind (umbrielBinds). Enter triggers the bind's action through
+// the same argv.
 const provider = {
     name: "keys",
     prefix: ["?"],
-    hint: "niri keybinds",
+    hint: "keybinds",
     query: (text, ctx) => L.rank(ctx.binds.map(b => ({
         id: "key:" + b.key,
         title: b.title,
@@ -20,3 +21,19 @@ const provider = {
             ctx.exec(it.argv);
     }
 };
+
+// `umbriel config get keybinds` ({key: "action args" | {action, ...}}) as
+// [{key, title, argv}]. umbriel binds carry no title, so the action is the title.
+// shortcut: args are split on spaces (no quoting); fine for the shipped actions.
+function umbrielBinds(map) {
+    return Object.keys(map || {}).map(key => {
+        const v = map[key];
+        const action = (typeof v === "string" ? v : v.action || "").trim();
+        const spawn = /^spawn\s+(.*)$/.exec(action);
+        return {
+            key: key,
+            title: action,
+            argv: spawn ? ["sh", "-c", spawn[1]] : ["umbriel", "msg"].concat(action.split(/\s+/))
+        };
+    }).filter(b => b.title !== "");
+}

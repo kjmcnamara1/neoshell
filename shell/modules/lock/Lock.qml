@@ -39,7 +39,7 @@ Scope {
             Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "neoshell", "Lock refused", msg]);
             return msg;
         }
-        const s = Niri.focusedScreen();
+        const s = Compositor.focusedScreen();
         cardOutput = s ? s.name : "";
         nav = AN.initial(rows, "password");
         vimNav.mode = "insert";
@@ -219,7 +219,7 @@ Scope {
                     anchors.fill: parent
                     wallpaper: surface.screen ? Wallpaper.pathFor(surface.screen.name) : "" // qmllint disable missing-property
                     card: surface.primary ? authCard : null
-                    layout: Niri.keyboardLayout
+                    layout: Compositor.keyboardLayout
                     battery: UPower.displayDevice && UPower.displayDevice.isLaptopBattery ? Math.round(UPower.displayDevice.percentage * 100) + "%" + (UPower.onBattery ? "" : " ⚡") : ""
                     powerActions: root.powerActions
                     powerIndex: root.nav.power
@@ -243,7 +243,7 @@ Scope {
                     auth: pam.auth
                     userName: Quickshell.env("USER") || ""
                     avatars: [Paths.home + "/.face", Paths.home + "/.face.icon"]
-                    layout: Niri.keyboardLayout
+                    layout: Compositor.keyboardLayout
                     fieldSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "password"
                     submitLabel: "Unlock"
                     onSubmitted: text => pam.submit(text)

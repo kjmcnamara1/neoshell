@@ -15,7 +15,7 @@ BarWidget {
     id: root
 
     readonly property string output: bar ? bar.screen.name : ""
-    readonly property var apps: Niri.outputApps(output)
+    readonly property var apps: Compositor.outputApps(output)
 
     function icon(appId: string): string {
         const e = DesktopEntries.heuristicLookup(appId);
@@ -74,9 +74,9 @@ BarWidget {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     const ids = app.modelData.ids;
-                    const f = Niri.focusedWindow;
+                    const f = Compositor.focusedWindow;
                     const i = f ? ids.indexOf(f.id) : -1;
-                    Niri.focusWindow(ids[(i + 1) % ids.length]);
+                    Compositor.focusWindow(ids[(i + 1) % ids.length]);
                 }
             }
         }

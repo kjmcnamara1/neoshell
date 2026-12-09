@@ -4,21 +4,26 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "niri.js" as N
+import "umbriel.js" as U
 
-// niri state from `niri msg --json event-stream`, reduced by niri.js.
+// Compositor state, from niri (`niri msg --json event-stream`, niri.js) when
+// $NIRI_SOCKET is set, else from umbriel (`umbriel subscribe`, umbriel.js,
+// which maps into the same shape). Ids are ints on niri, strings on umbriel.
 Singleton {
     id: root
 
+    readonly property bool umbriel: (Quickshell.env("NIRI_SOCKET") ?? "") === ""
     property var state: N.empty()
-    // niri output name (e.g. "DP-2"); "" until the first event arrives.
+    // Output name (e.g. "DP-2"); "" until the first event arrives.
     readonly property string focusedOutput: state.focusedOutput
     // [{id, idx, name, output, is_active, is_focused, is_urgent, active_window_id}]
     readonly property var workspaces: state.workspaces
     // [{id, title, app_id, workspace_id, is_focused, is_urgent}]
     readonly property var windows: state.windows
     readonly property var focusedWindow: N.focusedWindow(state)
-    // Active keyboard layout name ("English (US)"), "" until niri reports it.
+    // Active keyboard layout name ("English (US)"), "" until it is reported.
     readonly property string keyboardLayout: N.currentLayout(state)
+    readonly property bool overviewOpen: state.overviewOpen
     property int failures: 0
     // JSON lines waiting for the action socket to connect.
     property var queue: []
@@ -45,7 +50,13 @@ Singleton {
     // Focus a workspace by id. Never `focus-monitor` first: niri warps the
     // cursor to the monitor centre on that action. A bar click has already
     // made its output active, so niri switches in place without a warp.
-    function focusWorkspace(id: int): void {
+    function focusWorkspace(id: var): void {
+        if (umbriel) {
+            const ws = workspaces.find(w => w.id === id);
+            if (ws)
+                msg(["workspace-switch", "--index", String(ws.idx), "--output", ws.output]);
+            return;
+        }
         action({
             FocusWorkspace: {
                 reference: {
@@ -57,9 +68,38 @@ Singleton {
 
     // Workspace above (dir -1) or below (+1) `output`'s active one; no wrap.
     function stepWorkspace(output: string, dir: int): void {
-        const id = N.neighbourWorkspace(state, output, dir);
-        if (id >= 0)
-            focusWorkspace(id);
+        const ws = N.neighbourWorkspace(state, output, dir);
+        if (ws)
+            focusWorkspace(ws.id);
+    }
+
+    // Focus the column left (dir -1) or right (+1) of the focused one.
+    function focusColumn(dir: int): void {
+        if (umbriel)
+            msg([dir < 0 ? "window-focus-left" : "window-focus-right"]);
+        else
+            action(dir < 0 ? {
+                FocusColumnLeft: {}
+            } : {
+                FocusColumnRight: {}
+            });
+    }
+
+    function toggleOverview(): void {
+        if (umbriel)
+            msg(["overview-toggle"]);
+        else
+            Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"]);
+    }
+
+    // The argv that powers every monitor off (any input wakes them on both).
+    function monitorsOffArgv(): var {
+        return umbriel ? ["umbriel", "msg", "dpms-off"] : ["niri", "msg", "action", "power-off-monitors"];
+    }
+
+    // `umbriel msg <args>`.
+    function msg(args: var): void {
+        Quickshell.execDetached(["umbriel", "msg"].concat(args));
     }
 
     // A niri IPC Action as JSON on $NIRI_SOCKET (`niri msg` can't name a
@@ -80,8 +120,11 @@ Singleton {
         ipc.flush();
     }
 
-    function focusWindow(id: int): void {
-        Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(id)]);
+    function focusWindow(id: var): void {
+        if (umbriel)
+            msg(["window-focus", String(id)]);
+        else
+            Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(id)]);
     }
 
     function handle(line: string): void {
@@ -92,7 +135,7 @@ Singleton {
             return;
         }
         failures = 0;
-        const next = N.reduce(state, ev);
+        const next = umbriel ? U.reduce(state, ev) : N.reduce(state, ev);
         if (next !== state)
             state = next;
     }
@@ -101,14 +144,14 @@ Singleton {
         id: stream
 
         running: true
-        command: ["niri", "msg", "--json", "event-stream"]
+        command: root.umbriel ? ["umbriel", "subscribe", "windows,workspaces,keyboard_layout,overview"] : ["niri", "msg", "--json", "event-stream"]
         stdout: SplitParser {
             onRead: line => root.handle(line)
         }
         onExited: (code, status) => {
             restart.interval = Math.min(30000, 500 * Math.pow(2, root.failures));
             root.failures++;
-            console.warn("niri event-stream exited (" + code + "), restarting in", restart.interval, "ms");
+            console.warn("compositor event stream exited (" + code + "), restarting in", restart.interval, "ms");
             restart.start();
         }
     }

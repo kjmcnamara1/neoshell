@@ -115,6 +115,51 @@ class Pure(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("niri"), "niri not installed")
+def umon(name, ident, x, current=True):
+    mode = {"current": current, "width": 1920, "height": 1080, "refresh_mhz": 60000, "preferred": True}
+    return {
+        "name": name,
+        "config_name": ident,
+        "enabled": True,
+        "scale": 1.0,
+        "position": {"x": x, "y": 0},
+        "logical_size": {"width": 1920, "height": 1080},
+        "transform": "normal",
+        "adaptive_sync": False,
+        "modes": [mode],
+    }
+
+
+# Two identical monitors share one identity; a third differs.
+UMBRIEL = [
+    umon("HDMI-A-1", "Acer S241HL L1", 1920),
+    umon("DP-3", "Acer S241HL L1", 0),
+    umon("DP-1", "Dell U 9", 3840),
+]
+
+
+class Umbriel(unittest.TestCase):
+    def test_from_umbriel(self):
+        o = {x["id"]: x for x in out.from_umbriel(UMBRIEL)}
+        self.assertEqual(sorted(o), ["Acer S241HL L1", "Dell U 9", "HDMI-A-1"])
+        self.assertEqual(o["Acer S241HL L1"]["connector"], "DP-3")  # first connector keeps the identity
+        self.assertTrue(o["Acer S241HL L1"]["shared"])
+        self.assertFalse(o["HDMI-A-1"]["shared"])
+        self.assertEqual(o["Dell U 9"]["mode"], "1920x1080@60.000")
+        self.assertEqual(o["Dell U 9"]["position"], [3840, 0])
+
+    def test_render_umbriel(self):
+        outs = [out.clean(x) for x in out.from_umbriel(UMBRIEL)]
+        outs[1]["focus"] = True
+        outs[2]["enabled"] = False
+        text = out.render_umbriel(outs, {"Acer S241HL L1": "DP-3"})
+        self.assertIn('[output."DP-3"]\nmode = "1920x1080@60.000"\nscale = 1.0', text)
+        self.assertNotIn("Acer", text)
+        self.assertIn("focus_at_startup = true", text)
+        self.assertIn('[output."HDMI-A-1"]\nenabled = false\n', text)
+        self.assertEqual(tomllib.loads(text)["output"]["Dell U 9"]["position"], [3840, 0])
+
+
 class Cli(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

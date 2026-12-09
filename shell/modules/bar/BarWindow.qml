@@ -42,11 +42,7 @@ GlassWindow {
             while (Math.abs(wheelX) >= 120) {
                 const s = wheelX > 0 ? 1 : -1;
                 wheelX -= 120 * s;
-                Niri.action(s > 0 ? {
-                    FocusColumnLeft: {}
-                } : {
-                    FocusColumnRight: {}
-                });
+                Compositor.focusColumn(s > 0 ? -1 : 1);
             }
         }
         if (scrollWorkspaces && dy !== 0) {
@@ -54,7 +50,7 @@ GlassWindow {
             while (Math.abs(wheelY) >= 120) {
                 const s = wheelY > 0 ? 1 : -1;
                 wheelY -= 120 * s;
-                Niri.stepWorkspace(modelData.name, -s);
+                Compositor.stepWorkspace(modelData.name, -s);
             }
         }
     }

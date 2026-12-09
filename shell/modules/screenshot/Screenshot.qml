@@ -90,11 +90,11 @@ Scope {
             mode = "smart";
         help = false;
         editAfter = Config.get("screenshot.editAfter", false);
-        const scr = Niri.focusedScreen();
+        const scr = Compositor.focusedScreen();
         if (!scr)
             return;
-        rects = [];
-        layoutProc.running = true;
+        rects = Compositor.umbriel ? S.umbrielRects(Compositor.windows, overlay.outputs) : [];
+        layoutProc.running = !Compositor.umbriel;
         overlay.keyScreen = scr;
         update(S.create(scr.x + scr.width / 2, scr.y + scr.height / 2));
         overlay.active = true;
@@ -120,7 +120,9 @@ Scope {
         overlay.active = false;
         if (purpose !== "save")
             run([purpose, S.geometry(t.rect)], true);
-        else if (t.kind === "window")
+        else
+        // shortcut: umbriel window shots fall through to a region grab (overlapping windows show); grim -T <toplevel> could capture the window alone
+        if (t.kind === "window" && !Compositor.umbriel)
             run(["window", String(t.id)], true);
         else if (t.kind === "output")
             run(["output", t.name], true);
@@ -202,7 +204,7 @@ Scope {
         }
         // The focused window (niri's screenshot-window).
         function window(): void {
-            const w = Niri.focusedWindow;
+            const w = Compositor.focusedWindow;
             if (w)
                 root.run(["window", String(w.id)], false);
             else
@@ -210,15 +212,15 @@ Scope {
         }
         // The focused output.
         function output(): void {
-            if (Niri.focusedOutput)
-                root.run(["output", Niri.focusedOutput], false);
+            if (Compositor.focusedOutput)
+                root.run(["output", Compositor.focusedOutput], false);
         }
         function all(): void {
             root.run(["all"], false);
         }
     }
 
-    // Window layout at open (niri's event stream carries no geometry).
+    // niri window layout at open (its event stream carries no geometry).
     Process {
         id: layoutProc
 

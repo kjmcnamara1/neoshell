@@ -41,10 +41,10 @@ Scope {
 
     // `nsh bar popup <id>`: toggle that widget's popup on the focused output.
     function popup(id: string): string {
-        const win = hidden ? null : windowFor(Niri.focusedOutput);
+        const win = hidden ? null : windowFor(Compositor.focusedOutput);
         const w = win ? win.widgetById(id) : null;
         if (!w)
-            return "no bar widget '" + id + "' on " + Niri.focusedOutput;
+            return "no bar widget '" + id + "' on " + Compositor.focusedOutput;
         if (w.popup)
             togglePopup(w);
         else

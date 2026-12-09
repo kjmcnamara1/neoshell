@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import qs.config
 import qs.services
 import qs.theme
@@ -16,7 +15,7 @@ BarWidget {
         else
             ShellState.launcherRequested("power");
     }
-    onMiddleClicked: Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"])
+    onMiddleClicked: Compositor.toggleOverview()
 
     BarText {
         glyph: true

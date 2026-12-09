@@ -1,7 +1,7 @@
 .pragma library
 
 // Pure helpers for the window info popup (`nsh windowinfo`). Input is niri's
-// window JSON (`niri msg -j focused-window` / `pick-window`), the Niri service's
+// window JSON (`niri msg -j focused-window` / `pick-window`), the Compositor service's
 // workspaces and /proc info from parseProc.
 
 // Output of: readlink exe; cmdline (NUL→space); readlink cwd — one per line.

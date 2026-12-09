@@ -106,8 +106,10 @@ function nextMode(outputs, i, modes) {
 // to `to` (both outputs arrays, matched by id). connectors maps id -> connector
 // for connected outputs; anything else is skipped. Changed fields are sent, all
 // of them when an output comes back on. `keep` (a connector) is never turned
-// off: the switcher is drawn on it.
-function previewCommands(from, to, connectors, keep) {
+// off: the switcher is drawn on it. With `umbriel` the argv lists are
+// `umbriel config set output."<id>".<key> <toml>` runtime overrides (keyed by
+// profile id, as the generated config is); unsetKeys lists what to drop after.
+function previewCommands(from, to, connectors, keep, umbriel) {
     var before = {};
     (from || []).forEach(function (o) {
         before[o.id] = o;
@@ -119,7 +121,7 @@ function previewCommands(from, to, connectors, keep) {
         if (!c || !b)
             return;
         var cmd = function (args) {
-            cmds.push(["niri", "msg", "output", c].concat(args));
+            cmds.push(umbriel ? umbrielSet(o.id, args) : ["niri", "msg", "output", c].concat(args));
         };
         var on = o.enabled !== false;
         var wasOn = b.enabled !== false;
@@ -141,4 +143,26 @@ function previewCommands(from, to, connectors, keep) {
             cmd(["position", "set", "--", String(p[0]), String(p[1])]); // -- : x may be negative
     });
     return cmds;
+}
+
+// One niri `output` argv tail as an umbriel runtime override.
+function umbrielSet(id, args) {
+    var key = "output." + JSON.stringify(id) + ".";
+    if (args[0] === "on" || args[0] === "off")
+        return ["umbriel", "config", "set", key + "enabled", String(args[0] === "on")];
+    if (args[0] === "position") // ["position", "set", "--", x, y]
+        return ["umbriel", "config", "set", key + "position", "[" + args[3] + ", " + args[4] + "]"];
+    if (args[0] === "scale") // a TOML float: "1" would be an int
+        return ["umbriel", "config", "set", key + "scale", args[1].indexOf(".") < 0 ? args[1] + ".0" : args[1]];
+    return ["umbriel", "config", "set", key + args[0], JSON.stringify(args[1])];
+}
+
+// The override keys a run of umbrielSet argv lists touched, once each.
+function unsetKeys(cmds) {
+    var seen = {};
+    cmds.forEach(function (c) {
+        if (c[0] === "umbriel" && c[2] === "set")
+            seen[c[3]] = true;
+    });
+    return Object.keys(seen);
 }

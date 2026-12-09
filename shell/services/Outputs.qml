@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "../modules/outputs/outputsedit.js" as E
 
 // Monitor profiles through helpers/nsh-outputs (one helper run at a time,
 // queued). `listing` is the helper's `list` JSON: {current, match, target,
@@ -29,10 +30,14 @@ Singleton {
     property string lastScreenKey: ""
     property var queue: []
     property var running: null
-    // Switcher edit mode is previewing through `niri msg output`: screen changes
-    // it causes must not auto-switch (that would rewrite outputs.kdl).
+    // Switcher edit mode is previewing through `niri msg output` (umbriel:
+    // runtime config overrides): screen changes it causes must not auto-switch
+    // (that would rewrite the generated outputs config).
     property bool previewing: false
     property var previewQueue: []
+    // umbriel override keys the preview set; dropped when it ends, so the
+    // config file applies again.
+    property var previewKeys: []
 
     signal applied(string name)
 
@@ -86,6 +91,7 @@ Singleton {
     // Run `niri msg output ...` argv lists in order (live preview only; the
     // change lasts until niri reloads its config).
     function preview(cmds: var): void {
+        previewKeys = previewKeys.concat(E.unsetKeys(cmds).filter(k => previewKeys.indexOf(k) < 0));
         previewQueue = previewQueue.concat(cmds);
         nextPreview();
     }
@@ -186,8 +192,13 @@ Singleton {
 
     onScreenKeyChanged: screenTimer.restart()
     onPreviewingChanged: {
-        if (!previewing)
-            previewSettle.restart();
+        if (previewing)
+            return;
+        previewSettle.restart();
+        if (previewKeys.length > 0) {
+            preview(previewKeys.map(k => ["umbriel", "config", "unset", k]));
+            previewKeys = [];
+        }
     }
     Component.onCompleted: {
         lastScreenKey = screenKey;
@@ -236,7 +247,7 @@ Singleton {
         }
         onExited: code => {
             if (code !== 0) {
-                root.lastError = "preview: " + (previewErr.text.trim() || "niri msg output failed");
+                root.lastError = "preview: " + (previewErr.text.trim() || "output preview failed");
                 console.warn("outputs:", root.lastError);
             }
             root.nextPreview();

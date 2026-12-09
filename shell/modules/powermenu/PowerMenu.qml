@@ -126,7 +126,7 @@ Scope {
             module: "powermenu"
             glass: panel
             shadow: Theme.shadow
-            screen: Niri.focusedScreen()
+            screen: Compositor.focusedScreen()
             implicitWidth: panel.implicitWidth + 2 * inset
             implicitHeight: panel.implicitHeight + 2 * inset
             exclusionMode: ExclusionMode.Ignore

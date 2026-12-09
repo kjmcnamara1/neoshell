@@ -32,7 +32,7 @@ Singleton {
     }
 
     function focusedPath(): string {
-        return pathFor(Niri.focusedOutput || (outputs.length > 0 ? outputs[0] : ""));
+        return pathFor(Compositor.focusedOutput || (outputs.length > 0 ? outputs[0] : ""));
     }
 
     function setOutputs(outs: var, path: string): void {
@@ -48,7 +48,7 @@ Singleton {
     }
 
     function setFocused(path: string): void {
-        const o = Niri.focusedOutput || (outputs.length > 0 ? outputs[0] : "");
+        const o = Compositor.focusedOutput || (outputs.length > 0 ? outputs[0] : "");
         setOutputs(o ? [o] : [], path);
     }
 

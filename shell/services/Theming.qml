@@ -36,7 +36,7 @@ Singleton {
         target: Wallpaper
 
         function onPicked(output: string, path: string): void {
-            if (Config.fromWallpaper && output === (Niri.focusedOutput || output))
+            if (Config.fromWallpaper && output === (Compositor.focusedOutput || output))
                 genTimer.restart();
         }
 

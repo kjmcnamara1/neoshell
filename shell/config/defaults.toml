@@ -66,6 +66,11 @@ default = ""
 dirs = ["~/Pictures/walls"]
 # Blurred copy of the wallpaper behind niri's overview (neoshell:backdrop).
 backdrop = true
+# Wallpaper blur (0–1, of a 64 px radius) while the screen's active workspace
+# has a window open, and while the compositor's overview is open (umbriel draws
+# the wallpaper inside each workspace preview). 0 = sharp.
+windowBlur = 0.4
+overviewBlur = 1.0
 # Thumbnail height in the carousel, px.
 thumbHeight = 160
 
@@ -323,16 +328,18 @@ transition = 1800 # s, fade length with fixed times (wlsunset -d)
 command = "wlsunset" # program name or path
 
 # Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-outputs).
-# Outputs are matched by niri's "make model serial" name, not the connector.
-# Applying writes `target` (validated with `niri validate` first); include it
-# from niri's config.kdl to take effect. Profiles saved from the switcher live in
+# Outputs are matched by their "make model serial" name, not the connector.
+# Applying writes `target` (validated with `niri validate`, or on umbriel
+# `umbriel config validate`, first); include it from niri's config.kdl
+# (umbriel: `[include.optional] files = ["neoshell/outputs.toml"]`) to take
+# effect. Profiles saved from the switcher live in
 # <state>/outputs.toml; a config profile of the same name wins.
 [modules.outputs]
 enabled = true
 autoSwitch = true # apply the profile whose outputs equal the connected set
 
 [outputs]
-target = "" # "" = ~/.config/niri/neoshell/outputs.kdl
+target = "" # "" = ~/.config/niri/neoshell/outputs.kdl (umbriel: ~/.config/umbriel/neoshell/outputs.toml)
 
 # [outputs.profiles.desk]
 # outputs = [

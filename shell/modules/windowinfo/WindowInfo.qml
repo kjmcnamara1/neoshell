@@ -20,9 +20,14 @@ Scope {
     property var win: null
     property var proc: null
     property bool reopen: false // pick: what to do on cancel
-    readonly property var rows: W.rows(win, Niri.workspaces, proc)
+    readonly property var rows: W.rows(win, Compositor.workspaces, proc)
 
     function query(mode: string): void {
+        // shortcut: umbriel has no pick-window, so pick shows the focused window; add a click picker if wanted
+        if (Compositor.umbriel) {
+            show(Compositor.focusedWindow);
+            return;
+        }
         if (niriMsg.running)
             return;
         reopen = open;
@@ -104,7 +109,7 @@ Scope {
             module: "windowinfo"
             glass: panel
             shadow: Theme.shadow
-            screen: Niri.focusedScreen()
+            screen: Compositor.focusedScreen()
             implicitWidth: 760 + 2 * inset
             implicitHeight: 600 + 2 * inset
             exclusionMode: ExclusionMode.Ignore

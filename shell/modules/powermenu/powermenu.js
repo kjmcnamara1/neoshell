@@ -8,7 +8,7 @@
 const ACTIONS = [
     {id: "lock", title: "Lock", glyph: "\u{F033E}", argv: ["loginctl", "lock-session"]},
     {id: "suspend", title: "Suspend", glyph: "\u{F04B2}", argv: ["systemctl", "suspend"]},
-    {id: "logout", title: "Log out", glyph: "\u{F0343}", argv: ["niri", "msg", "action", "quit", "--skip-confirmation"]},
+    {id: "logout", title: "Log out", glyph: "\u{F0343}", argv: ["sh", "-c", 'if [ -n "$NIRI_SOCKET" ]; then exec niri msg action quit --skip-confirmation; else exec umbriel msg session-quit skip-confirmation; fi']},
     {id: "hibernate", title: "Hibernate", glyph: "\u{F0717}", argv: ["systemctl", "hibernate"]},
     {id: "reboot", title: "Reboot", glyph: "\u{F0709}", argv: ["systemctl", "reboot"]},
     {id: "poweroff", title: "Shut down", glyph: "\u{F0425}", argv: ["systemctl", "poweroff"]}

@@ -282,6 +282,23 @@ function windowRects(windows, workspaces, outputs, topInset) {
     return out;
 }
 
+// Umbriel: Compositor windows carry their own global rect. Visible windows,
+// floating first, clipped to their output (a column scrolled out of view
+// would otherwise reach onto the next monitor). Captures use the rect.
+function umbrielRects(windows, outputs) {
+    const out = [];
+    for (const w of windows) {
+        const o = outputs.find(o => o.name === w.output);
+        if (!o || !w.visible || !w.rect)
+            continue;
+        const x = Math.max(w.rect.x, o.x), y = Math.max(w.rect.y, o.y);
+        const r = {id: w.id, x: x, y: y, width: Math.min(w.rect.x + w.rect.width, o.x + o.width) - x, height: Math.min(w.rect.y + w.rect.height, o.y + o.height) - y, floating: w.is_floating};
+        if (r.width > 0 && r.height > 0)
+            out.push(r);
+    }
+    return out.filter(r => r.floating).concat(out.filter(r => !r.floating));
+}
+
 // The topmost window rect containing p, or null.
 function windowAt(rects, p) {
     return (rects || []).find(r => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height) || null;

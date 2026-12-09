@@ -13,10 +13,10 @@ BarWidget {
     id: root
 
     readonly property string output: bar ? bar.screen.name : ""
-    readonly property var list: Niri.outputWorkspaces(output)
+    readonly property var list: Compositor.outputWorkspaces(output)
     readonly property bool labels: Config.get("bar.workspaceLabels", false)
     readonly property real thick: Math.round((bar ? bar.barHeight : 40) * 0.7)
-    readonly property bool focusedOutput: Niri.focusedOutput === output
+    readonly property bool focusedOutput: Compositor.focusedOutput === output
 
     spacing: 4
 
@@ -66,7 +66,7 @@ BarWidget {
                 anchors.margins: -2
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Niri.focusWorkspace(pill.modelData.id)
+                onClicked: Compositor.focusWorkspace(pill.modelData.id)
             }
         }
     }

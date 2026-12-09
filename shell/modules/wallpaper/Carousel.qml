@@ -27,7 +27,7 @@ Scope {
             module: "carousel"
             glass: panel
             shadow: Theme.shadow
-            screen: Niri.focusedScreen()
+            screen: Compositor.focusedScreen()
             implicitWidth: Math.min((screen ? screen.width : 1920) - 80, 1600) + 2 * inset // qmllint disable missing-property
             implicitHeight: thumbH + 120 + 2 * inset
             exclusionMode: ExclusionMode.Ignore

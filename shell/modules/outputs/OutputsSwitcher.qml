@@ -68,13 +68,13 @@ Scope {
 
     function setDraft(next: var): void {
         draft = next;
-        Outputs.preview(E.previewCommands(previewed, next, connectors, screen ? screen.name : ""));
+        Outputs.preview(E.previewCommands(previewed, next, connectors, screen ? screen.name : "", Compositor.umbriel));
         previewed = next;
     }
 
     function endEdit(revert: bool): void {
         if (revert)
-            Outputs.preview(E.previewCommands(previewed, live, connectors, ""));
+            Outputs.preview(E.previewCommands(previewed, live, connectors, "", Compositor.umbriel));
         draft = null;
         live = previewed = null;
         Outputs.previewing = false;
@@ -161,7 +161,7 @@ Scope {
     Connections {
         function onSwitcherOpenChanged(): void {
             if (Outputs.switcherOpen) {
-                root.screen = Niri.focusedScreen();
+                root.screen = Compositor.focusedScreen();
                 root.sel = Math.max(0, root.profiles.findIndex(p => p.name === Outputs.active));
             } else if (root.editing) {
                 root.endEdit(true);

@@ -31,7 +31,7 @@ Scope {
             return;
         fmt = C.normFormat(f);
         current = null;
-        const scr = Niri.focusedScreen();
+        const scr = Compositor.focusedScreen();
         if (!scr)
             return;
         overlay.keyScreen = scr;

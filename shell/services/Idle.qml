@@ -28,7 +28,7 @@ Singleton {
         inhibitMedia: Config.get("idle.inhibitMedia", true),
         playing: playing,
         apps: Config.get("idle.inhibitApps", []),
-        windows: Niri.state.windows
+        windows: Compositor.state.windows
     })
     readonly property bool watching: enabled && inhibitReason === ""
     property int stage: -1
@@ -57,7 +57,7 @@ Singleton {
         else if (action === "lock")
             lockRequested();
         else if (action === "dpms")
-            exec(["niri", "msg", "action", "power-off-monitors"]);
+            exec(Compositor.monitorsOffArgv());
         else if (action === "suspend")
             exec(["systemctl", "suspend"]);
     }

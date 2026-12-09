@@ -68,12 +68,14 @@ Volume / mic / brightness on-screen display (`nsh audio …`, `nsh brightness �
 
 ## `[wallpaper]`
 
-| Key           | Default                | Description                                                                                                              |
-| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `default`     | `""`                   | Used for outputs with no choice yet. "" = first image of the theme's backgrounds/, else the first image found in `dirs`. |
-| `dirs`        | `["~/Pictures/walls"]` | Carousel sources after the theme's backgrounds/ (searched recursively).                                                  |
-| `backdrop`    | `true`                 | Blurred copy of the wallpaper behind niri's overview (neoshell:backdrop).                                                |
-| `thumbHeight` | `160`                  | Thumbnail height in the carousel, px.                                                                                    |
+| Key            | Default                | Description                                                                                                                                                                                                        |
+| -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `default`      | `""`                   | Used for outputs with no choice yet. "" = first image of the theme's backgrounds/, else the first image found in `dirs`.                                                                                           |
+| `dirs`         | `["~/Pictures/walls"]` | Carousel sources after the theme's backgrounds/ (searched recursively).                                                                                                                                            |
+| `backdrop`     | `true`                 | Blurred copy of the wallpaper behind niri's overview (neoshell:backdrop).                                                                                                                                          |
+| `windowBlur`   | `0.4`                  | Wallpaper blur (0–1, of a 64 px radius) while the screen's active workspace has a window open, and while the compositor's overview is open (umbriel draws the wallpaper inside each workspace preview). 0 = sharp. |
+| `overviewBlur` | `1.0`                  | See `windowBlur`.                                                                                                                                                                                                  |
+| `thumbHeight`  | `160`                  | Thumbnail height in the carousel, px.                                                                                                                                                                              |
 
 ## `[modules.osd]`
 
@@ -334,7 +336,7 @@ Screen temperature: runs wlsunset (pacman -S wlsunset; without it the service re
 
 ## `[modules.outputs]`
 
-Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-outputs). Outputs are matched by niri's "make model serial" name, not the connector. Applying writes `target` (validated with `niri validate` first); include it from niri's config.kdl to take effect. Profiles saved from the switcher live in <state>/outputs.toml; a config profile of the same name wins.
+Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-outputs). Outputs are matched by their "make model serial" name, not the connector. Applying writes `target` (validated with `niri validate`, or on umbriel `umbriel config validate`, first); include it from niri's config.kdl (umbriel: `[include.optional] files = ["neoshell/outputs.toml"]`) to take effect. Profiles saved from the switcher live in <state>/outputs.toml; a config profile of the same name wins.
 
 | Key          | Default | Description                                             |
 | ------------ | ------- | ------------------------------------------------------- |
@@ -343,9 +345,9 @@ Monitor profiles (`nsh outputs toggle|apply|cycle|save|list`, helpers/nsh-output
 
 ## `[outputs]`
 
-| Key      | Default | Description                              |
-| -------- | ------- | ---------------------------------------- |
-| `target` | `""`    | "" = ~/.config/niri/neoshell/outputs.kdl |
+| Key      | Default | Description                                                                                 |
+| -------- | ------- | ------------------------------------------------------------------------------------------- |
+| `target` | `""`    | "" = ~/.config/niri/neoshell/outputs.kdl (umbriel: ~/.config/umbriel/neoshell/outputs.toml) |
 
 ## `[outputs.profiles]`
 

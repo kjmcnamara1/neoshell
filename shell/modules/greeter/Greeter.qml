@@ -50,7 +50,7 @@ Scope {
     property int sessionMenuIndex: 0
     readonly property var session: sessions[sessionIndex] || null
     property var nav: AN.initial(rows, "password")
-    readonly property string primaryName: Niri.focusedOutput || (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "") // qmllint disable missing-property
+    readonly property string primaryName: Compositor.focusedOutput || (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "") // qmllint disable missing-property
 
     function commitUser(text: string): void {
         const t = text.trim();
@@ -333,7 +333,7 @@ Scope {
                     anchors.fill: parent
                     wallpaper: Wallpaper.pathFor(win.modelData.name)
                     card: win.primary ? greeterCard : null
-                    layout: Niri.keyboardLayout
+                    layout: Compositor.keyboardLayout
                     battery: UPower.displayDevice && UPower.displayDevice.isLaptopBattery ? Math.round(UPower.displayDevice.percentage * 100) + "%" + (UPower.onBattery ? "" : " ⚡") : ""
                     powerActions: root.powerActions
                     powerIndex: root.nav.power
@@ -357,7 +357,7 @@ Scope {
                     auth: greetd.auth
                     userName: root.user ? root.user.name : ""
                     avatars: root.user ? ["/var/lib/AccountsService/icons/" + root.user.name, root.syncDir + "/faces/" + root.user.name, root.user.home + "/.face", root.user.home + "/.face.icon"] : []
-                    layout: Niri.keyboardLayout
+                    layout: Compositor.keyboardLayout
                     fieldSelected: vimNav.mode === "normal" && AN.rowName(root.nav, root.rows) === "password"
                     inputEnabled: !root.editingUser
                     onFieldHoveredChanged: if (fieldHovered)

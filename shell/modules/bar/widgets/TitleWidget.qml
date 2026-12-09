@@ -9,8 +9,8 @@ BarWidget {
 
     readonly property string output: bar ? bar.screen.name : ""
     readonly property var window: {
-        const ws = Niri.workspaces.find(w => w.output === output && w.is_active);
-        return ws ? Niri.windows.find(w => w.id === ws.active_window_id) ?? null : null;
+        const ws = Compositor.workspaces.find(w => w.output === output && w.is_active);
+        return ws ? Compositor.windows.find(w => w.id === ws.active_window_id) ?? null : null;
     }
     readonly property real dim: window && window.is_focused ? 1 : 0.7
 

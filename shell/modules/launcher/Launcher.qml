@@ -11,6 +11,7 @@ import qs.services
 import qs.components
 import "launcher.js" as L
 import "providers/registry.js" as Registry
+import "providers/keys.js" as KeysProvider
 
 // Spotlight launcher on the focused output. The query's prefix picks a provider
 // (providers/registry.js); launcher.js holds the tested logic.
@@ -58,7 +59,7 @@ Scope {
             restarted(); // already open: switch mode in place
             return;
         }
-        screen = Niri.focusedScreen();
+        screen = Compositor.focusedScreen();
         bindsProc.running = true;
         composeLoaded = false;
         shown = true;
@@ -102,7 +103,7 @@ Scope {
         return {
             apps: DesktopEntries.applications.values // qmllint disable missing-property
             ,
-            windows: Niri.windows,
+            windows: Compositor.windows,
             unicode: root.unicode,
             binds: root.binds,
             compose: root.compose,
@@ -130,7 +131,7 @@ Scope {
                 root.frecency = L.bump(root.frecency, id, Date.now());
                 frecencyFile.setText(JSON.stringify(root.frecency));
             },
-            focusWindow: id => Niri.focusWindow(id),
+            focusWindow: id => Compositor.focusWindow(id),
             clip: Clipboard.helper
         };
     }
@@ -308,12 +309,12 @@ Scope {
     Process {
         id: bindsProc
 
-        command: [Paths.helper("nsh-niri-binds")]
+        command: Compositor.umbriel ? ["umbriel", "config", "get", "keybinds"] : [Paths.helper("nsh-niri-binds")]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const out = JSON.parse(text);
-                    root.binds = out.binds || [];
+                    root.binds = Compositor.umbriel ? KeysProvider.umbrielBinds(out) : out.binds || [];
                     for (const w of out.warnings || [])
                         console.warn("neoshell launcher: niri binds:", w);
                 } catch (e) {

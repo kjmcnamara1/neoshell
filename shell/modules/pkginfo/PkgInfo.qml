@@ -55,7 +55,7 @@ Scope {
             module: "pkginfo"
             glass: panel
             shadow: Theme.shadow
-            screen: Niri.focusedScreen()
+            screen: Compositor.focusedScreen()
             implicitWidth: 760 + 2 * inset
             implicitHeight: 600 + 2 * inset
             exclusionMode: ExclusionMode.Ignore
