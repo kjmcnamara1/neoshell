@@ -58,7 +58,7 @@ contains "config path value" "$NEOSHELL_CONFIG_DIR/config.toml"
 
 check "install user dry-run" 0 "$nsh" install user --dry-run
 contains "unit runs by real path" "qs -p $repo/shell/shell.qml -n"
-contains "unit uses mise exec" "/usr/bin/mise exec -C $repo --"
+contains "unit runs qs directly" "ExecStart=/usr/bin/qs -p"
 contains "unit part of session" "PartOf=graphical-session.target"
 
 check "unknown subcommand with no shell running fails" 1 env NEOSHELL_SHELL="$tmp/none/shell.qml" "$nsh" nosuchtarget fn

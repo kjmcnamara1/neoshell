@@ -11,9 +11,23 @@ Status: personal project, built against niri 26.04 / quickshell 0.3.2 on Arch. L
 polkit, notifications, clipboard and wallpaper modules ship **disabled** (they conflict with
 another shell owning those services). The greeter is not installed by default.
 
+## Install (Arch)
+
+```sh
+yay -S neoshell                          # AUR; installs to /usr/share/neoshell, `nsh` on PATH
+nsh doctor                               # required and optional packages, config, session
+systemctl --user enable --now neoshell   # or start /usr/bin/qs -p /usr/share/neoshell/shell/shell.qml -n
+```
+
+Include `/usr/share/neoshell/niri/layer-rules.kdl` from your niri config for blur behind the
+glass. Greeter: `sudo /usr/share/neoshell/greeter/install.sh --dry-run`, then without `--dry-run`.
+
+## Development
+
 - Design and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`
 - Contributor/agent notes: `AGENTS.md`
-- Dev: `mise trust && mise install`, then `mise run check`, `mise run run`
+- Dev: `mise trust && mise install`, then `mise run check`, `mise run run` (stop the packaged
+  instance first). Release: `mise run release x.y.z` (tag, GitHub release, AUR via `.github/workflows/aur.yml`)
 - Config: `~/.config/neoshell/config.toml` (every option: `docs/config.md`, generated from `shell/config/defaults.toml`)
 - CLI and IPC: `docs/cli.md` (every `nsh` subcommand and IPC function)
 

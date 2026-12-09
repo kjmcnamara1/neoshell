@@ -78,7 +78,7 @@ After=graphical-session.target
 Requisite=graphical-session.target
 
 [Service]
-ExecStart=/usr/bin/mise exec -C $repo -- qs -p $repo/shell/shell.qml -n
+ExecStart=/usr/bin/qs -p $repo/shell/shell.qml -n
 Restart=on-failure
 RestartSec=1
 
@@ -101,41 +101,119 @@ install_user() {
     echo "start now: systemctl --user start neoshell   at login: systemctl --user enable neoshell"
 }
 
+# What neoshell runs, by group (tab-separated: group, check, package, what for). `nsh doctor`
+# checks it; tests/test_packaging.py keeps the AUR PKGBUILD's depends/optdepends in step.
+# check: a command on PATH, an absolute path, or font=<family> (fc-list).
+deps_table() {
+    cat <<'EOF'
+required	qs	quickshell	the shell
+required	python3	python	config, helpers
+required	font=JetBrainsMono NF	ttf-jetbrains-mono-nerd	icons (default [font] family)
+compositor	niri	niri	compositor
+compositor	umbriel	umbriel	compositor
+optional	wl-copy	wl-clipboard	clipboard, colour picker
+optional	cliphist	cliphist	clipboard history
+optional	wtype	wtype	clipboard paste
+optional	grim	grim	screenshots
+optional	satty	satty	screenshot editor
+optional	tesseract	tesseract	screenshot OCR (+ a tesseract-data-* language)
+optional	zbarimg	zbar	screenshot QR codes
+optional	qalc	libqalculate	launcher calculator
+optional	fd	fd	launcher file search
+optional	matugen	matugen	colours from the wallpaper
+optional	wlsunset	wlsunset	night light
+optional	ddcutil	ddcutil	external monitor brightness
+optional	pactl	libpulse	per-app volume
+optional	jq	jq	per-app volume
+optional	curl	curl	weather, speed test
+optional	cava	cava	audio visualiser
+optional	qrencode	qrencode	Wi-Fi QR codes
+optional	notify-send	libnotify	notifications from helpers
+optional	nmcli	networkmanager	network, VPN
+optional	/usr/lib/bluetooth/bluetoothd	bluez	Bluetooth
+optional	upower	upower	battery
+optional	checkupdates	pacman-contrib	update counts
+optional	yay	yay	AUR updates
+optional	mise	mise	mise tool updates
+optional	tailscale	tailscale	Tailscale
+optional	protonvpn	proton-vpn-cli	Proton VPN
+optional	greetd	greetd	login greeter (greeter/install.sh)
+EOF
+}
+
 doctor() {
-    local bad=0 c
-    echo "system (pacman):"
-    for c in qs niri grim slurp wl-copy wl-paste wtype qalc fd tesseract zbarimg jq curl sqlite3 python3 gdbus systemd-inhibit ddcutil matugen wlsunset; do
-        if command -v "$c" >/dev/null; then
-            printf '  ok       %s\n' "$c"
-        else
-            printf '  MISSING  %s\n' "$c"
-            bad=1
-        fi
-    done
-    echo "optional (bar widgets hide or degrade without them):"
-    for c in cava qrencode checkupdates yay mise tailscale protonvpn bluetoothctl nmcli pactl notify-send; do
-        if command -v "$c" >/dev/null; then
-            printf '  ok       %s\n' "$c"
-        else
-            printf '  missing  %s\n' "$c"
-        fi
-    done
-    echo "repo tools (mise):"
-    for c in cliphist satty; do
-        if mise exec -C "$repo" -- sh -c "command -v $c" >/dev/null 2>&1; then
-            printf '  ok       %s\n' "$c"
-        else
-            printf '  MISSING  %s (run: mise install)\n' "$c"
-            bad=1
-        fi
-    done
-    echo "config:"
-    config_check | sed 's/^/  /' || bad=1
-    echo "session:"
-    if qs list --all 2>/dev/null | grep -q 'dms-shell'; then
-        echo "  DMS is running: keep single-owner modules (notifications, polkit, lock, tray, clipboard) disabled in neoshell"
+    local bad=0 group check pkg what name last="" comp=0 req_missing=() opt_missing=()
+    local c_ok="" c_bad="" c_warn="" c_dim="" c_bold="" c_head="" c_off=""
+    if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+        c_ok=$'\e[32m' c_bad=$'\e[31m' c_warn=$'\e[33m' c_dim=$'\e[2m' c_bold=$'\e[1m' c_head=$'\e[36m' c_off=$'\e[0m'
     fi
-    if running; then echo "  neoshell running"; else echo "  neoshell not running"; fi
+    # Nerd Font glyphs as UTF-8 bytes ($'\u…' needs a UTF-8 locale)
+    local i_ok=$'\xef\x80\x8c' i_bad=$'\xef\x80\x8d' i_off=$'\xef\x84\x8c' i_warn=$'\xef\x81\xb1'
+    local -A icon=([required]=$'\xef\x86\xb2' [compositor]=$'\xef\x84\x88' [optional]=$'\xef\x84\xae'
+        [config]=$'\xef\x80\x93' [session]=$'\xef\x88\x9e')
+    local -A note=([compositor]="one of" [optional]="features hide without them")
+    _section() { printf '\n  %s%s  %s%s%s  %s%s%s\n' "$c_head" "${icon[$1]}" "$c_bold" "$1" "$c_off" "$c_dim" "${note[$1]:-}" "$c_off"; }
+    _line() { printf '    %s%s%s  %s\n' "$1" "$2" "$c_off" "$3"; } # colour, icon, text
+    _compositor_done() {
+        [ "$last" = compositor ] && [ $comp = 0 ] && {
+            _line "$c_bad" "$i_bad" "${c_bad}no compositor: install niri or umbriel$c_off"
+            bad=1
+        }
+        return 0
+    }
+
+    printf '\n  %s%s  neoshell doctor%s  %sv%s  %s%s\n' "$c_head$c_bold" $'\xef\x83\xb1' "$c_off" "$c_dim" \
+        "$(cat "$repo/shell/VERSION")" "$repo" "$c_off"
+    while IFS=$'\t' read -r group check pkg what; do
+        [ "$group" = "$last" ] || {
+            _compositor_done
+            _section "$group"
+            last=$group
+        }
+        name=${check#font=}
+        name=${name##*/}
+        if case $check in font=*) fc-list -q "${check#font=}" ;; *) command -v "$check" >/dev/null ;; esac; then
+            [ "$group" = compositor ] && comp=1
+            printf '    %s%s%s  %-18s %s%-24s %s%s\n' "$c_ok" "$i_ok" "$c_off" "$name" "$c_dim" "$pkg" "$what" "$c_off"
+        elif [ "$group" = required ]; then
+            printf '    %s%s  %-18s %-24s %s%s\n' "$c_bad" "$i_bad" "$name" "$pkg" "$what" "$c_off"
+            req_missing+=("$pkg")
+            bad=1
+        else
+            printf '    %s%s  %-18s %-24s %s%s\n' "$c_dim" "$i_off" "$name" "$pkg" "$what" "$c_off"
+            [ "$group" = optional ] && opt_missing+=("$pkg")
+        fi
+    done < <(deps_table)
+    _compositor_done
+
+    _section config
+    local out line
+    out=$(config_check 2>&1) || bad=1
+    while IFS= read -r line; do
+        case $line in
+        ok:*) _line "$c_ok" "$i_ok" "${line#ok: }" ;;
+        warning:*) _line "$c_warn" "$i_warn" "$c_warn${line#warning: }$c_off" ;;
+        error:*) _line "$c_bad" "$i_bad" "$c_bad${line#error: }$c_off" ;;
+        *) _line "" " " "$line" ;;
+        esac
+    done <<<"$out"
+
+    _section session
+    if running; then _line "$c_ok" "$i_ok" "neoshell running"; else _line "$c_dim" "$i_off" "${c_dim}neoshell not running$c_off"; fi
+    if qs list --all 2>/dev/null | grep -q 'dms-shell'; then
+        _line "$c_warn" "$i_warn" "DMS is running: keep single-owner modules (notifications, polkit, lock, tray, clipboard) disabled"
+    fi
+
+    echo
+    if [ $bad = 0 ]; then
+        printf '  %s%s  ready%s\n' "$c_ok$c_bold" "$i_ok" "$c_off"
+    else
+        printf '  %s%s  not ready%s' "$c_bad$c_bold" "$i_bad" "$c_off"
+        [ ${#req_missing[@]} = 0 ] || printf '  install: %s' "${req_missing[*]}"
+        echo
+    fi
+    [ ${#opt_missing[@]} = 0 ] || printf '  %soptional, not installed: %s%s\n' "$c_dim" "${opt_missing[*]}" "$c_off"
+    echo
     return "$bad"
 }
 

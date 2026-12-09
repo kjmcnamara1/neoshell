@@ -4,7 +4,8 @@
 #   sudo greeter/install.sh              install (backs up everything it replaces)
 #   sudo greeter/install.sh --rollback   restore the previous greetd command
 # Changes, each printed before it happens:
-#   /usr/share/neoshell/{shell,helpers,themes}   copy of this tree (greeter runs it)
+#   /usr/share/neoshell/{shell,helpers,themes}   copy of this tree (greeter runs it), unless
+#                                                the neoshell package installed it
 #   /etc/greetd/neoshell/niri.kdl                greeter/niri.kdl (checked with niri validate)
 #   /etc/pam.d/neoshell                          greeter/pam-neoshell (lockscreen PAM)
 #   /var/lib/neoshell-greeter                    owned by you (`nsh greeter sync` writes it)
@@ -107,14 +108,18 @@ id "$greeter_user" >/dev/null || {
     exit 1
 }
 
-# 1. shell tree
-for d in shell helpers themes; do
-    backup "$share_dir/$d"
-    run rm -rf "${share_dir:?}/$d"
-    run mkdir -p "$share_dir"
-    run cp -r "$repo/$d" "$share_dir/$d"
-done
-run chmod -R a+rX "$share_dir"
+# 1. shell tree (the neoshell package already installs it there)
+if pacman -Qqo "$share_dir/shell/shell.qml" >/dev/null 2>&1; then
+    say "$share_dir comes from the neoshell package: not copied"
+else
+    for d in shell helpers themes; do
+        backup "$share_dir/$d"
+        run rm -rf "${share_dir:?}/$d"
+        run mkdir -p "$share_dir"
+        run cp -r "$repo/$d" "$share_dir/$d"
+    done
+    run chmod -R a+rX "$share_dir"
+fi
 
 # 2. synced + cache dirs (placeholder outputs.kdl: niri refuses a missing include)
 run install -d -m 0755 -o "$owner" "$lib_dir"

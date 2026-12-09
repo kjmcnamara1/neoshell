@@ -1,13 +1,7 @@
-# neoshell dev + runtime tooling. `mise trust && mise install` once; `mise tasks` lists tasks.
-# System packages that mise cannot provide (pacman): quickshell niri wlsunset grim slurp
-# wl-clipboard qalc fd tesseract zbar jq curl sqlite3 python3 ddcutil. `mise run doctor` checks them.
+# neoshell dev tooling. `mise trust && mise install` once; `mise tasks` lists tasks.
+# Runtime packages (pacman/AUR) are the table in bin/nsh (deps_table): `mise run doctor` checks them.
 
 [tools]
-# runtime: the user-session shell runs under `mise exec` (see tasks.install:user)
-# release asset is a bare binary; without `bin` mise names it after the version
-"github:sentriz/cliphist" = { version = "0.7.0", bin = "cliphist" }
-"github:gabm/Satty" = "0.23.0"
-# dev
 shellcheck = "0.11.0"
 shfmt = "3.15.0"
 ruff = "0.17.6"
@@ -103,6 +97,24 @@ description = "Check system deps, DMS ownership conflicts, config validity"
 run = "bin/nsh doctor"
 
 [tasks."install:user"]
-description = "Write the systemd user unit (runs qs under `mise exec`); does not enable it"
+description = "Write the systemd user unit for this checkout; does not enable it"
 run = "bin/nsh install user"
+[tasks.release]
+description = "Release vX.Y.Z: shell/VERSION + PKGBUILD pkgver, commit, tag, push, GitHub release (the AUR workflow publishes it)"
+usage = 'arg "<version>" help="x.y.z"'
+depends = ["check"]
+run = '''
+set -eu
+v=${usage_version#v}
+echo "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "version must be x.y.z" >&2; exit 1; }
+[ "$(git branch --show-current)" = main ] || { echo "release from main" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo "working tree not clean" >&2; exit 1; }
+echo "$v" >shell/VERSION
+sed -i -e "s/^pkgver=.*/pkgver=$v/" -e "s/^pkgrel=.*/pkgrel=1/" packaging/aur/neoshell/PKGBUILD
+git commit -qm "chore: release v$v" shell/VERSION packaging/aur/neoshell/PKGBUILD
+git tag -a "v$v" -m "v$v"
+git push origin main "v$v"
+gh release create "v$v" --verify-tag --generate-notes
+'''
+
 # install:greeter is deliberately not a task: greeter/install.sh needs sudo and the owner's OK.

@@ -2,7 +2,7 @@
 
 Quickshell (QML) desktop shell for **niri**, replacing Dux Modular Shell (DMS, `dux-shell`) module by module. CLI: `nsh <target> <fn> [args]`.
 Scope and decisions: `docs/superpowers/specs/2026-12-03-neoshell-design.md`. §1 decisions are settled; §12 amendments (no dashboard, no bar focus, new bar layout) override earlier sections. Milestone plans: `docs/superpowers/plans/`.
-Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle/polkit/notifications/clipboard/wallpaper default off until cutover; greeter not installed). Next: M15 cutover with the owner.
+Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M15 (cutover done; lock/idle/polkit/notifications/clipboard/wallpaper still default off for other users). The owner runs the AUR package (`neoshell`, `/usr/share/neoshell`); this checkout is for development.
 
 ## Workflow (mise is the only task runner)
 
@@ -30,6 +30,8 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 
 ## Gotchas
 
+- Packaging: `packaging/aur/neoshell/PKGBUILD` copies the tree to `/usr/share/neoshell` (with `/usr/bin/nsh` and `packaging/neoshell.service`). Release with `mise run release x.y.z`. The tag's GitHub release runs `.github/workflows/aur.yml`, which pushes the PKGBUILD to the AUR. A new runtime binary goes in `deps_table` (`bin/nsh`, which `nsh doctor` reads) and in the PKGBUILD's depends/optdepends (`tests/test_packaging.py` checks they match). Only packages whose absence breaks the shell are `depends`.
+- The owner's session runs the packaged shell (`dev.mise.neoshell.service`, from their mise dotfiles). `mise run run` from this checkout starts a second instance, so stop the service first (`systemctl --user stop dev.mise.neoshell`) and start it again afterwards.
 - New or changed IPC functions and `nsh` subcommands go in `docs/cli.md` (`tests/test_docs_cli.py` checks every IPC function is there).
 - `IpcHandler` functions need typed args **and** return type (`string int bool real color void`), or they silently don't register. Check with `nsh ipc show`.
 - Calling qs directly, put `--` before the target (`qs -p … ipc call -- osd show …`), or a function named `show` is parsed as `ipc show`. `bin/nsh` already does this.
@@ -54,7 +56,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M14 (lock/idle
 - System-touching widgets (network, Bluetooth, Tailscale, VPN) act on the owner's real machine even from the nested session: look, don't click.
 - Launcher providers (`shell/modules/launcher/providers/*.js`) are pure: everything they touch comes through the `ctx` that `Launcher.qml` builds (see `registry.js`), so they're tested with a fake ctx in `tests/qml/tst_launcher.qml`. `focus-on-type-in-overview` is not in niri 26.04 (`niri/layer-rules.kdl` keeps it commented).
 - `niri msg pick-color` is mouse-only; screenshot and colour picker share a frozen-frame overlay.
-- Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries (cliphist/satty come from mise).
+- Greeter code runs as user `greeter` from `/usr/share/neoshell`, so it uses only pacman binaries, never mise tools.
 - AI is Claude only in v1. `~/.claude/projects` is about 536 MB, so parse incrementally. `helpers/aiquotas/` is vendored MIT code: keep `LICENSE` + `VENDORED.md`, patch only the cache path.
 - matugen 4.2 refuses a config without `[config]` and `[templates]` tables; `helpers/nsh-theme-wallpaper` passes a private empty one plus `--dry-run --source-color-index 0`, so it never reads the owner's matugen config or writes files. Generated theme: `<cache>/themes/wallpaper/theme.toml`.
 - App templates (`templates/`, `helpers/nsh-theme-render`) only touch targets in `[theme] apply` (default empty). Verify with `[theme.targets]` pointing at a scratch dir, never the owner's ghostty/gtk/niri files.

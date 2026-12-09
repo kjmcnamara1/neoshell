@@ -1,0 +1,35 @@
+name: Publish to AUR
+
+# `mise run release <x.y.z>` sets pkgver, tags and publishes the GitHub release; this pushes the
+# PKGBUILD to the AUR. The action fills in the checksum (updpkgsums), regenerates .SRCINFO and
+# pushes. Pre-releases are skipped.
+on:
+  release:
+    types: [published]
+
+jobs:
+  aur:
+    name: Push PKGBUILD to AUR
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Tag matches pkgver
+        run: |
+          pkgver=$(sed -n 's/^pkgver=//p' packaging/aur/neoshell/PKGBUILD)
+          if [ "v$pkgver" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME but PKGBUILD pkgver=$pkgver (release with mise run release)"
+            exit 1
+          fi
+
+      - uses: KSXGitHub/github-actions-deploy-aur@v4.0.0
+        with:
+          pkgname: neoshell
+          pkgbuild: packaging/aur/neoshell/PKGBUILD
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_username: github-actions[bot]
+          commit_email: 41898282+github-actions[bot]@users.noreply.github.com
+          commit_message: Update to ${{ github.ref_name }}
+          ssh_keyscan_types: rsa,ecdsa,ed25519
+          updpkgsums: true

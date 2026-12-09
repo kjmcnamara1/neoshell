@@ -38,7 +38,7 @@ for f in "${files[@]}"; do
 done
 
 # The guard must actually see the tools it guards against.
-for t in cliphist satty mise; do
+for t in shellcheck ruff mise; do
     printf '%s\n' "${tools[@]}" | grep -qx "$t" || {
         echo "FAIL tool list lacks $t (mise.toml parse broke)"
         fails=$((fails + 1))

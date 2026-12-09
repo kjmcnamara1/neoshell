@@ -66,7 +66,7 @@ function filter(entries, query) {
 const MISSING = [{
     id: "clip:missing",
     title: "cliphist not found",
-    subtitle: "install it with mise (see mise.toml); clipboard history is off",
+    subtitle: "install the cliphist package; clipboard history is off",
     glyph: ""
 }];
 
