@@ -20,6 +20,7 @@ Scope {
     property string kind: "volume" // "volume" | "mic" | "brightness"
     property real value: 0 // 0..1 (volume may exceed 1)
     property bool muted: false
+    property string output: "" // brightness: the one screen it shows on; "" = every screen
     property bool shown: false // fades out when false
     property bool mapped: false // window exists; stays true through the fade
 
@@ -29,6 +30,11 @@ Scope {
     property var sourceLast: null
 
     function show(kind: string, value: real, muted: bool): void {
+        showOn(kind, value, muted, "");
+    }
+
+    function showOn(kind: string, value: real, muted: bool, output: string): void {
+        root.output = output;
         root.kind = kind;
         root.value = value;
         root.muted = muted;
@@ -124,7 +130,7 @@ Scope {
         target: Brightness
 
         function onChanged(output: string, percent: real) {
-            root.show("brightness", percent, false);
+            root.showOn("brightness", percent, false, output);
         }
     }
 
@@ -167,7 +173,7 @@ Scope {
     }
 
     Variants {
-        model: Config.get("osd.allMonitors", true) ? Quickshell.screens : [Niri.focusedScreen()]
+        model: Config.get("osd.allMonitors", true) ? Quickshell.screens : [Compositor.focusedScreen()]
 
         GlassWindow {
             id: win
@@ -176,7 +182,7 @@ Scope {
 
             module: "osd"
             glass: pill
-            visible: root.mapped
+            visible: root.mapped && (root.output === "" || root.output === modelData.name)
             screen: modelData
             anchors.bottom: true
             // The linter cannot resolve Quickshell's Margins value type across modules.

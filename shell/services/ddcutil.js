@@ -28,3 +28,8 @@ function parseGetvcp(text) {
         max: parseInt(m[2])
     };
 }
+
+// The raw VCP value `delta` percent from `value` (of `max`), clamped to 0..max.
+function step(value, max, delta) {
+    return Math.max(0, Math.min(max, Math.round(value + delta * max / 100)));
+}

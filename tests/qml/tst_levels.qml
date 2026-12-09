@@ -21,6 +21,13 @@ TestCase {
         compare(Ddc.parseDetect("No displays found.\n"), {});
     }
 
+    function test_step() {
+        compare(Ddc.step(50, 100, 5), 55);
+        compare(Ddc.step(98, 100, 5), 100);
+        compare(Ddc.step(2, 100, -5), 0);
+        compare(Ddc.step(100, 255, -10), 75); // 10 % of a 255 range
+    }
+
     function test_parseGetvcp() {
         compare(Ddc.parseGetvcp("VCP 10 C 95 100\n"), {
             value: 95,
