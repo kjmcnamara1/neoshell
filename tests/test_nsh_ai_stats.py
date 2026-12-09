@@ -358,7 +358,10 @@ class NshAiStatsOpencodeTest(NshAiStatsTest):
         self.assertEqual(a["today"]["tokens"], want)
         self.assertEqual(a["today"]["messages"], 2)
         self.assertEqual(a["byModel30"][0]["model"], "free-x")
-        self.assertAlmostEqual(a["byModel30"][0]["cost"], 0.5)
+        # tokens only: the db cost (0.5 above) is ignored, so the popup charts tokens
+        self.assertIsNone(a["byModel30"][0]["cost"])
+        self.assertEqual(a["unpriced"], ["free-x"])
+        self.assertEqual(a["today"]["cost"], 0.0)
 
     def test_no_opencode_db(self) -> None:
         (self.oc / "opencode.db").unlink()

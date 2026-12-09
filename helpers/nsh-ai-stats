@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code, Antigravity (agy) and opencode token usage and cost from local history.
+"""Claude Code, Antigravity (agy) and opencode token usage and cost from local history (opencode: tokens only).
 
 Scans <claude config>/projects/**/*.jsonl (subagent transcripts included) and keeps
 running per-day totals in <cache>/ai-stats.json, so each run reads only the bytes
@@ -36,7 +36,9 @@ write, 5 cache read). Model names come from `gen_metadata` (1.4.1 enum, 1.19 nam
 A changed file (mtime or size) is read again whole; its totals replace the old ones.
 
 opencode: <data>/opencode.db, table session_message: each row whose data JSON has
-`tokens` is one reply, with model {id, providerID}, cost and time_created (ms).
+`tokens` is one reply, with model {id, providerID} and time_created (ms). Tokens
+only: the recorded cost is ignored (opencode models are subscription/free, so
+dollars are meaningless), leaving the agent unpriced so the popup charts tokens.
 Replies through the claude-agent provider are skipped: Claude Code already logs them
 in its own transcripts (entrypoint "opencode"), so they count under Claude. The
 database is small and indexed, so it is queried whole on every run.
@@ -96,7 +98,7 @@ def opencode_scan(path: Path) -> DayMap:
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=2)
     try:
         rows = con.execute(
-            """SELECT time_created, json_extract(data, '$.model.id'), json_extract(data, '$.cost'),
+            """SELECT time_created, json_extract(data, '$.model.id'),
                       json_extract(data, '$.tokens.input'), json_extract(data, '$.tokens.output'),
                       json_extract(data, '$.tokens.reasoning'), json_extract(data, '$.tokens.cache.read'),
                       json_extract(data, '$.tokens.cache.write')
@@ -109,7 +111,7 @@ def opencode_scan(path: Path) -> DayMap:
     finally:
         con.close()
     days: DayMap = {}
-    for ms, model, cost, inp, out, reasoning, cr, cw in rows:
+    for ms, model, inp, out, reasoning, cr, cw in rows:
         if not ms:
             continue
         day = dt.datetime.fromtimestamp(ms / 1000, dt.UTC).astimezone().date().isoformat()
@@ -121,8 +123,6 @@ def opencode_scan(path: Path) -> DayMap:
         rec["cache_read"] += num(cr)
         rec["cache_write"] += num(cw)
         rec["messages"] += 1
-        if isinstance(cost, (int, float)):
-            rec["cost"] = (rec["cost"] or 0) + cost
     return days
 
 

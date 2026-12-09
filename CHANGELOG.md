@@ -21,6 +21,12 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   Appearance in qt5ct/qt6ct once), and the `gtk3`/`gtk4` template now also defines the classic
   GTK3 `theme_*` colours alongside the libadwaita ones.
 
+### Changed
+
+- The Agents popup now tracks OpenCode usage in tokens instead of dollars:
+  `nsh-ai-stats` ignores opencode's recorded per-message cost (subscription/free
+  models), so OpenCode totals and the daily sparkline show tokens, like Antigravity.
+
 ## [0.1.0] - 2026-12-09
 
 First packaged release.
