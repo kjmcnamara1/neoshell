@@ -39,15 +39,15 @@ run = 'qs -p "$QS_CONFIG_PATH" kill || true'
 description = "Run the shell inside a nested niri window (safe for lock/idle/polkit testing)"
 # vblank_mode=0: Mesa's EGL swap otherwise blocks on host frame callbacks, so
 # the nested niri stalls (new clients hang) whenever the host monitors are off.
-run = "vblank_mode=0 niri -c dev/niri-nested.kdl"
+run = "vblank_mode=0 dev/nested-niri -c dev/niri-nested.kdl"
 
 [tasks."nested:auth"]
 description = "Nested niri with lock + idle on (dev/config-auth, short timeouts, NEOSHELL_AUTH_MOCK=1: password test)"
-run = "NEOSHELL_AUTH_MOCK=${NEOSHELL_AUTH_MOCK:-1} vblank_mode=0 niri -c dev/niri-auth.kdl"
+run = "NEOSHELL_AUTH_MOCK=${NEOSHELL_AUTH_MOCK:-1} vblank_mode=0 dev/nested-niri -c dev/niri-auth.kdl"
 
 [tasks."greeter:mock"]
 description = "Greeter in a nested niri, mock mode (password test; launches only logged)"
-run = "helpers/nsh-greeter sync --dir dev/state/greeter/sync && vblank_mode=0 niri -c dev/niri-greeter.kdl"
+run = "helpers/nsh-greeter sync --dir dev/state/greeter/sync && vblank_mode=0 dev/nested-niri -c dev/niri-greeter.kdl"
 
 [tasks.logs]
 description = "Tail the running shell's log"

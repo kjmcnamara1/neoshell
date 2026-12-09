@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run nested niri (`mise run nested`, nested:auth, greeter:mock).
+#   dev/nested-niri <nested config.kdl> [extra niri args...]
+# From a shell without WAYLAND_DISPLAY/DISPLAY (tmux panes or terminals
+# started outside the session), winit cannot reach the live compositor and
+# niri falls back to the TTY backend, then panics. Point it at the live
+# compositor's socket instead; an explicit WAYLAND_DISPLAY/DISPLAY wins.
+set -euo pipefail
+
+runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+    for sock in "$runtime"/wayland-[0-9]; do
+        if [ -S "$sock" ]; then
+            WAYLAND_DISPLAY=$(basename "$sock")
+            export WAYLAND_DISPLAY
+            break
+        fi
+    done
+fi
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -z "${DISPLAY:-}" ]; then
+    echo "nested-niri: no live Wayland socket in $runtime and WAYLAND_DISPLAY/DISPLAY are unset; run it from a terminal inside your graphical session" >&2
+    exit 1
+fi
+exec niri "$@"
