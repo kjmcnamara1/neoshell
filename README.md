@@ -12,9 +12,9 @@
 
 **A keyboard-first desktop shell for [niri](https://github.com/YaLTeR/niri): a frosted-glass bar, vim keys on every surface, and everything scriptable as `nsh`.**
 
-Built with [Quickshell](https://quickshell.org) and Qt 6, replacing Dux Modular Shell (DMS) module by module.
+Built with [Quickshell](https://quickshell.org) and Qt 6.
 
-![neoshell: the System Update popup, a header button selected, then j/k through the package list](docs/demo/updates-popup.gif)
+![neoshell: the glass bar, the launcher filtering apps, the network and audio popups, and the monitor-profile switcher](docs/demo/neoshell.gif)
 
 </div>
 
