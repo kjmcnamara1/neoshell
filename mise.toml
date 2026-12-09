@@ -6,10 +6,17 @@
 postinstall = "git config core.hooksPath dev/git-hooks"
 
 [tools]
+# The dev toolchain: `mise install` provides everything the tasks below run. quickshell, niri,
+# Qt6, git and the system python3 the installed shell runs on come from packages (bin/nsh's
+# deps_table; `nsh doctor` checks them).
+python = "3.14.11"
 shellcheck = "0.11.0"
 shfmt = "3.15.0"
 ruff = "0.17.6"
 "npm:@fsouza/prettierd" = "0.29.0"
+"npm:basedpyright" = "1.40.2"
+ty = "1.3.0"
+gh = "2.106.1"
 
 [env]
 NEOSHELL_ROOT = "{{config_root}}"
