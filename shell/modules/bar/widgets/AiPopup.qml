@@ -379,9 +379,12 @@ BarPopup {
                     readonly property var t: root.stats ? root.stats[modelData[1]] : null
 
                     width: (parent.width - 24) / 3
-                    height: 100
+                    height: totalCol.implicitHeight + 2 * padding
 
                     Column {
+                        id: totalCol
+
+                        width: parent.width
                         spacing: 4
 
                         PopupText {
@@ -390,13 +393,22 @@ BarPopup {
                         }
 
                         PopupText {
+                            width: parent.width
                             text: !total.t ? "" : root.priced ? root.cost(total.t.cost) : A.compact(total.t.tokens.total)
                             size: 8
                             font.bold: true
                         }
 
                         PopupText {
-                            text: !total.t ? "" : (root.priced ? A.compact(total.t.tokens.total) + " tokens · " : "tokens · ") + total.t.messages + " msgs"
+                            width: parent.width
+                            text: !total.t ? "" : root.priced ? A.compact(total.t.tokens.total) + " tokens" : "tokens"
+                            color: Theme.muted
+                            size: -1
+                        }
+
+                        PopupText {
+                            width: parent.width
+                            text: !total.t ? "" : total.t.messages + " msgs"
                             color: Theme.muted
                             size: -1
                         }

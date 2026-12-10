@@ -6,6 +6,11 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Fixed
+
+- AI popup usage cards: the token and message counts no longer spill out of
+  their cards; each gets its own line and the cards grow to fit.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
