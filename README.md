@@ -14,14 +14,14 @@
 
 Built with [Quickshell](https://quickshell.org) and Qt 6.
 
-![neoshell: the glass bar, the launcher filtering apps, the network and audio popups, and the monitor-profile switcher](docs/demo/neoshell.gif)
+![neoshell: the launcher, then the bar popups - calendar, process monitor, AI quotas, Tailscale, Proton VPN, network, Bluetooth, audio - and the monitor-profile switcher, each held for a moment](docs/demo/recording.gif)
 
 </div>
 
 > [!NOTE]
 > A personal project, built against niri 26.04 / quickshell 0.3.2 on Arch (Qt 6.12), also
 > running on umbriel. Lock, idle, polkit, notifications, clipboard and wallpaper modules ship
-> **disabled** by default: they conflict with another shell owning those services (DMS).
+> **disabled** by default.
 > The greeter is not installed by default.
 
 ## Why neoshell
