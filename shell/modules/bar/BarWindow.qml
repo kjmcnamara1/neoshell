@@ -28,6 +28,38 @@ GlassWindow {
     property real wheelY: 0
     property real wheelX: 0
 
+    // Widget under the pointer (see BarWidget's hover handler) and whether it
+    // has been hovered long enough for its name tooltip to show.
+    property var tipWidget: null
+    property bool tipReady: false
+
+    function tip(w: var, on: bool): void {
+        if (on) {
+            tipWidget = w;
+            tipReady = false;
+            tipTimer.restart();
+        } else if (tipWidget === w) {
+            tipWidget = null;
+            tipReady = false;
+            tipTimer.stop();
+        }
+    }
+
+    Timer {
+        id: tipTimer
+
+        interval: 400
+        onTriggered: win.tipReady = true
+    }
+
+    readonly property real tipX: {
+        const w = tipWidget;
+        if (!w)
+            return 8;
+        const x = w.mapToItem(null, 0, 0).x + w.width / 2 - tipPanel.width / 2;
+        return Math.max(8, Math.min(width - tipPanel.width - 8, x));
+    }
+
     // Wheel anywhere on the bar, one step per 120 units (a notch; touchpads
     // add up): up/down = this screen's workspace above/below, sideways or
     // Shift+wheel = column focus left/right.
@@ -388,6 +420,44 @@ GlassWindow {
                         }
                     ])
                 }
+            }
+        }
+    }
+
+    // Name of the hovered widget, just under the bar. Click-through and
+    // never takes the keyboard; hidden while a popup is open.
+    GlassWindow {
+        id: tipWin
+
+        module: "bar-tooltip"
+        glass: tipPanel
+        screen: win.modelData
+        visible: win.visible && win.tipWidget !== null && win.tipReady && !win.popupWidget && win.tipWidget.shown && win.tipWidget.revealed
+        anchors.top: true
+        anchors.left: true
+        // The linter cannot resolve Quickshell's Margins value type across modules.
+        margins.left: win.tipX // qmllint disable missing-property
+        margins.top: win.barHeight + 6 // qmllint disable missing-property
+        implicitWidth: tipPanel.width
+        implicitHeight: tipPanel.height
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {} // click-through
+
+        GlassPanel {
+            id: tipPanel
+
+            padding: Theme.s(8)
+            radius: Theme.s(6)
+            width: tipText.implicitWidth + 2 * padding
+            height: tipText.implicitHeight + 2 * padding
+
+            PopupText {
+                id: tipText
+
+                anchors.centerIn: parent
+                text: win.tipWidget ? win.tipWidget.label : ""
             }
         }
     }

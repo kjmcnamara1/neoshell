@@ -6,6 +6,12 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Added
+
+- Hovering a bar widget shows a small rounded-rectangle label under the bar
+  with the widget's name (e.g. "Memory" over `mem`, "Caps Lock" over
+  `capslock`).
+
 ### Fixed
 
 - AI popup usage cards: the token and message counts no longer spill out of

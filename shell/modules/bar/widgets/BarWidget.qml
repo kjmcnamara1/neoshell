@@ -2,6 +2,8 @@ import QtQuick
 import qs.theme
 
 // Base of every bar widget: padding, hover/open highlight, pointer cursor, mouse.
+// Hover also reports the widget to the bar, which shows `label` (the widget's
+// name, from its [bar] id) in a small tooltip under the bar.
 // A widget with a `popup` opens it on click; otherwise click emits `triggered`.
 // `idle` widgets (the indicators left of the clock) take no space until the
 // pointer is over their group, then slide in drawn in `tint` (muted), so the
@@ -21,6 +23,37 @@ Item {
     readonly property real fullWidth: row.implicitWidth + Theme.s(16)
     readonly property bool open: bar !== null && bar.popupWidget === root
     readonly property color tint: idle ? Theme.muted : Theme.fg
+    // Display name for the hover tooltip, derived from the [bar] id.
+    readonly property string label: {
+        const names = {
+            ai: "AI",
+            audio: "Audio",
+            battery: "Battery",
+            bluetooth: "Bluetooth",
+            camera: "Camera",
+            capslock: "Caps Lock",
+            clock: "Clock",
+            cpu: "CPU",
+            idle: "Idle",
+            logo: "Logo",
+            media: "Media",
+            mem: "Memory",
+            mic: "Microphone",
+            network: "Network",
+            nightlight: "Night Light",
+            notifications: "Notifications",
+            shortcuts: "Keyboard shortcuts",
+            tailscale: "Tailscale",
+            title: "Window title",
+            tray: "Tray",
+            updates: "Updates",
+            vpn: "VPN",
+            weather: "Weather",
+            windows: "Windows",
+            workspaces: "Workspaces"
+        };
+        return names[widgetId] ?? widgetId.charAt(0).toUpperCase() + widgetId.slice(1);
+    }
     readonly property alias hovered: mouse.containsMouse
     default property alias content: row.data
     property alias spacing: row.spacing
@@ -93,6 +126,15 @@ Item {
                 root.scrolled(s);
             }
         }
+    }
+
+    // HoverHandler (not mouse.containsMouse) so hovering a sub-item with its
+    // own MouseArea (workspace pills, tray icons, …) still counts.
+    HoverHandler {
+        id: hover
+
+        onHoveredChanged: if (root.bar)
+            root.bar.tip(root, hovered);
     }
 
     Row {
