@@ -21,6 +21,8 @@ Scope {
     property string kind: "volume" // "volume" | "mic" | "brightness" | "capslock" | "shortcuts" | "profile"
     // Icon-only kinds (capslock, shortcuts): a circle, no bar or percentage.
     readonly property bool iconOnly: kind === "capslock" || kind === "shortcuts"
+    readonly property string glyphFont: kind === "capslock" ? CapsLock.iconFont : Theme.fontFamily
+    readonly property int glyphSize: kind === "capslock" && CapsLock.glyph === "" ? 24 : 20 // Material Symbols' 24 px grid
     property string label: "" // profile: the monitor profile just applied
     property real value: 0 // 0..1 (volume may exceed 1)
     property bool muted: false
@@ -237,16 +239,23 @@ Scope {
                     id: row
 
                     anchors.centerIn: parent
+                    // Centre icon-only glyphs on their ink, not their advance
+                    // box: side bearings are asymmetric (the keyboard icon's
+                    // ink is wider than its advance and starts at its left).
+                    anchors.horizontalCenterOffset: root.iconOnly ? glyphMetrics.advanceWidth / 2 - glyphMetrics.boundingRect.x - glyphMetrics.boundingRect.width / 2 : 0
+                    anchors.verticalCenterOffset: root.iconOnly ? glyph.height / 2 - (glyphFontMetrics.ascent + glyphMetrics.boundingRect.y + glyphMetrics.boundingRect.height / 2) : 0
                     spacing: 12
 
                     Text {
+                        id: glyph
+
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(22, implicitWidth)
                         horizontalAlignment: Text.AlignHCenter
                         text: root.glyph()
                         color: root.muted ? Theme.muted : Theme.fg
-                        font.family: root.kind === "capslock" ? CapsLock.iconFont : Theme.fontFamily
-                        font.pixelSize: root.kind === "capslock" && CapsLock.glyph === "" ? 24 : 20 // Material Symbols' 24 px grid
+                        font.family: root.glyphFont
+                        font.pixelSize: root.glyphSize
                     }
 
                     Text {
@@ -284,6 +293,21 @@ Scope {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize
                     }
+                }
+
+                TextMetrics {
+                    id: glyphMetrics
+
+                    font.family: root.glyphFont
+                    font.pixelSize: root.glyphSize
+                    text: root.glyph()
+                }
+
+                FontMetrics {
+                    id: glyphFontMetrics
+
+                    font.family: root.glyphFont
+                    font.pixelSize: root.glyphSize
                 }
             }
         }

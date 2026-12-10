@@ -22,6 +22,8 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 - AI popup usage cards: the token and message counts no longer spill out of
   their cards; each gets its own line and the cards grow to fit.
+- Keyboard-shortcuts OSD icon sat right of centre in its pill (asymmetric
+  glyph side bearings); icon-only OSDs now centre on the glyph's ink.
 
 ## [0.3.0] - 2026-12-09
 
