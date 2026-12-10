@@ -31,6 +31,10 @@ Singleton {
     // focused window's key binds are being forwarded to it instead.
     property var shortcutsMap: ({})
     readonly property bool shortcutsInhibited: S.inhibited(shortcutsMap, focusedWindow ? focusedWindow.id : null)
+
+    // Fires from toggleShortcutsInhibit() only (not on focus changes), so the
+    // OSD does not pop up when alt-tabbing between windows.
+    signal shortcutsToggled(on: bool)
     property int failures: 0
     // JSON lines waiting for the action socket to connect.
     property var queue: []
@@ -148,8 +152,10 @@ Singleton {
     }
 
     function toggleShortcutsInhibit(): void {
-        if (focusedWindow)
+        if (focusedWindow) {
             shortcutsMap = S.toggled(shortcutsMap, focusedWindow.id);
+            shortcutsToggled(shortcutsInhibited);
+        }
     }
 
     onWindowsChanged: shortcutsMap = S.pruned(shortcutsMap, windows)

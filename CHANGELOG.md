@@ -12,6 +12,12 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   with the widget's name (e.g. "Memory" over `mem`, "Caps Lock" over
   `capslock`).
 
+### Changed
+
+- Bar `shortcuts` indicator now follows `capslock`: hidden unless active (no
+  longer shown muted in the hover-revealed group), lit in the theme's
+  `accent2` colour, with an OSD flash when toggled.
+
 ### Fixed
 
 - AI popup usage cards: the token and message counts no longer spill out of

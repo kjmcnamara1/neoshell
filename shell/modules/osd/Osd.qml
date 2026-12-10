@@ -10,14 +10,17 @@ import qs.theme
 import qs.components
 import qs.services
 
-// Volume / mic / brightness / Caps Lock / monitor-profile on-screen display, bottom centre of the focused
-// output. It reacts to service change signals, so changes made by any program
-// (wpctl, pavucontrol, ...) show it too.
+// Volume / mic / brightness / Caps Lock / keyboard shortcuts / monitor-profile
+// on-screen display, bottom centre of the focused output. It reacts to service
+// change signals, so changes made by any program (wpctl, pavucontrol, ...)
+// show it too.
 // nsh osd show <volume|mic|brightness> <0..1>
 Scope {
     id: root
 
-    property string kind: "volume" // "volume" | "mic" | "brightness" | "capslock" | "profile"
+    property string kind: "volume" // "volume" | "mic" | "brightness" | "capslock" | "shortcuts" | "profile"
+    // Icon-only kinds (capslock, shortcuts): a circle, no bar or percentage.
+    readonly property bool iconOnly: kind === "capslock" || kind === "shortcuts"
     property string label: "" // profile: the monitor profile just applied
     property real value: 0 // 0..1 (volume may exceed 1)
     property bool muted: false
@@ -72,6 +75,8 @@ Scope {
     function glyph(): string {
         if (kind === "capslock")
             return CapsLock.icon;
+        if (kind === "shortcuts")
+            return String.fromCodePoint(0xF030C); // keyboard
         if (kind === "brightness")
             return String.fromCodePoint(0xF00E0); // nf-md-brightness_7
         if (kind === "profile")
@@ -154,6 +159,14 @@ Scope {
         }
     }
 
+    Connections {
+        target: Compositor
+
+        function onShortcutsToggled(on: bool) {
+            root.show("shortcuts", on ? 1 : 0, !on);
+        }
+    }
+
     Timer {
         id: hideTimer
 
@@ -209,7 +222,7 @@ Scope {
             GlassPanel {
                 id: pill
 
-                width: root.kind === "capslock" ? height : row.implicitWidth + 2 * 18
+                width: root.iconOnly ? height : row.implicitWidth + 2 * 18
                 height: 44
                 radius: height / 2
                 opacity: root.shown ? 1 : 0
@@ -246,7 +259,7 @@ Scope {
                     }
 
                     Rectangle {
-                        visible: root.kind !== "capslock" && root.kind !== "profile"
+                        visible: !root.iconOnly && root.kind !== "profile"
                         anchors.verticalCenter: parent.verticalCenter
                         width: 180
                         height: 6
@@ -263,7 +276,7 @@ Scope {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: root.kind !== "capslock" && root.kind !== "profile"
+                        visible: !root.iconOnly && root.kind !== "profile"
                         width: 40
                         horizontalAlignment: Text.AlignRight
                         text: Math.round(root.value * 100) + "%"
