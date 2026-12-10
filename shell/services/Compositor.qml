@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "niri.js" as N
 import "umbriel.js" as U
+import "shortcuts.js" as S
 
 // Compositor state, from niri (`niri msg --json event-stream`, niri.js) when
 // $NIRI_SOCKET is set, else from umbriel (`umbriel subscribe`, umbriel.js,
@@ -24,6 +25,12 @@ Singleton {
     // Active keyboard layout name ("English (US)"), "" until it is reported.
     readonly property string keyboardLayout: N.currentLayout(state)
     readonly property bool overviewOpen: state.overviewOpen
+    // Manual shortcuts passthrough, mirrored per window (services/shortcuts.js):
+    // the compositor toggles on the escape-hatch press, the bind's release
+    // spawns `nsh shortcuts toggleInhibit` to flip this. True while the
+    // focused window's key binds are being forwarded to it instead.
+    property var shortcutsMap: ({})
+    readonly property bool shortcutsInhibited: S.inhibited(shortcutsMap, focusedWindow ? focusedWindow.id : null)
     property int failures: 0
     // JSON lines waiting for the action socket to connect.
     property var queue: []
@@ -138,6 +145,24 @@ Singleton {
         const next = umbriel ? U.reduce(state, ev) : N.reduce(state, ev);
         if (next !== state)
             state = next;
+    }
+
+    function toggleShortcutsInhibit(): void {
+        if (focusedWindow)
+            shortcutsMap = S.toggled(shortcutsMap, focusedWindow.id);
+    }
+
+    onWindowsChanged: shortcutsMap = S.pruned(shortcutsMap, windows)
+
+    IpcHandler {
+        target: "shortcuts"
+
+        function toggleInhibit(): void {
+            root.toggleShortcutsInhibit();
+        }
+        function status(): string {
+            return root.shortcutsInhibited ? "inhibited" : "not inhibited";
+        }
     }
 
     Process {

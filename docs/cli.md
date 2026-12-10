@@ -10,18 +10,18 @@ everything else to the running shell as `qs ipc call <target> <function> [args]`
 
 ## Local subcommands
 
-| Command                           | What it does                                                                                                |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `nsh help`                        | Usage.                                                                                                      |
-| `nsh ipc show`                    | Every IPC target and function of the running shell, with types.                                             |
-| `nsh config check`                | Validate `~/.config/neoshell/config.toml` against `shell/config/defaults.toml`.                             |
-| `nsh config edit`                 | Open it in `$EDITOR` (created with a header if missing).                                                    |
-| `nsh config path`                 | Print its path.                                                                                             |
-| `nsh doctor`                      | Required, compositor and optional packages (`deps_table`), config, and DMS conflicts.                       |
+| Command                                                       | What it does                                                                                                                              |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `nsh help`                                                    | Usage.                                                                                                                                    |
+| `nsh ipc show`                                                | Every IPC target and function of the running shell, with types.                                                                           |
+| `nsh config check`                                            | Validate `~/.config/neoshell/config.toml` against `shell/config/defaults.toml`.                                                           |
+| `nsh config edit`                                             | Open it in `$EDITOR` (created with a header if missing).                                                                                  |
+| `nsh config path`                                             | Print its path.                                                                                                                           |
+| `nsh doctor`                                                  | Required, compositor and optional packages (`deps_table`), config, and DMS conflicts.                                                     |
 | `nsh greeter install [niri\|umbriel] [--dry-run\|--rollback]` | Run `greeter/install.sh` with sudo: greetd command, greeter compositor config, `/etc/pam.d/neoshell`. Defaults to umbriel when installed. |
-| `nsh greeter sync [--dir DIR]`    | Copy theme, wallpaper, keys and fonts where the greeter (user `greeter`) can read them.                     |
-| `nsh install user [--dry-run]`    | Write `~/.config/systemd/user/neoshell.service` for this checkout (not enabled). The package ships its own. |
-| `nsh <target> <function> [args…]` | Call the running shell (below). Exits non-zero when it is not running.                                      |
+| `nsh greeter sync [--dir DIR]`                                | Copy theme, wallpaper, keys and fonts where the greeter (user `greeter`) can read them.                                                   |
+| `nsh install user [--dry-run]`                                | Write `~/.config/systemd/user/neoshell.service` for this checkout (not enabled). The package ships its own.                               |
+| `nsh <target> <function> [args…]`                             | Call the running shell (below). Exits non-zero when it is not running.                                                                    |
 
 ## IPC targets
 
@@ -122,14 +122,16 @@ The widget has to be in the focused output's bar, or the call returns an error.
 
 ### idle · lock · polkit
 
-| Call                                        |                                                              |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| `nsh idle inhibit <bool>` / `toggleInhibit` | Keep the screen awake (the bar's coffee cup).                |
-| `nsh idle status` →                         | Stage, inhibitors.                                           |
-| `nsh lock lock` →                           | Lock now (refuses, with a notification, without PAM config). |
-| `nsh lock isLocked` →                       | `true` / `false`.                                            |
-| `nsh polkit mock` →                         | Open a fake request (mock mode only; password `test`).       |
-| `nsh polkit isOpen` → / `state` →           | Agent state.                                                 |
+| Call                                        |                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `nsh idle inhibit <bool>` / `toggleInhibit` | Keep the screen awake (the bar's coffee cup).                              |
+| `nsh idle status` →                         | Stage, inhibitors.                                                         |
+| `nsh shortcuts toggleInhibit`               | Mirror the compositor's shortcuts passthrough toggle (the bar's keyboard). |
+| `nsh shortcuts status` →                    | `inhibited` / `not inhibited` for the focused window.                      |
+| `nsh lock lock` →                           | Lock now (refuses, with a notification, without PAM config).               |
+| `nsh lock isLocked` →                       | `true` / `false`.                                                          |
+| `nsh polkit mock` →                         | Open a fake request (mock mode only; password `test`).                     |
+| `nsh polkit isOpen` → / `state` →           | Agent state.                                                               |
 
 ### privacy
 

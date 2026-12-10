@@ -6,6 +6,13 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Added
+
+- Bar `shortcuts` indicator: a keyboard lights up while the compositor's manual
+  keyboard-shortcuts passthrough is on for the focused window (umbriel
+  `shortcuts-inhibit-toggle` on Mod+Escape, spawned `nsh shortcuts toggleInhibit`
+  on release — neither compositor reports the state over IPC, so this mirrors it).
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

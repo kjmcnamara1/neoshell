@@ -109,11 +109,12 @@ logo = "\uf303"
 # Widget ids per section, in order. The center section always sits at the
 # exact middle; centerLeft/centerRight hug it. Available: logo, workspaces,
 # title, clock (opens the calendar), weather, media, updates, mic, camera, idle,
-# capslock, notifications, nightlight, windows (app icons of this screen's windows), tray, ai, cpu, mem, network, bluetooth,
-# tailscale, vpn, battery, audio, power.
+# shortcuts (keyboard shortcuts inhibited), capslock, notifications, nightlight,
+# windows (app icons of this screen's windows), tray, ai, cpu, mem, network,
+# bluetooth, tailscale, vpn, battery, audio, power.
 # Widgets in centerLeft are hidden until hovered (muted) unless active.
 left = ["logo", "workspaces", "title"]
-centerLeft = ["capslock", "mic", "camera", "idle", "notifications", "nightlight"]
+centerLeft = ["capslock", "mic", "camera", "idle", "shortcuts", "notifications", "nightlight"]
 center = ["clock"]
 centerRight = ["weather", "updates", "media"]
 right = ["windows", "tray", "cpu", "mem", "ai", "tailscale", "vpn", "network", "bluetooth", "audio", "battery"]

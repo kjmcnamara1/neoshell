@@ -24,9 +24,10 @@ import qs.modules.polkit
 ShellRoot {
     // Singletons are created on first use; these own IPC targets (audio,
     // brightness, location, weather, ai, clipboard, wallpaper, theme, gamma,
-    // outputs, notifications, idle, privacy, updates, tailscale, vpn, reminders), so create them even when no module uses them.
+    // outputs, notifications, idle, privacy, updates, tailscale, vpn, reminders,
+    // shortcuts), so create them even when no module uses them.
     // MediaStreams has no IPC; it must run to learn player/stream pairs before the media popup opens.
-    readonly property var services: [Audio, MediaStreams, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs, Idle, Privacy, Updates, Tailscale, Vpn, Reminders, PowerAuto]
+    readonly property var services: [Audio, MediaStreams, Brightness, Location, Weather, Ai, Clipboard, Wallpaper, Theming, Gamma, Outputs, Notifs, Idle, Privacy, Updates, Tailscale, Vpn, Reminders, PowerAuto, Compositor]
 
     ShellIpc {}
 
