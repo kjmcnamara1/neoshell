@@ -177,6 +177,79 @@ TestCase {
         compare(W.tone(95, true), "storm");
     }
 
+    function test_parts() {
+        compare(W.parts(0, true), {
+            back: "sun",
+            cloud: "",
+            precip: ""
+        });
+        compare(W.parts(0, false), {
+            back: "moon",
+            cloud: "",
+            precip: ""
+        });
+        compare(W.parts(2, true), {
+            back: "sun",
+            cloud: "single",
+            precip: ""
+        });
+        compare(W.parts(3, true), {
+            back: "",
+            cloud: "double",
+            precip: ""
+        });
+        compare(W.parts(45, false), {
+            back: "moon",
+            cloud: "",
+            precip: "fog"
+        });
+        compare(W.parts(53, true), {
+            back: "",
+            cloud: "single",
+            precip: "drizzle"
+        });
+        compare(W.parts(66, true), {
+            back: "",
+            cloud: "single",
+            precip: "sleet"
+        });
+        compare(W.parts(61, true), {
+            back: "",
+            cloud: "single",
+            precip: "rain"
+        });
+        compare(W.parts(75, true), {
+            back: "",
+            cloud: "single",
+            precip: "snow"
+        });
+        compare(W.parts(80, true), {
+            back: "sun",
+            cloud: "single",
+            precip: "rain"
+        });
+        compare(W.parts(85, false), {
+            back: "moon",
+            cloud: "single",
+            precip: "snow"
+        });
+        compare(W.parts(95, true), {
+            back: "",
+            cloud: "single",
+            precip: "storm"
+        });
+        compare(W.parts(99, true), {
+            back: "",
+            cloud: "single",
+            precip: "hail"
+        });
+        compare(W.parts(42, true), {
+            back: "",
+            cloud: "single",
+            precip: ""
+        });
+    }
+
     function test_compass_smooth() {
         compare(W.compass(0), "N");
         compare(W.compass(359), "N");
@@ -260,5 +333,20 @@ TestCase {
         compare([shifted.getHours(), shifted.getMinutes()], [13, 0]);
         compare(W.atOffset(d, null), d);
         compare(W.atOffset(d, -5 * 3600).getHours(), 7);
+    }
+
+    function test_moonPhase() {
+        const cases = [["2026-01-03", "\uE39B", "Full moon"], ["2026-01-18", "\uE38D", "New moon"], ["2026-12-09", "\uE38D", "New moon"], ["2026-12-11", "\uE38F", "Waxing crescent"], ["2026-12-24", "\uE39B", "Full moon"], ["2026-12-31", "\uE3A2", "Last quarter"]];
+        for (const c of cases) {
+            const m = W.moonPhase(c[0]);
+            verify(m !== null, c[0]);
+            compare(m.glyph, c[1], c[0]);
+            compare(m.name, c[2], c[0]);
+            verify(m.phase >= 0 && m.phase < 1, c[0]);
+        }
+        compare(W.moonPhase("1999-12-22").name, "Full moon");
+        compare(W.moonPhase(""), null);
+        compare(W.moonPhase("not-a-date"), null);
+        compare(W.moonPhase(null), null);
     }
 }

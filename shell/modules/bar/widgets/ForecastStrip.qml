@@ -6,9 +6,10 @@ import qs.theme
 import "../../../services/weather.js" as W
 
 // One horizontal forecast row: per column a label, a coloured weather glyph,
-// the temperature(s) and the rain chance, over a smoothed temperature curve
-// (two curves, max and min, when `low` is set). `items` are Weather.hourly or
-// Weather.daily entries; `label(item)` and `high(item)` / `low(item)` read them.
+// the temperature(s) and the rain chance (plus optional moon phase glyph), over
+// a smoothed temperature curve (two curves, max and min, when `low` is set).
+// `items` are Weather.hourly or Weather.daily entries; `label(item)`,
+// `high(item)`, `low(item)` and `moon(item)` read them.
 // `selected` (column, -1 none) is shaded primary, `nowIndex` (the current
 // hour/day's column, -1 when scrolled away) faintly. Click → picked(i),
 // wheel → shifted(±1).
@@ -20,6 +21,7 @@ Item {
     property var high: it => it.temp
     property var low: null
     property var isDay: it => true
+    property var moon: null
     property int selected: -1
     property int nowIndex: -1
 
@@ -44,6 +46,10 @@ Item {
 
     function yOf(v: real): real {
         return graphTop + graphH - (v - range.lo) / range.span * graphH;
+    }
+
+    function precipColor(p: int): color {
+        return p > 75 ? "#F87171" : p > 50 ? "#FB923C" : p > 25 ? "#FACC15" : Theme.fg;
     }
 
     implicitHeight: graphTop + graphH + Theme.s(44)
@@ -163,12 +169,12 @@ Item {
                 size: -1
             }
 
-            PopupText {
+            WeatherIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Theme.s(18)
-                text: Weather.icon(col.modelData.code, root.isDay(col.modelData))
-                color: Weather.color(col.modelData.code, root.isDay(col.modelData))
-                size: 8
+                code: col.modelData.code
+                isDay: root.isDay(col.modelData)
+                size: Theme.fontSize + 10
             }
 
             // temperature labels sit just above their curve points
@@ -189,13 +195,37 @@ Item {
                 size: -2
             }
 
-            PopupText {
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                visible: col.modelData.precipProb > 0
-                text: "\u{F058C} " + col.modelData.precipProb + "%" // water
-                color: Theme.info
-                size: -2
+                anchors.bottomMargin: Theme.s(4)
+                spacing: Theme.s(6)
+
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: col.modelData.precipProb > 0
+                    spacing: Theme.s(2)
+
+                    PopupText {
+                        text: "\u{F058C}" // water
+                        color: Weather.tones.rain
+                        size: -2
+                    }
+
+                    PopupText {
+                        text: col.modelData.precipProb + "%"
+                        color: root.precipColor(col.modelData.precipProb)
+                        size: -2
+                    }
+                }
+
+                PopupText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: root.moon !== null && text !== ""
+                    text: root.moon ? root.moon(col.modelData) : ""
+                    color: "#FFFFFF"
+                    size: 2
+                }
             }
         }
     }

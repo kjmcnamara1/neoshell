@@ -28,6 +28,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   if up, else the packaged (`/usr/share/neoshell`) or dev-checkout
   (`~/Projects/neoshell`) one — so one `nsh` on PATH works under either.
   `NEOSHELL_SHELL` still pins the target.
+- Weather popup daily forecast boxes now show the moon phase glyph (and include
+  the phase name when copying a day); precipitation chances are colour-coded by
+  severity, and weather icons render multi-colour layers (yellow sun, gray
+  clouds, blue rain).
 
 ### Changed
 

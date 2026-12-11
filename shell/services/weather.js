@@ -239,6 +239,36 @@ function tone(code, isDay) {
     return "cloud";
 }
 
+// WMO code -> { back, cloud, precip } element layers for multi-colour icons.
+function parts(code, isDay) {
+    const sky = isDay ? "sun" : "moon";
+    if (code === 0)
+        return { back: sky, cloud: "", precip: "" };
+    if (code === 1 || code === 2)
+        return { back: sky, cloud: "single", precip: "" };
+    if (code === 3)
+        return { back: "", cloud: "double", precip: "" };
+    if (code === 45 || code === 48)
+        return { back: sky, cloud: "", precip: "fog" };
+    if (code === 51 || code === 53 || code === 55)
+        return { back: "", cloud: "single", precip: "drizzle" };
+    if (code === 56 || code === 57 || code === 66 || code === 67)
+        return { back: "", cloud: "single", precip: "sleet" };
+    if (code === 61 || code === 63 || code === 65)
+        return { back: "", cloud: "single", precip: "rain" };
+    if ((code >= 71 && code <= 77))
+        return { back: "", cloud: "single", precip: "snow" };
+    if (code === 80 || code === 81 || code === 82)
+        return { back: sky, cloud: "single", precip: "rain" };
+    if (code === 85 || code === 86)
+        return { back: sky, cloud: "single", precip: "snow" };
+    if (code === 95)
+        return { back: "", cloud: "single", precip: "storm" };
+    if (code === 96 || code === 99)
+        return { back: "", cloud: "single", precip: "hail" };
+    return { back: "", cloud: "single", precip: "" };
+}
+
 // Degrees -> 8-point compass name.
 function compass(deg) {
     if (isNaN(deg))
@@ -290,4 +320,26 @@ function atOffset(date, offset) {
     if (offset === null || offset === undefined || isNaN(offset))
         return date;
     return new Date(date.getTime() + (offset + date.getTimezoneOffset() * 60) * 1000);
+}
+
+const moonNames = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+
+// Lunar phase for a "YYYY-MM-DD" date at UTC noon -> { phase, glyph, name } or null.
+// `phase` is in [0, 1); `glyph` is a 28-step Weather Icons moon glyph (U+E38D..U+E3A8).
+function moonPhase(dateStr) {
+    if (typeof dateStr !== "string")
+        return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (!m)
+        return null;
+    const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], 12, 0, 0);
+    const epochMs = 947182440000; // 2000-01-06 18:14 UTC (New Moon)
+    const synodicMs = 29.530588853 * 86400000;
+    const phase = ((((ms - epochMs) % synodicMs) + synodicMs) % synodicMs) / synodicMs;
+    const step = Math.round(phase * 28) % 28;
+    return {
+        phase: phase,
+        glyph: String.fromCodePoint(0xE38D + step),
+        name: moonNames[Math.round(phase * 8) % 8]
+    };
 }

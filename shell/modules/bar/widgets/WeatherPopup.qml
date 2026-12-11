@@ -104,7 +104,9 @@ BarPopup {
         if (!it)
             return "";
         const rain = it.precipProb > 0 ? ", rain " + it.precipProb + "%" : "";
-        return selSec === "hourly" ? day(it.time.slice(0, 10)) + " " + it.time.slice(11, 16) + ": " + Math.round(it.temp) + deg + ", " + Weather.describe(it.code) + rain : day(it.date) + " " + it.date + ": " + Math.round(it.max) + "° / " + Math.round(it.min) + deg + ", " + Weather.describe(it.code) + rain;
+        const m = selSec === "daily" ? W.moonPhase(it.date) : null;
+        const moon = m ? ", " + m.name : "";
+        return selSec === "hourly" ? day(it.time.slice(0, 10)) + " " + it.time.slice(11, 16) + ": " + Math.round(it.temp) + deg + ", " + Weather.describe(it.code) + rain : day(it.date) + " " + it.date + ": " + Math.round(it.max) + "° / " + Math.round(it.min) + deg + ", " + Weather.describe(it.code) + rain + moon;
     }
 
     function copySelected(): void {
@@ -290,11 +292,12 @@ BarPopup {
                 anchors.centerIn: parent
                 spacing: Theme.s(14)
 
-                PopupText {
+                WeatherIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Weather.ready ? Weather.icon(root.c.code, root.c.isDay) : ""
-                    color: Weather.ready ? Weather.color(root.c.code, root.c.isDay) : Theme.fg
-                    size: 68
+                    visible: Weather.ready
+                    code: Weather.ready ? root.c.code : 0
+                    isDay: Weather.ready ? root.c.isDay : true
+                    size: Theme.s(76)
                 }
 
                 Column {
@@ -447,6 +450,10 @@ BarPopup {
         label: it => root.day(it.date)
         high: it => it.max
         low: it => it.min
+        moon: it => {
+            const m = W.moonPhase(it.date);
+            return m ? m.glyph : "";
+        }
         nowIndex: -root.dayOff
         selected: root.selSec === "daily" ? root.selCol : -1
         onPicked: i => {

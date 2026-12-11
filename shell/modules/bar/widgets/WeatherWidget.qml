@@ -1,7 +1,8 @@
 import QtQuick
 import qs.services
+import qs.theme
 
-// Current conditions: coloured glyph + temperature; click opens the forecast.
+// Current conditions: multi-colour icon + temperature; click opens the forecast.
 BarWidget {
     id: root
 
@@ -11,10 +12,12 @@ BarWidget {
         WeatherPopup {}
     }
 
-    BarText {
-        glyph: true
-        text: Weather.ready ? Weather.icon(Weather.current.code, Weather.current.isDay) : ""
-        color: Weather.ready ? Weather.color(Weather.current.code, Weather.current.isDay) : root.tint
+    WeatherIcon {
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        visible: Weather.ready
+        code: Weather.ready ? Weather.current.code : 0
+        isDay: Weather.ready ? Weather.current.isDay : true
+        size: Theme.fontSize + 4
     }
 
     BarText {
