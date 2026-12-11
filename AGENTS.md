@@ -34,7 +34,7 @@ Targets niri 26.04, quickshell 0.3.2, Qt 6.12 (Arch). Built: M0–M15 (cutover d
 ## Gotchas
 
 - Packaging: `packaging/aur/neoshell/PKGBUILD` copies the tree to `/usr/share/neoshell` (with `/usr/bin/nsh` and `packaging/neoshell.service`). Release with `mise run release x.y.z`. The tag's GitHub release runs `.github/workflows/aur.yml`, which pushes the PKGBUILD to the AUR. A new runtime binary goes in `deps_table` (`bin/nsh`, which `nsh doctor` reads) and in the PKGBUILD's depends/optdepends (`tests/test_packaging.py` checks they match). Only packages whose absence breaks the shell are `depends`.
-- The owner's session runs the packaged shell (`dev.mise.neoshell.service`, from their mise dotfiles). `mise run run` from this checkout starts a second instance, so stop the service first (`systemctl --user stop dev.mise.neoshell`) and start it again afterwards.
+- The owner's session runs the packaged shell (`dev.mise.neoshell.service`, from their mise dotfiles). `mise run run` from this checkout starts a second instance, so stop the service first and start it again afterwards — or use `mise run live:dev` / `mise run live:system` to swap the two.
 - New or changed IPC functions and `nsh` subcommands go in `docs/cli.md` (`tests/test_docs_cli.py` checks every IPC function is there).
 - `IpcHandler` functions need typed args **and** return type (`string int bool real color void`), or they silently don't register. Check with `nsh ipc show`.
 - Calling qs directly, put `--` before the target (`qs -p … ipc call -- osd show …`), or a function named `show` is parsed as `ipc show`. `bin/nsh` already does this.

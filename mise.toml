@@ -53,6 +53,25 @@ run = "helpers/nsh-greeter sync --dir dev/state/greeter/sync && vblank_mode=0 de
 description = "Tail the running shell's log"
 run = 'qs -p "$QS_CONFIG_PATH" log -t 200'
 
+[tasks."live:dev"]
+description = "Swap the packaged shell service for this checkout (detached) in the live session; undo with live:system"
+run = '''
+set -eu
+systemctl --user stop dev.mise.neoshell.service || true
+qs -p "$QS_CONFIG_PATH" kill || true
+sleep 1
+qs -p "$QS_CONFIG_PATH" -d -n
+'''
+
+[tasks."live:system"]
+description = "Stop the dev shell and restart the packaged shell service"
+run = '''
+set -eu
+qs -p "$QS_CONFIG_PATH" kill || true
+sleep 1
+systemctl --user start dev.mise.neoshell.service
+'''
+
 [tasks.lint]
 description = "qmllint + shellcheck + ruff (scripts picked by shebang)"
 run = '''
