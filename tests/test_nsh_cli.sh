@@ -61,7 +61,12 @@ contains "unit runs by real path" "qs -p $repo/shell/shell.qml -n"
 contains "unit runs qs directly" "ExecStart=/usr/bin/qs -p"
 contains "unit part of session" "PartOf=graphical-session.target"
 
-check "unknown subcommand with no shell running fails" 1 env NEOSHELL_SHELL="$tmp/none/shell.qml" "$nsh" nosuchtarget fn
+# No display at all (and none from systemd --user): qs must not reach the live
+# session's shell, which it would for a missing -p path.
+mkdir -p "$tmp/nodisplay"
+printf '#!/bin/sh\n' >"$tmp/nodisplay/systemctl"
+chmod +x "$tmp/nodisplay/systemctl"
+check "unknown subcommand with no shell running fails" 1 env -u WAYLAND_DISPLAY PATH="$tmp/nodisplay:$PATH" XDG_RUNTIME_DIR="$tmp/nodisplay" NEOSHELL_SHELL="$tmp/none/shell.qml" "$nsh" nosuchtarget fn
 
 # Passthrough to a running shell, with a stub qs that records its argv and
 # reports an instance only for the -p path in $FAKE_RUNNING (`qs -p PATH list`).

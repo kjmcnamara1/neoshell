@@ -30,6 +30,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Fixed
 
+- `nsh` said "neoshell is not running" in terminals started outside the
+  graphical session (tmux, tuios): it now takes `WAYLAND_DISPLAY` from
+  `systemd --user` when its own is missing or stale. `mise run live:dev` does
+  the same, so it no longer crashes there falling back to X11.
 - AI popup usage cards: the token and message counts no longer spill out of
   their cards; each gets its own line and the cards grow to fit.
 - Keyboard-shortcuts OSD icon sat right of centre in its pill (asymmetric

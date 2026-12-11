@@ -57,10 +57,32 @@ run = 'qs -p "$QS_CONFIG_PATH" log -t 200'
 description = "Swap the packaged shell service for this checkout (detached) in the live session; undo with live:system"
 run = '''
 set -eu
+# Terminals started outside the session (tmux, tuios) lack the compositor's
+# env, and qs then falls back to xcb and crashes: take it from systemd --user,
+# which is where the packaged service gets it too.
+svc_env="$(systemctl --user show-environment)
+$(systemctl --user show -p Environment --value dev.mise.neoshell.service | tr ' ' '\n')"
+for var in WAYLAND_DISPLAY NIRI_SOCKET DISPLAY XDG_CURRENT_DESKTOP QS_ICON_THEME; do
+    if [ -z "$(printenv "$var" || true)" ]; then
+        val=$(printf '%s\n' "$svc_env" | sed -n "s/^$var=//p" | head -n 1)
+        [ -z "$val" ] || export "$var=$val"
+    fi
+done
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    echo "live:dev: no WAYLAND_DISPLAY here or in systemd --user; leaving the packaged shell running" >&2
+    exit 1
+fi
 systemctl --user stop dev.mise.neoshell.service || true
 qs -p "$QS_CONFIG_PATH" kill || true
 sleep 1
 qs -p "$QS_CONFIG_PATH" -d -n
+sleep 3
+if ! qs -p "$QS_CONFIG_PATH" list >/dev/null 2>&1; then
+    echo "live:dev: the dev shell did not stay up (mise run logs); restarting the packaged shell" >&2
+    systemctl --user start dev.mise.neoshell.service
+    exit 1
+fi
+echo "live:dev: dev shell running; mise run live:system to swap back"
 '''
 
 [tasks."live:system"]

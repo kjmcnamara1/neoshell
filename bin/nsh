@@ -37,6 +37,14 @@ nsh — neoshell CLI
 EOF
 }
 
+# qs only sees instances on $WAYLAND_DISPLAY. A terminal started outside the
+# session (tmux, tuios, ssh) has none or a stale one: take the session's from
+# systemd --user, where the shell service gets it too.
+if [ -z "${WAYLAND_DISPLAY:-}" ] || [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/$WAYLAND_DISPLAY" ]; then
+    session_wd=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^WAYLAND_DISPLAY=//p' || true)
+    [ -z "$session_wd" ] || export WAYLAND_DISPLAY=$session_wd
+fi
+
 running() {
     qs -p "${1:-$shell_qml}" list 2>/dev/null | grep -q '^Instance'
 }
