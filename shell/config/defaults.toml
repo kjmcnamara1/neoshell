@@ -268,7 +268,9 @@ suspend = 1200 # after dpms
 dimOpacity = 0.6 # black overlay at the end of the dim fade
 inhibitMedia = true # a playing MPRIS player inhibits idle
 # Regexes on niri window app_id (or title): any match inhibits idle.
-inhibitApps = ["^gamescope$", "^steam_app_.*", "^pyrogenesis$", "^ELDEN RING$"]
+# Proton games under XWayland may show the .exe as app_id (Elden Ring:
+# app_id "eldenring.exe", title "ELDEN RING™").
+inhibitApps = ["^gamescope$", "^steam_app_.*", "^pyrogenesis$", '^eldenring\.exe$', "^ELDEN RING"]
 
 # Polkit authentication agent (glass modal: message, action id, identity j/k,
 # password). Off by default: DMS is the registered agent now and only one agent

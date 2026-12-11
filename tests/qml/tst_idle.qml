@@ -127,6 +127,19 @@ TestCase {
                 }
             ]
         })), "app ELDEN RING");
+        // Proton under XWayland (umbriel): exe as app_id, ™ in the title.
+        const proton = Object.assign({}, base, {
+            apps: ["^eldenring\\.exe$", "^ELDEN RING"],
+            windows: [
+                {
+                    app_id: "eldenring.exe",
+                    title: "ELDEN RING™"
+                }
+            ]
+        });
+        compare(I.inhibitReason(proton), "app eldenring.exe");
+        proton.windows[0].app_id = "";
+        compare(I.inhibitReason(proton), "app ELDEN RING™");
     }
 
     function test_status() {

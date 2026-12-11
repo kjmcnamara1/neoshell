@@ -258,15 +258,15 @@ Idle stages (`nsh idle status|inhibit true|toggleInhibit`): dim → lock → dpm
 
 ## `[idle]`
 
-| Key            | Default                                                             | Description                                                                                                                               |
-| -------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `dim`          | `5`                                                                 | Seconds of idle before each stage, counted from the previous stage (0 = off). `dim` is how long before the lock the screens start to dim. |
-| `lock`         | `300`                                                               | See `dim`.                                                                                                                                |
-| `dpms`         | `300`                                                               | After lock                                                                                                                                |
-| `suspend`      | `1200`                                                              | After dpms                                                                                                                                |
-| `dimOpacity`   | `0.6`                                                               | Black overlay at the end of the dim fade                                                                                                  |
-| `inhibitMedia` | `true`                                                              | A playing MPRIS player inhibits idle                                                                                                      |
-| `inhibitApps`  | `["^gamescope$", "^steam_app_.*", "^pyrogenesis$", "^ELDEN RING$"]` | Regexes on niri window app_id (or title): any match inhibits idle.                                                                        |
+| Key            | Default                                                                                | Description                                                                                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dim`          | `5`                                                                                    | Seconds of idle before each stage, counted from the previous stage (0 = off). `dim` is how long before the lock the screens start to dim.                                             |
+| `lock`         | `300`                                                                                  | See `dim`.                                                                                                                                                                            |
+| `dpms`         | `300`                                                                                  | After lock                                                                                                                                                                            |
+| `suspend`      | `1200`                                                                                 | After dpms                                                                                                                                                                            |
+| `dimOpacity`   | `0.6`                                                                                  | Black overlay at the end of the dim fade                                                                                                                                              |
+| `inhibitMedia` | `true`                                                                                 | A playing MPRIS player inhibits idle                                                                                                                                                  |
+| `inhibitApps`  | `["^gamescope$", "^steam_app_.*", "^pyrogenesis$", '^eldenring\.exe$', "^ELDEN RING"]` | Regexes on niri window app_id (or title): any match inhibits idle. Proton games under XWayland may show the .exe as app_id (Elden Ring: app_id "eldenring.exe", title "ELDEN RING™"). |
 
 ## `[modules.polkit]`
 
