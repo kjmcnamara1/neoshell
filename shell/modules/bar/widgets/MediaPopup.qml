@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import qs.config
@@ -228,6 +229,10 @@ BarPopup {
             readonly property var sink: root.sinks.find(n => n.name === output) ?? (output === "default" ? Pipewire.defaultAudioSink : null)
             readonly property string streamName: stream ? String(stream.properties["application.name"] || stream.description || stream.name) : ""
             readonly property int row: root.rowOf(index)
+            readonly property string artUrl: {
+                const u = player ? String(player.trackArtUrl || "") : "";
+                return u.startsWith("/") ? "file://" + u : u;
+            }
 
             width: root.width
             height: col.implicitHeight + 2 * padding
@@ -245,10 +250,14 @@ BarPopup {
                 spacing: 4
 
                 Row {
+                    id: headerRow
+
                     width: parent.width
                     spacing: 10
 
                     PopupText {
+                        id: playGlyph
+
                         text: String.fromCodePoint(!card.player ? 0xF057E : card.player.isPlaying ? 0xF03E4 : 0xF040A)
                         size: 6
                         color: Theme.primary
@@ -263,7 +272,8 @@ BarPopup {
                     }
 
                     Column {
-                        width: parent.width - 40
+                        width: headerRow.width - playGlyph.width - headerRow.spacing - (artBox.visible ? artBox.width + headerRow.spacing : 0)
+                        anchors.verticalCenter: parent.verticalCenter
 
                         PopupText {
                             width: parent.width
@@ -278,6 +288,51 @@ BarPopup {
                             elide: Text.ElideRight
                             color: Theme.muted
                             size: -1
+                        }
+                    }
+
+                    Item {
+                        id: artBox
+
+                        visible: artImg.status === Image.Ready
+                        height: Theme.s(42)
+                        width: artImg.implicitWidth > artImg.implicitHeight * 1.2 ? Theme.s(68) : Theme.s(42)
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Rectangle {
+                            id: artMask
+
+                            anchors.fill: parent
+                            radius: Theme.s(6)
+                            visible: false
+                            layer.enabled: true
+                        }
+
+                        Image {
+                            id: artImg
+
+                            anchors.fill: parent
+                            source: card.artUrl
+                            sourceSize: Qt.size(160, 160)
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            visible: false
+                        }
+
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: artImg
+                            maskEnabled: true
+                            maskSource: artMask
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: artMask.radius
+                            color: "transparent"
+                            border.width: 1
+                            border.color: Qt.alpha(Theme.fg, Theme.glassBorder)
                         }
                     }
                 }

@@ -8,6 +8,7 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Added
 
+- Media popup cards now show a rounded track thumbnail when the player provides artwork.
 - `[bar] mediaLocalOnly = true` (default) filters remote MPRIS bridges (KDE
   Connect, GSConnect, Valent) out of the media popup so it only lists
   playbacks from this device.
