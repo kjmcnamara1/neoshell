@@ -283,6 +283,19 @@ class NshAiStatsTest(unittest.TestCase):
         self.append(line("x", inp=9), sub / "agent-1.jsonl")
         self.assertEqual(self.run_helper()["today"]["tokens"]["input"], 9)
 
+    def test_daily30_by_model(self) -> None:
+        self.append(line("a", model="m-priced", inp=1_000_000, out=100_000))
+        self.append(line("b", model="m-mystery", inp=500, out=50))
+        out = self.run_helper()
+        self.assertEqual(out["daily30"][0]["byModel"], {})
+        self.assertEqual(
+            out["daily30"][-1]["byModel"],
+            {
+                "m-priced": {"tokens": 1_100_000, "cost": 2.0},
+                "m-mystery": {"tokens": 550, "cost": None},
+            },
+        )
+
 
 class NshAiStatsAgyTest(NshAiStatsTest):
     # 2026-12-04 12:00 UTC and 2026-11-20 12:00 UTC
@@ -362,6 +375,7 @@ class NshAiStatsOpencodeTest(NshAiStatsTest):
         self.assertIsNone(a["byModel30"][0]["cost"])
         self.assertEqual(a["unpriced"], ["free-x"])
         self.assertEqual(a["today"]["cost"], 0.0)
+        self.assertEqual(a["daily30"][-1]["byModel"], {"free-x": {"tokens": 119, "cost": None}})
 
     def test_no_opencode_db(self) -> None:
         (self.oc / "opencode.db").unlink()

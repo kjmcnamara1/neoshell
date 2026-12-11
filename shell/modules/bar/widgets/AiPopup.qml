@@ -6,8 +6,8 @@ import qs.services
 import qs.theme
 import "../../../services/ai.js" as A
 
-// AI quotas and local usage per agent (today/7d/30d, 30-day sparkline of cost,
-// or of tokens for an unpriced agent, per-model table). h/l or a click on the
+// AI quotas and local usage per agent (today/7d/30d, 30-day stacked bar chart of cost
+// or tokens colour-coded by model, and per-model table). h/l or a click on the
 // tab switches view, j/k select a provider (quotas) or an agent (usage), Enter
 // opens it in a terminal, D makes it the default agent (star on its card; again unsets), r refreshes.
 BarPopup {
@@ -63,6 +63,25 @@ BarPopup {
     function tint(percent: real): color {
         const lv = A.level(percent, Ai.warnAt, Ai.urgentAt);
         return lv === "urgent" ? Theme.urgent : lv === "warn" ? Theme.warn : Theme.primary;
+    }
+
+    function modelColor(slot: int): color {
+        switch (slot) {
+        case 0:
+            return Theme.primary;
+        case 1:
+            return Theme.ok;
+        case 2:
+            return Theme.info;
+        case 3:
+            return Theme.warn;
+        case 4:
+            return Theme.urgent;
+        case 5:
+            return Theme.accent2;
+        default:
+            return Theme.muted;
+        }
     }
 
     // What the header says: an error, "Updating…", or the fullest quota window.
@@ -353,17 +372,32 @@ BarPopup {
                     required property int index
                     readonly property bool on: root.current === index
 
-                    width: chipText.implicitWidth + 20
-                    height: chipText.implicitHeight + 8
+                    width: chipContent.implicitWidth + 20
+                    height: chipLabel.implicitHeight + 8
                     radius: height / 2
                     color: Qt.alpha(Theme.primary, on ? 0.22 : chipMouse.containsMouse ? 0.1 : 0)
 
-                    PopupText {
-                        id: chipText
+                    Row {
+                        id: chipContent
 
                         anchors.centerIn: parent
-                        text: (Ai.defaultAgent === chip.modelData ? "★ " : "") + A.label(chip.modelData)
-                        color: chip.on ? Theme.fg : Theme.muted
+                        spacing: 5
+
+                        PopupText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: Ai.defaultAgent === chip.modelData
+                            text: "\u{F04CE}" // nf-md-star
+                            color: Theme.accent2
+                            size: 5
+                        }
+
+                        PopupText {
+                            id: chipLabel
+
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: A.label(chip.modelData)
+                            color: chip.on ? Theme.fg : Theme.muted
+                        }
                     }
 
                     MouseArea {
@@ -450,9 +484,7 @@ BarPopup {
             Row {
                 id: spark
 
-                readonly property var days: root.stats && root.stats.daily30 ? root.stats.daily30 : []
-                readonly property var values: days.map(d => (root.priced ? d.cost : d.tokens.total) || 0)
-                readonly property real peak: Math.max(0.01, ...values)
+                readonly property var chart: A.dailyStacks(root.stats ? root.stats.daily30 : [], root.stats ? root.stats.byModel30 : [], root.priced, 6)
 
                 anchors.bottom: parent.bottom
                 width: parent.width
@@ -460,22 +492,49 @@ BarPopup {
                 spacing: 2
 
                 Repeater {
-                    model: spark.values
+                    model: spark.chart.days
 
                     Item {
                         id: bar
 
-                        required property real modelData
+                        required property var modelData
+                        readonly property real barH: modelData.segments.length > 0 ? Math.max(2, height * modelData.total / spark.chart.peak) : 0
 
                         width: (spark.width - 58) / 30
                         height: spark.height
 
                         Rectangle {
+                            visible: bar.modelData.segments.length === 0
                             anchors.bottom: parent.bottom
                             width: parent.width
-                            height: Math.max(1, parent.height * bar.modelData / spark.peak)
-                            radius: 2
-                            color: Theme.primary
+                            height: 1
+                            radius: 1
+                            color: Qt.alpha(Theme.muted, 0.35)
+                        }
+
+                        Column {
+                            visible: bar.modelData.segments.length > 0
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+
+                            Repeater {
+                                model: bar.modelData.segments
+
+                                Rectangle {
+                                    id: seg
+
+                                    required property var modelData
+                                    required property int index
+
+                                    width: parent.width
+                                    height: bar.barH * modelData.share
+                                    topLeftRadius: index === 0 ? 2 : 0
+                                    topRightRadius: index === 0 ? 2 : 0
+                                    bottomLeftRadius: index === bar.modelData.segments.length - 1 ? 2 : 0
+                                    bottomRightRadius: index === bar.modelData.segments.length - 1 ? 2 : 0
+                                    color: root.modelColor(modelData.slot)
+                                }
+                            }
                         }
                     }
                 }
@@ -494,14 +553,35 @@ BarPopup {
                     id: mrow
 
                     required property var modelData
+                    required property int index
                     readonly property bool head: modelData === null
 
                     width: parent.width
 
-                    PopupText {
+                    Item {
                         width: parent.width * 0.4
-                        text: mrow.head ? "Model (30 days)" : mrow.modelData.model
-                        color: mrow.head ? Theme.muted : Theme.fg
+                        height: modelName.implicitHeight
+
+                        Rectangle {
+                            id: swatch
+
+                            visible: !mrow.head
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: root.modelColor(mrow.index - 1)
+                        }
+
+                        PopupText {
+                            id: modelName
+
+                            anchors.left: mrow.head ? parent.left : swatch.right
+                            anchors.leftMargin: mrow.head ? 0 : 6
+                            anchors.right: parent.right
+                            text: mrow.head ? "Model (30 days)" : mrow.modelData.model
+                            color: mrow.head ? Theme.muted : Theme.fg
+                        }
                     }
 
                     PopupText {

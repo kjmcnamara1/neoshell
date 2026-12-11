@@ -31,6 +31,8 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Changed
 
+- AI popup 30-day usage graphs now stack and colour-code each day's bar by
+  model, with matching colour swatches in the 30-day model table.
 - AI bar widget colour now follows the default agent's quota by default.
   `D` in the AI popup (or `nsh ai setDefault <id>`) makes the selected agent
   the system default (a star on its card; again unsets). `[ai] barQuota = "highest"` restores

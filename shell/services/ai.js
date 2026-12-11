@@ -270,3 +270,62 @@ function insights(stats) {
         out.push("$" + cost.toFixed(2) + " this week");
     return out;
 }
+
+// Stacked 30-day usage series for AiPopup: segments are ordered top-to-bottom
+// so slot 0 (#1 model) sits on the bottom baseline in a QML Column, and
+// overflow models beyond maxModels share slot -1 on top.
+function dailyStacks(daily30, byModel30, priced, maxModels) {
+    const limit = maxModels || 6;
+    const top = (byModel30 || []).slice(0, limit).map(m => m.model);
+    const slotOf = {};
+    for (let i = 0; i < top.length; i++)
+        slotOf[top[i]] = i;
+    const days = [];
+    for (const d of daily30 || []) {
+        const total = Math.max(0, finite(priced ? d.cost : d.tokens && d.tokens.total) || 0);
+        const bySlot = {};
+        let other = 0;
+        if (d.byModel && typeof d.byModel === "object") {
+            for (const model of Object.keys(d.byModel)) {
+                const rec = d.byModel[model];
+                const v = rec ? finite(priced ? rec.cost : rec.tokens) : NaN;
+                if (!(v > 0))
+                    continue;
+                if (model in slotOf)
+                    bySlot[slotOf[model]] = (bySlot[slotOf[model]] || 0) + v;
+                else
+                    other += v;
+            }
+        } else if (total > 0) {
+            bySlot[0] = total;
+        }
+        const raw = [];
+        if (other > 0)
+            raw.push({
+                slot: -1,
+                value: other
+            });
+        for (let i = top.length - 1; i >= 0; i--)
+            if (bySlot[i] > 0)
+                raw.push({
+                    slot: i,
+                    value: bySlot[i]
+                });
+        const segSum = raw.reduce((s, x) => s + x.value, 0);
+        const segments = raw.map(x => ({
+            slot: x.slot,
+            value: x.value,
+            share: segSum > 0 ? x.value / segSum : 0
+        }));
+        days.push({
+            date: d.date || "",
+            total: total,
+            segments: segments
+        });
+    }
+    const peak = Math.max(0.01, ...days.map(d => d.total));
+    return {
+        peak: peak,
+        days: days
+    };
+}

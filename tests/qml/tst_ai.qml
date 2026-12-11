@@ -241,4 +241,83 @@ TestCase {
             agents: {}
         }).length, 0);
     }
+
+    function test_dailyStacks() {
+        const byModel = [
+            {
+                model: "m0"
+            },
+            {
+                model: "m1"
+            }
+        ];
+        const d0 = {
+            date: "2026-12-01",
+            cost: 0,
+            tokens: {
+                total: 0
+            },
+            byModel: {}
+        };
+        const d1 = {
+            date: "2026-12-02",
+            cost: 10,
+            tokens: {
+                total: 100
+            },
+            byModel: {
+                m0: {
+                    cost: 6,
+                    tokens: 20
+                },
+                m1: {
+                    cost: 3,
+                    tokens: 60
+                },
+                m2: {
+                    cost: 1,
+                    tokens: 20
+                }
+            }
+        };
+        const d2 = {
+            date: "2026-12-03",
+            cost: 5,
+            tokens: {
+                total: 50
+            }
+        };
+
+        // Priced: uses cost; segments ordered top-to-bottom (overflow -1, slot 1, slot 0).
+        const priced = A.dailyStacks([d0, d1, d2], byModel, true, 2);
+        compare(priced.peak, 10);
+        compare(priced.days.length, 3);
+        compare(priced.days[0].segments.length, 0);
+        compare(priced.days[1].segments.length, 3);
+        compare(priced.days[1].segments[0].slot, -1);
+        compare(priced.days[1].segments[0].share, 0.1);
+        compare(priced.days[1].segments[1].slot, 1);
+        compare(priced.days[1].segments[1].share, 0.3);
+        compare(priced.days[1].segments[2].slot, 0);
+        compare(priced.days[1].segments[2].share, 0.6);
+        // Fallback when byModel is absent: single slot 0 segment.
+        compare(priced.days[2].segments.length, 1);
+        compare(priced.days[2].segments[0].slot, 0);
+        compare(priced.days[2].segments[0].share, 1);
+
+        // Unpriced: uses tokens.
+        const unpriced = A.dailyStacks([d1], byModel, false, 2);
+        compare(unpriced.peak, 100);
+        compare(unpriced.days[0].segments[0].slot, -1);
+        compare(unpriced.days[0].segments[0].share, 0.2);
+        compare(unpriced.days[0].segments[1].slot, 1);
+        compare(unpriced.days[0].segments[1].share, 0.6);
+        compare(unpriced.days[0].segments[2].slot, 0);
+        compare(unpriced.days[0].segments[2].share, 0.2);
+
+        // Empty / null inputs.
+        const empty = A.dailyStacks(null, null, true, 6);
+        compare(empty.days.length, 0);
+        compare(empty.peak, 0.01);
+    }
 }

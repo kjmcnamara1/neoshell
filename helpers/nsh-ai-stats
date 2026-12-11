@@ -470,9 +470,13 @@ def summarize(days: DayMap, today: dt.date) -> dict[str, Any]:
     for i in range(29, -1, -1):
         day = (today - dt.timedelta(days=i)).isoformat()
         t = empty_total()
-        for rec in days.get(day, {}).values():
+        day_models: dict[str, dict[str, Any]] = {}
+        for model, rec in days.get(day, {}).items():
             add_into(t, rec)
-        daily.append({"date": day, **rounded(t)})
+            tok = sum(rec[k] for k in TOKEN_KEYS)
+            cost = None if rec.get("cost") is None else round(rec["cost"], 4)
+            day_models[model] = {"tokens": tok, "cost": cost}
+        daily.append({"date": day, **rounded(t), "byModel": day_models})
     out["daily30"] = daily
     return out
 
