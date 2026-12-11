@@ -358,6 +358,13 @@ target = "" # "" = ~/.config/niri/neoshell/outputs.kdl (umbriel: ~/.config/umbri
 # ]
 [outputs.profiles]
 
+# Umbriel only: enter an `overview` keybind submap while the overview is
+# open and leave it on close, so `submap[overview],…` binds in the umbriel
+# config only fire there (workspace overview and spread alike). Off by
+# default; when disabled mid-overview the submap is left immediately.
+[umbriel]
+overviewSubmap = false # true: enter the submap while the overview is open
+
 # Open-Meteo forecast (no API key; only lat/lon is sent).
 [weather]
 units = "metric" # "metric" (°C, km/h) | "imperial" (°F, mph)

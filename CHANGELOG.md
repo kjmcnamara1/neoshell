@@ -11,6 +11,12 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 - Hovering a bar widget shows a small rounded-rectangle label under the bar
   with the widget's name (e.g. "Memory" over `mem`, "Caps Lock" over
   `capslock`).
+- On umbriel, an `overview` keybind submap is now entered while the overview
+  is open and left when it closes, so `submap[overview],…` binds in the
+  umbriel config only fire in the overview (workspace overview and spread
+  alike, whatever opened them). No-op on niri, which has no submaps.
+  `[umbriel] overviewSubmap = true` turns the sync on (off by default; an
+  active submap is left immediately when disabled).
 
 ### Changed
 

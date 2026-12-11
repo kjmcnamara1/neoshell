@@ -60,6 +60,12 @@ TestCase {
         });
         compare(o.overviewOpen, true);
         compare(N.empty().overviewOpen, false);
+        compare(U.submapTransition(true, true, false), ["submap", "overview"]);
+        compare(U.submapTransition(true, true, true), null);
+        compare(U.submapTransition(false, true, true), ["submap", "reset"]);
+        compare(U.submapTransition(false, true, false), null);
+        compare(U.submapTransition(true, false, false), null);
+        compare(U.submapTransition(true, false, true), ["submap", "reset"]);
         compare(U.reduce(s, {
             event: "theme",
             data: {}
@@ -148,8 +154,8 @@ TestCase {
             }
         ];
         const off = id => from.map(o => Object.assign({}, o, o.id === id ? {
-                enabled: false
-            } : {}));
+                    enabled: false
+                } : {}));
         const conn = {
             "Acer S 1": "DP-3",
             "HDMI-A-1": "HDMI-A-1"

@@ -78,3 +78,17 @@ function reduce(state, ev) {
         });
     return state;
 }
+
+// `umbriel msg` argv for the next submap sync step, or null when already in
+// the desired state: enter `overview` while the overview is open and enabled,
+// leave it otherwise (umbriel has no overview-scoped binds; `submap[overview],…`
+// binds in the config then only fire there). Both overviews share the submap.
+// `entered` tracks whether the caller pushed the level, so repeats and
+// disabling mid-overview stay balanced. Compositor calls this on transitions.
+function submapTransition(open, enabled, entered) {
+    if (entered && (!open || !enabled))
+        return ["submap", "reset"];
+    if (!entered && open && enabled)
+        return ["submap", "overview"];
+    return null;
+}

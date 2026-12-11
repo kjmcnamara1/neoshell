@@ -16,7 +16,7 @@ those directories.
 
 ## Tables
 
-[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[power]`](#power) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.powermenu]`](#modulespowermenu) · [`[powermenu]`](#powermenu) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.powermenu]`](#keyspowermenu) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
+[`[theme]`](#theme) · [`[theme.targets]`](#themetargets) · [`[glass]`](#glass) · [`[font]`](#font) · [`[modules.demo]`](#modulesdemo) · [`[modules.wallpaper]`](#moduleswallpaper) · [`[wallpaper]`](#wallpaper) · [`[modules.osd]`](#modulesosd) · [`[osd]`](#osd) · [`[modules.bar]`](#modulesbar) · [`[power]`](#power) · [`[bar]`](#bar) · [`[modules.launcher]`](#moduleslauncher) · [`[launcher]`](#launcher) · [`[modules.screenshot]`](#modulesscreenshot) · [`[screenshot]`](#screenshot) · [`[modules.colorpicker]`](#modulescolorpicker) · [`[modules.windowinfo]`](#moduleswindowinfo) · [`[modules.powermenu]`](#modulespowermenu) · [`[powermenu]`](#powermenu) · [`[modules.notifications]`](#modulesnotifications) · [`[notifications]`](#notifications) · [`[modules.lock]`](#moduleslock) · [`[auth]`](#auth) · [`[lock]`](#lock) · [`[modules.idle]`](#modulesidle) · [`[idle]`](#idle) · [`[modules.polkit]`](#modulespolkit) · [`[greeter]`](#greeter) · [`[modules.clipboard]`](#modulesclipboard) · [`[clipboard]`](#clipboard) · [`[location]`](#location) · [`[modules.gamma]`](#modulesgamma) · [`[gamma]`](#gamma) · [`[modules.outputs]`](#modulesoutputs) · [`[outputs]`](#outputs) · [`[outputs.profiles]`](#outputsprofiles) · [`[umbriel]`](#umbriel) · [`[weather]`](#weather) · [`[ai]`](#ai) · [`[ai.agents]`](#aiagents) · [`[vpn]`](#vpn) · [`[updates]`](#updates) · [`[keys.normal]`](#keysnormal) · [`[keys.insert]`](#keysinsert) · [`[keys.notifications]`](#keysnotifications) · [`[keys.carousel]`](#keyscarousel) · [`[keys.windowinfo]`](#keyswindowinfo) · [`[keys.powermenu]`](#keyspowermenu) · [`[keys.auth]`](#keysauth) · [`[keys.popup]`](#keyspopup) · [`[keys.outputs]`](#keysoutputs) · [`[keys.outputs_edit]`](#keysoutputs_edit)
 
 ## `[theme]`
 
@@ -360,6 +360,14 @@ outputs = [
     focus = true }, # niri focuses this output at startup (switcher: f)
 ]
 ```
+
+## `[umbriel]`
+
+Umbriel only: enter an `overview` keybind submap while the overview is open and leave it on close, so `submap[overview],…` binds in the umbriel config only fire there (workspace overview and spread alike). Off by default; when disabled mid-overview the submap is left immediately.
+
+| Key              | Default | Description                                       |
+| ---------------- | ------- | ------------------------------------------------- |
+| `overviewSubmap` | `false` | True: enter the submap while the overview is open |
 
 ## `[weather]`
 

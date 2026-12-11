@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.config
 import "niri.js" as N
 import "umbriel.js" as U
 import "shortcuts.js" as S
@@ -25,6 +26,9 @@ Singleton {
     // Active keyboard layout name ("English (US)"), "" until it is reported.
     readonly property string keyboardLayout: N.currentLayout(state)
     readonly property bool overviewOpen: state.overviewOpen
+    readonly property bool overviewSubmapEnabled: Config.get("umbriel.overviewSubmap", false) === true
+    // Whether we pushed the `overview` submap level (umbriel only).
+    property bool overviewSubmapEntered: false
     // Manual shortcuts passthrough, mirrored per window (services/shortcuts.js):
     // the compositor toggles on the escape-hatch press, the bind's release
     // spawns `nsh shortcuts toggleInhibit` to flip this. True while the
@@ -166,6 +170,25 @@ Singleton {
     }
 
     onWindowsChanged: shortcutsMap = S.pruned(shortcutsMap, windows)
+
+    // Keep umbriel's `overview` submap entered exactly while the overview is
+    // open, whatever opened it (bind, gesture, hot corner, bar click), unless
+    // [umbriel] overviewSubmap is false.
+    // shortcut: `reset` pops one level, so a submap entered from an overview
+    // bind would strand `overview` after close; upgrade to querying
+    // `umbriel submap` if nested submaps from overview binds become a thing.
+    function syncOverviewSubmap(): void {
+        if (!umbriel)
+            return;
+        const argv = U.submapTransition(overviewOpen, overviewSubmapEnabled, overviewSubmapEntered);
+        if (argv) {
+            msg(argv);
+            overviewSubmapEntered = argv[1] === "overview";
+        }
+    }
+
+    onOverviewOpenChanged: syncOverviewSubmap()
+    onOverviewSubmapEnabledChanged: syncOverviewSubmap()
 
     IpcHandler {
         target: "shortcuts"
