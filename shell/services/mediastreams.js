@@ -17,3 +17,13 @@ function pinned(text) {
             ids.push(Number(m[1]));
     return ids;
 }
+
+const REMOTE_MPRIS = /^(?:org\.mpris\.MediaPlayer2\.)?(?:kdeconnect|gsconnect|valent)(?:\.|$)/i;
+const REMOTE_DESKTOP = /(?:^|\.)(?:kdeconnect|gsconnect|valent)(?:\.|$)/i;
+
+// True for MPRIS bridges representing another device (KDE Connect, GSConnect, Valent).
+function isRemote(p) {
+    if (!p)
+        return false;
+    return REMOTE_MPRIS.test(String(p.dbusName || "")) || REMOTE_DESKTOP.test(String(p.desktopEntry || ""));
+}

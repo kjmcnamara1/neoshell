@@ -46,8 +46,14 @@ Singleton {
         return String(n.properties["object.serial"] ?? n.id);
     }
 
+    function isRemote(p: var): bool {
+        return M.isRemote(p);
+    }
+
     // Streams whose application matches the player's name/binary.
     function candidates(p: var): var {
+        if (M.isRemote(p))
+            return [];
         const keys = [p.identity, p.desktopEntry, p.dbusName.replace("org.mpris.MediaPlayer2.", "").split(".")[0]].filter(s => s).map(s => String(s).toLowerCase());
         return streams.filter(n => {
             const names = [n.properties["application.name"], n.properties["application.process.binary"], n.properties["application.id"]].filter(s => s).map(s => String(s).toLowerCase());

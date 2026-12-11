@@ -8,6 +8,9 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Added
 
+- `[bar] mediaLocalOnly = true` (default) filters remote MPRIS bridges (KDE
+  Connect, GSConnect, Valent) out of the media popup so it only lists
+  playbacks from this device.
 - `[theme] apply` now supports `"kde"`, rendering a KDE colour scheme to
   `~/.local/share/color-schemes/Neoshell.colors` (usable with `qt6ct-kde` and
   KDE apps).

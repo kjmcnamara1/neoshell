@@ -31,4 +31,49 @@ TestCase {
         compare(M.pinned(text), [126, 88]);
         compare(M.pinned(""), []);
     }
+
+    function test_isRemote() {
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.kdeconnect.mpris_d40993d230774d4696987e4a78bd0419",
+            desktopEntry: "org.kde.kdeconnect.app"
+        }), true);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.GSConnect.123",
+            desktopEntry: "org.gnome.Shell.Extensions.GSConnect"
+        }), true);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.Valent.1",
+            desktopEntry: "ca.andyholmes.Valent"
+        }), true);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.custom",
+            desktopEntry: "org.kde.kdeconnect.daemon"
+        }), true);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.youtfast",
+            desktopEntry: "youtfast"
+        }), false);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.firefox.instance_1_2",
+            desktopEntry: "firefox"
+        }), false);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.chromium.instance123",
+            desktopEntry: "chromium"
+        }), false);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.spotify",
+            desktopEntry: "spotify"
+        }), false);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.mpv",
+            desktopEntry: "mpv"
+        }), false);
+        compare(M.isRemote({
+            dbusName: "org.mpris.MediaPlayer2.equivalent",
+            desktopEntry: "equivalent"
+        }), false);
+        compare(M.isRemote(null), false);
+        compare(M.isRemote({}), false);
+    }
 }

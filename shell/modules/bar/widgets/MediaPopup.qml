@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
+import qs.config
 import qs.services
 import qs.theme
 
@@ -16,7 +17,11 @@ import qs.theme
 BarPopup {
     id: root
 
-    readonly property var players: Mpris.players.values // qmllint disable missing-property
+    readonly property bool localOnly: Config.get("bar.mediaLocalOnly", true)
+    readonly property var players: {
+        const all = Mpris.players.values; // qmllint disable missing-property
+        return localOnly ? all.filter(p => !MediaStreams.isRemote(p)) : all;
+    }
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio) // qmllint disable missing-property
     // [{player (or null), stream (or null)}]
     readonly property var entries: {
