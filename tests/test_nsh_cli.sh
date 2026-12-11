@@ -63,22 +63,30 @@ contains "unit part of session" "PartOf=graphical-session.target"
 
 check "unknown subcommand with no shell running fails" 1 env NEOSHELL_SHELL="$tmp/none/shell.qml" "$nsh" nosuchtarget fn
 
-# Passthrough to a running shell, with a stub qs that records its argv.
+# Passthrough to a running shell, with a stub qs that records its argv and
+# reports an instance only for the -p path in $FAKE_RUNNING (`qs -p PATH list`).
 mkdir -p "$tmp/bin"
 cat >"$tmp/bin/qs" <<'EOF'
 #!/usr/bin/env bash
 case " $* " in
-*" list "*) echo "Instance stub:" ;;
+*" list "*)
+    [ "${2:-}" = "${FAKE_RUNNING:-}" ] && echo "Instance stub:"
+    ;;
 *) printf '<%s>' "$@"; echo ;;
 esac
 EOF
 chmod +x "$tmp/bin/qs"
-check "passthrough calls qs ipc call" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" wallpaper set "/a b.png"
+check "passthrough calls qs ipc call" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml FAKE_RUNNING=/x/shell.qml "$nsh" wallpaper set "/a b.png"
 contains "argv preserved" "<-p></x/shell.qml><ipc><call><--><wallpaper><set></a b.png>"
-check "function named show passes through" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" osd show volume 0.5
+check "function named show passes through" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml FAKE_RUNNING=/x/shell.qml "$nsh" osd show volume 0.5
 contains "show argv after --" "<ipc><call><--><osd><show><volume><0.5>"
-check "ipc show passthrough" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml "$nsh" ipc show
+check "ipc show passthrough" 0 env PATH="$tmp/bin:$PATH" NEOSHELL_SHELL=/x/shell.qml FAKE_RUNNING=/x/shell.qml "$nsh" ipc show
 contains "ipc show argv" "<-p></x/shell.qml><ipc><show>"
+# Unpinned: own shell preferred, else fall back to the packaged install.
+check "own shell preferred when running" 0 env PATH="$tmp/bin:$PATH" FAKE_RUNNING="$repo/shell/shell.qml" "$nsh" wallpaper set /a.png
+contains "own shell argv" "<-p><$repo/shell/shell.qml><ipc><call><--><wallpaper><set></a.png>"
+check "falls back to packaged shell" 0 env PATH="$tmp/bin:$PATH" FAKE_RUNNING=/usr/share/neoshell/shell/shell.qml "$nsh" wallpaper set /a.png
+contains "fallback argv" "<-p></usr/share/neoshell/shell/shell.qml><ipc><call><--><wallpaper><set></a.png>"
 check "target without function is usage error" 1 env PATH="$tmp/bin:$PATH" "$nsh" demo
 
 [ "$fails" -eq 0 ] || {

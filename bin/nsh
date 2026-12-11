@@ -38,8 +38,20 @@ EOF
 }
 
 running() {
-    qs -p "$shell_qml" list 2>/dev/null | grep -q '^Instance'
+    qs -p "${1:-$shell_qml}" list 2>/dev/null | grep -q '^Instance'
 }
+
+# IPC targets this install's shell, but if only the other install is running
+# (packaged /usr/share/neoshell, or the dev checkout at ~/Projects/neoshell)
+# target that instead, so any `nsh` works under either. NEOSHELL_SHELL pins it.
+if [ -z "${NEOSHELL_SHELL:-}" ] && ! running; then
+    for cand in /usr/share/neoshell/shell/shell.qml "${HOME:-}/Projects/neoshell/shell/shell.qml"; do
+        if [ "$cand" != "$shell_qml" ] && running "$cand"; then
+            shell_qml=$cand
+            break
+        fi
+    done
+fi
 
 require_running() {
     running || die "neoshell is not running (start it: systemctl --user start neoshell, or mise run run)"

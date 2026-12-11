@@ -17,6 +17,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   alike, whatever opened them). No-op on niri, which has no submaps.
   `[umbriel] overviewSubmap = true` turns the sync on (off by default; an
   active submap is left immediately when disabled).
+- `nsh` IPC now targets whichever neoshell is running — this install's shell
+  if up, else the packaged (`/usr/share/neoshell`) or dev-checkout
+  (`~/Projects/neoshell`) one — so one `nsh` on PATH works under either.
+  `NEOSHELL_SHELL` still pins the target.
 
 ### Changed
 
