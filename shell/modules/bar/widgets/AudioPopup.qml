@@ -65,8 +65,7 @@ BarPopup {
     count: 2 + sinks.length + sources.length
     hints: {
         const slider = current === 0 || current === inputRow;
-        return [
-        ].concat(slider ? [
+        return [].concat(slider ? [
             {
                 action: "left",
                 label: "volume"

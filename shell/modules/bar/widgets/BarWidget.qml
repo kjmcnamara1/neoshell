@@ -134,7 +134,7 @@ Item {
         id: hover
 
         onHoveredChanged: if (root.bar)
-            root.bar.tip(root, hovered);
+            root.bar.tip(root, hovered)
     }
 
     Row {

@@ -35,6 +35,7 @@ class Entry(TypedDict):
     kind: str
     seqs: list[list[str]]
 
+
 KEYSYMDEF = Path("/usr/include/X11/keysymdef.h")
 DEFINE = re.compile(r"^#define XK_(\w+)\s+0x([0-9a-fA-F]+)\s*(?:/\*\s*<?U\+([0-9A-Fa-f]+))?")
 LINE = re.compile(r'^\s*((?:<\w+>\s*)+):\s*"((?:\\.|[^"\\])*)"\s*(\w+)?\s*(?:#\s*(.*?))?\s*$')

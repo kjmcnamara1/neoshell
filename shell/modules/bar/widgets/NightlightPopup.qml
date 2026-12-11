@@ -43,8 +43,7 @@ BarPopup {
     width: Theme.s(340)
     count: 2
     hints: {
-        return [
-        ].concat([
+        return [].concat([
             {
                 action: "left",
                 label: current === 0 ? "±100 K" : "mode"
