@@ -58,7 +58,11 @@ Singleton {
             lockRequested();
         else if (action === "dpms")
             exec(Compositor.monitorsOffArgv());
-        else if (action === "suspend")
+        else if (action === "wake") {
+            const argv = Compositor.monitorsOnArgv();
+            if (argv)
+                exec(argv);
+        } else if (action === "suspend")
             exec(["systemctl", "suspend"]);
     }
 

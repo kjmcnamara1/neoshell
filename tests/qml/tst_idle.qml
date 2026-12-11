@@ -81,8 +81,10 @@ TestCase {
         compare(I.actions(stasis, 0, -1), ["undim"]);
         // locked stays locked; nothing to undo
         compare(I.actions(stasis, 1, -1), []);
-        compare(I.actions(stasis, 2, -1), []);
         compare(I.actions(stasis, -1, -1), []);
+        // screens were powered off: power them back on (umbriel needs it)
+        compare(I.actions(stasis, 2, -1), ["wake"]);
+        compare(I.actions(stasis, 3, -1), ["wake"]);
     }
 
     function test_inhibitReason() {

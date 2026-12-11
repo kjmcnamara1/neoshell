@@ -103,9 +103,16 @@ Singleton {
             Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"]);
     }
 
-    // The argv that powers every monitor off (any input wakes them on both).
+    // The argv that powers every monitor off.
     function monitorsOffArgv(): var {
         return umbriel ? ["umbriel", "msg", "dpms-off"] : ["niri", "msg", "action", "power-off-monitors"];
+    }
+
+    // The argv that powers every monitor back on, or null where input already
+    // does it (niri). umbriel only re-enables outputs that hotplug, so monitors
+    // that stay connected through standby/suspend would stay off.
+    function monitorsOnArgv(): var {
+        return umbriel ? ["umbriel", "msg", "dpms-on"] : null;
     }
 
     // `umbriel msg <args>`.

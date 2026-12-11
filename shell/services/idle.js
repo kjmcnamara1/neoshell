@@ -58,8 +58,9 @@ function current(sched, idle) {
 // Actions for moving from stage index `from` to `to` (-1 = active):
 //   forward: "dim", "lock", "dpms", "suspend" for every stage passed, in order
 //            ("undim" once the screens are off or the session is locked)
-//   back to active: "undim" if dimmed and not locked yet. A lock stays locked;
-//            niri wakes monitors on input by itself.
+//   back to active: "undim" if dimmed and not locked yet; "wake" if the dpms
+//            stage was reached (umbriel, unlike niri, keeps outputs off on
+//            input). A lock stays locked.
 function actions(sched, from, to) {
     const out = [];
     if (to > from) {
@@ -67,10 +68,21 @@ function actions(sched, from, to) {
             out.push(sched[k].name);
         if ((dimmedAt(sched, from) || out.indexOf("dim") >= 0) && !dimmedAt(sched, to))
             out.push("undim");
-    } else if (to < from && to === -1 && dimmedAt(sched, from)) {
-        out.push("undim");
+    } else if (to < from && to === -1) {
+        if (dimmedAt(sched, from))
+            out.push("undim");
+        if (dpmsReached(sched, from))
+            out.push("wake");
     }
     return out;
+}
+
+// Whether stage `k` is at or past the dpms stage (screens powered off).
+function dpmsReached(sched, k) {
+    for (let i = 0; i <= k && i < sched.length; i++)
+        if (sched[i].name === "dpms")
+            return true;
+    return false;
 }
 
 // Whether the screens are dimmed while stage `k` is active: from the dim stage
