@@ -8,6 +8,9 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Added
 
+- `[theme] apply` now supports `"kde"`, rendering a KDE colour scheme to
+  `~/.local/share/color-schemes/Neoshell.colors` (usable with `qt6ct-kde` and
+  KDE apps).
 - Hovering a bar widget shows a small rounded-rectangle label under the bar
   with the widget's name (e.g. "Memory" over `mem`, "Caps Lock" over
   `capslock`).

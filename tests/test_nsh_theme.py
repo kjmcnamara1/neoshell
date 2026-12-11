@@ -174,6 +174,11 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(colors[0], "#ffffff")  # WindowText = fg
         self.assertEqual(colors[9], "#000000")  # Base = bg
         self.assertEqual(colors[12], "#00ffff")  # Highlight = primary (accent fallback)
+        kde = (self.out / "kde" / "kde.colors").read_text()
+        self.assertNotIn("{{", kde)
+        self.assertIn("[Colors:Window]", kde)
+        self.assertIn("BackgroundNormal=#000000", kde)
+        self.assertIn("DecorationFocus=#00ffff", kde)
         again = self.run_render(["niri"])
         self.assertIn("same niri", again.stdout)
 
