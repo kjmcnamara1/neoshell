@@ -29,6 +29,32 @@ Singleton {
     readonly property string error: [quotaError, statsError].filter(e => e !== "").join("; ")
     readonly property var topQuota: A.topQuota(quotas, warnAt, urgentAt) // null until data
     readonly property bool ready: topQuota !== null
+    // The system default agent (ShellState `aiDefaultAgent`, set from the popup or
+    // `nsh ai setDefault`): a provider/agent id, "" for none.
+    readonly property string defaultAgent: ShellState.get("aiDefaultAgent", "")
+    readonly property string barMode: Config.get("ai.barQuota", "default")
+    // What the bar widget colours by: [ai] barQuota (see ai.js barQuota).
+    readonly property var barQuota: A.barQuota(quotas, barMode, defaultAgent, warnAt, urgentAt)
+
+    // The default agent's `[ai.agents]` argv, [] when none is set or it has no command.
+    readonly property var defaultArgv: defaultAgent === "" ? [] : (Config.get("ai.agents", {})[defaultAgent] ?? [])
+
+    // Shell-quoted argv, ready for `sh -c` or a compositor keybind.
+    function shellQuote(argv: var): string {
+        return argv.map(a => /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(a) ? a : "'" + String(a).replace(/'/g, "'\\''") + "'").join(" ");
+    }
+
+    // Open the default agent in a terminal (as Enter in the popup does). False when unset.
+    function openDefault(): bool {
+        if (defaultArgv.length === 0)
+            return false;
+        Terminal.run(defaultArgv, []);
+        return true;
+    }
+
+    function setDefaultAgent(id: string): void {
+        ShellState.set("aiDefaultAgent", id === "" ? null : id);
+    }
     readonly property bool busy: quotaProc.running || statsProc.running
 
     property var levels: ({}) // "<provider>/<window>" → ok|warn|urgent, for crossings
@@ -140,6 +166,8 @@ Singleton {
             ready: ready,
             error: error,
             topQuota: topQuota,
+            barQuota: barQuota,
+            defaultAgent: defaultAgent,
             quotaAt: quotaAt,
             quotas: quotas.map(p => ({
                         id: p.id,
@@ -212,6 +240,22 @@ Singleton {
         }
         function summary(): string {
             return root.summary();
+        }
+        // The default agent's id, "" for none.
+        function defaultAgent(): string {
+            return root.defaultAgent;
+        }
+        // The default agent's command (shell-quoted `[ai.agents]` argv), "" when none.
+        function defaultCommand(): string {
+            return root.shellQuote(root.defaultArgv);
+        }
+        // Open the default agent in a terminal; "no default agent" when unset.
+        function openDefault(): string {
+            return root.openDefault() ? "ok" : "no default agent";
+        }
+        // Make <id> (e.g. "claude") the default agent; "" clears it.
+        function setDefault(id: string): void {
+            root.setDefaultAgent(id);
         }
     }
 }

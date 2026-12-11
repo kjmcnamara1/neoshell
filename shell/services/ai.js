@@ -119,6 +119,18 @@ function topQuota(providers, warnAt, urgentAt) {
     };
 }
 
+// The quota the bar widget colours by ([ai] barQuota): "default" = the default
+// agent's fullest window, falling back to the fullest overall when no default is
+// set or it has no quota data; "highest" (or anything else) = fullest overall.
+function barQuota(providers, mode, defaultId, warnAt, urgentAt) {
+    if (mode === "default" && defaultId) {
+        const own = topQuota((providers || []).filter(p => p.id === defaultId), warnAt, urgentAt);
+        if (own !== null)
+            return own;
+    }
+    return topQuota(providers, warnAt, urgentAt);
+}
+
 const RANK = {
     ok: 0,
     warn: 1,

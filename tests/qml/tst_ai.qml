@@ -102,6 +102,20 @@ TestCase {
         compare(A.level(-1, 70, 90), "ok");
     }
 
+    function test_barQuota() {
+        const ps = A.parseQuotas(sample, null).providers;
+        // "default" follows the default agent's own fullest window.
+        const own = A.barQuota(ps, "default", "claude", 70, 90);
+        compare(own.provider, "claude");
+        verify(own.percent < 99);
+        // No default, or a default without quota data: fullest overall.
+        compare(A.barQuota(ps, "default", "", 70, 90).provider, "codex");
+        compare(A.barQuota(ps, "default", "nope", 70, 90).provider, "codex");
+        // "highest" ignores the default.
+        compare(A.barQuota(ps, "highest", "claude", 70, 90).provider, "codex");
+        compare(A.barQuota([], "default", "claude", 70, 90), null);
+    }
+
     function test_topQuota() {
         const t = A.topQuota(A.parseQuotas(sample, null).providers, 70, 90);
         compare(t.provider, "codex");

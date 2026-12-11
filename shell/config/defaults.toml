@@ -378,6 +378,7 @@ quotaInterval = 5 # minutes between quota checks; errors back off up to 30 min
 statsInterval = 10 # minutes between usage rescans (Claude Code, agy, opencode)
 warn = 70 # % of a quota window used: bar widget turns warn colour
 urgent = 90 # % used: urgent colour
+barQuota = "default" # bar colour: "default" = default agent's fullest window (D in the popup; else fullest overall), "highest" = fullest of all
 
 # Enter on a provider in the AI popup runs its agent in a terminal
 # ([launcher] terminal). Provider id = argv.
@@ -504,6 +505,7 @@ volume_up = ["+", "="]
 volume_down = ["-"]
 refresh = ["r"] # ai: refresh; network/bluetooth: rescan
 edit = ["e"] # ai: edit ~/.agents/AGENTS.md
+make_default = ["D"] # ai: make the selected agent the default (again: unset)
 kill = ["X"]
 group = ["a"] # cpu/memory: group processes by app (l expands, h collapses)
 toggle = ["T"] # network: all networking; audio: mute in+out; bluetooth/tailscale/vpn: power

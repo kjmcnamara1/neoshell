@@ -382,13 +382,14 @@ Open-Meteo forecast (no API key; only lat/lon is sent).
 
 AI plan quotas (helpers/aiquotas, vendored dms-ai-quotas) and local Claude Code token/cost totals (helpers/nsh-ai-stats). `nsh ai refresh` runs both now.
 
-| Key             | Default                     | Description                                                             |
-| --------------- | --------------------------- | ----------------------------------------------------------------------- |
-| `providers`     | `["claude", "antigravity"]` | Quota providers: "claude", "antigravity", "opencode" (OpenCode Go plan) |
-| `quotaInterval` | `5`                         | Minutes between quota checks; errors back off up to 30 min              |
-| `statsInterval` | `10`                        | Minutes between usage rescans (Claude Code, agy, opencode)              |
-| `warn`          | `70`                        | % of a quota window used: bar widget turns warn colour                  |
-| `urgent`        | `90`                        | % used: urgent colour                                                   |
+| Key             | Default                     | Description                                                                                                               |
+| --------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `providers`     | `["claude", "antigravity"]` | Quota providers: "claude", "antigravity", "opencode" (OpenCode Go plan)                                                   |
+| `quotaInterval` | `5`                         | Minutes between quota checks; errors back off up to 30 min                                                                |
+| `statsInterval` | `10`                        | Minutes between usage rescans (Claude Code, agy, opencode)                                                                |
+| `warn`          | `70`                        | % of a quota window used: bar widget turns warn colour                                                                    |
+| `urgent`        | `90`                        | % used: urgent colour                                                                                                     |
+| `barQuota`      | `"default"`                 | Bar colour: "default" = default agent's fullest window (D in the popup; else fullest overall), "highest" = fullest of all |
 
 ## `[ai.agents]`
 
@@ -540,6 +541,7 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 | `volume_down`  | `["-"]`      | Volume down                                                                 |
 | `refresh`      | `["r"]`      | Ai: refresh; network/bluetooth: rescan                                      |
 | `edit`         | `["e"]`      | Ai: edit ~/.agents/AGENTS.md                                                |
+| `make_default` | `["D"]`      | Ai: make the selected agent the default (again: unset)                      |
 | `kill`         | `["X"]`      | Kill                                                                        |
 | `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)                 |
 | `toggle`       | `["T"]`      | Network: all networking; audio: mute in+out; bluetooth/tailscale/vpn: power |

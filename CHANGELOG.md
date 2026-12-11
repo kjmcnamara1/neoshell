@@ -24,6 +24,13 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Changed
 
+- AI bar widget colour now follows the default agent's quota by default.
+  `D` in the AI popup (or `nsh ai setDefault <id>`) makes the selected agent
+  the system default (a star on its card; again unsets). `[ai] barQuota = "highest"` restores
+  colouring by the fullest window among all agents; with no default set (or
+  no quota data for it) `"default"` falls back to that too.
+  `nsh ai openDefault` opens the default agent in a terminal (for a
+  keybind); `nsh ai defaultCommand` prints its command.
 - Bar `shortcuts` indicator now follows `capslock`: hidden unless active (no
   longer shown muted in the hover-revealed group), lit in the theme's
   `accent2` colour, with an OSD flash when toggled.

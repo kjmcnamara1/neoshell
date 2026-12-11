@@ -2,12 +2,13 @@ import QtQuick
 import qs.services
 import qs.theme
 
-// Fullest AI quota window: robot glyph only, coloured warn/urgent at the
-// [ai] thresholds. Hidden until quota data arrives. Click: quotas and usage.
+// AI quota: robot glyph only, coloured warn/urgent at the [ai] thresholds by the
+// default agent's fullest window or the fullest overall ([ai] barQuota). Hidden
+// until quota data arrives. Click: quotas and usage.
 BarWidget {
     id: root
 
-    readonly property var quota: Ai.topQuota
+    readonly property var quota: Ai.barQuota
     readonly property color level: !quota ? Theme.fg : quota.level === "urgent" ? Theme.urgent : quota.level === "warn" ? Theme.warn : Theme.fg
 
     shown: Ai.ready

@@ -196,6 +196,8 @@ The widget has to be in the focused output's bar, or the call returns an error.
 | `nsh location set <place>` →                | Use a place by name (first geocoding match; `Paris, France`) until `auto`. |
 | `nsh location auto`                         | Back to config / IP location.                                              |
 | `nsh ai refresh` / `summary` →              | AI quotas and Claude Code usage.                                           |
+| `nsh ai defaultAgent` / `setDefault <id>` → | The default agent (`""` clears).                                           |
+| `nsh ai defaultCommand` / `openDefault` →   | Its `[ai.agents]` command; open it in a terminal.                          |
 | `nsh demo toggle` / `open` / `close`        | The reference surface (dev).                                               |
 
 ## Helpers

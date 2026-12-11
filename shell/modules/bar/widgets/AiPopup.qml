@@ -9,7 +9,7 @@ import "../../../services/ai.js" as A
 // AI quotas and local usage per agent (today/7d/30d, 30-day sparkline of cost,
 // or of tokens for an unpriced agent, per-model table). h/l or a click on the
 // tab switches view, j/k select a provider (quotas) or an agent (usage), Enter
-// opens it in a terminal, r refreshes.
+// opens it in a terminal, D makes it the default agent (star on its card; again unsets), r refreshes.
 BarPopup {
     id: root
 
@@ -107,6 +107,8 @@ BarPopup {
             editAgents();
         else if (name === "refresh")
             Ai.refresh();
+        else if (name === "make_default" && agent !== "")
+            Ai.setDefaultAgent(Ai.defaultAgent === agent ? "" : agent);
         else if (name === "left")
             view = "quotas";
         else if (name === "right")
@@ -145,6 +147,11 @@ BarPopup {
             {
                 action: "activate",
                 label: "open agent"
+            }
+        ] : []).concat(agent !== "" ? [
+            {
+                action: "make_default",
+                label: Ai.defaultAgent === agent ? "unset default" : "set default"
             }
         ] : []).concat([
             {
@@ -311,6 +318,18 @@ BarPopup {
                         }
                     }
                 }
+
+                // Default agent (D): a star in the card's top-right corner.
+                PopupText {
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.topMargin: -5
+                    anchors.rightMargin: -5
+                    visible: Ai.defaultAgent === prov.modelData.id
+                    text: "\u{F04CE}" // nf-md-star
+                    color: Theme.accent2
+                    size: 8
+                }
             }
         }
     }
@@ -343,7 +362,7 @@ BarPopup {
                         id: chipText
 
                         anchors.centerIn: parent
-                        text: A.label(chip.modelData)
+                        text: (Ai.defaultAgent === chip.modelData ? "★ " : "") + A.label(chip.modelData)
                         color: chip.on ? Theme.fg : Theme.muted
                     }
 
