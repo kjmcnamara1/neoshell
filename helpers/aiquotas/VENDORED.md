@@ -20,7 +20,15 @@
 3. `providers/antigravity.sh` and `antigravity-statusline.sh`: the default state dir
    `$XDG_CACHE_HOME/dms-ai-quotas` → `$XDG_CACHE_HOME/neoshell/ai-quotas`.
 
-`providers/lib.sh`, `providers/claude.sh`, `providers/opencode.sh` and `LICENSE` are byte-identical to upstream.
+4. `providers/claude.sh` (marked `neoshell:`): `claude_refresh_login` renews an
+   expired access token through `platform.claude.com/v1/oauth/token` (Claude Code's
+   client id, `refresh_token` grant) and writes the rotated tokens back to
+   `.credentials.json` (atomic rename, under a `flock`, only if the file still holds
+   the spent refresh token). A stored login error is ignored once the credentials
+   file is newer than it. `CLAUDE_OAUTH_TOKEN_URL` and `CLAUDE_USAGE_URL` override
+   the endpoints (tests: `tests/test_aiquotas_claude.py`).
+
+`providers/lib.sh`, `providers/opencode.sh` and `LICENSE` are byte-identical to upstream.
 Don't reformat these files; they are `#!/bin/sh` / sourced, so the shebang-based
 shellcheck/shfmt in `mise run lint`/`fmt` doesn't pick them up.
 

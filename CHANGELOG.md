@@ -24,6 +24,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   their cards; each gets its own line and the cards grow to fit.
 - Keyboard-shortcuts OSD icon sat right of centre in its pill (asymmetric
   glyph side bearings); icon-only OSDs now centre on the glyph's ink.
+- AI popup no longer shows "Claude login expired" after Claude Code has been
+  idle for 8 hours: the quota helper renews the expired access token itself
+  (writing the new tokens back to `~/.claude/.credentials.json`, as Claude Code
+  does), and a stored login error clears as soon as the credentials change.
 
 ## [0.3.0] - 2026-12-09
 

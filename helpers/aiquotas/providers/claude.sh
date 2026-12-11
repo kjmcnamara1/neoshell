@@ -81,13 +81,73 @@ claude_used_since() {
     [ -n "$(find "$projects_dir" -name '*.jsonl' -newer "$auth_dir/claude-since" -print -quit 2>/dev/null)" ]
 }
 
+# neoshell: renew an expired Claude Code access token with its refresh token, the
+# way Claude Code does, and write the new tokens back to the credentials file
+# (the refresh token is single-use, so Claude Code must get the new one). Secrets
+# stay in files: jq reads them, curl sends them with @file. On any failure the
+# credentials are left untouched and the poll reports the 401 as before.
+claude_refresh_login() {
+    [ -f "$creds" ] && [ ! -L "$creds" ] || return 1
+    command -v flock >/dev/null 2>&1 || return 1
+    _lock="$(dirname "$poll_state")/claude-refresh.lock"
+    # A failed exec redirection ends sh, so check that the lock file opens first.
+    (: >>"$_lock") 2>/dev/null || return 1
+    exec 9>>"$_lock"
+    flock -w 20 9 || { exec 9>&-; return 1; }
+    _rc=1
+    _old_refresh=$(jq -r '.claudeAiOauth.refreshToken // empty | @sh' "$creds" 2>/dev/null)
+    _expires=$(jq -r '.claudeAiOauth.expiresAt // 0 | floor' "$creds" 2>/dev/null)
+    case "$_expires" in '' | *[!0-9]*) _expires=0 ;; esac
+    if [ $((_expires / 1000)) -gt $((now + 300)) ]; then
+        # Someone (Claude Code, another run) renewed it while we waited.
+        _rc=0
+    elif [ -n "$_old_refresh" ]; then
+        _body="$auth_dir/claude-refresh-body"
+        _resp="$auth_dir/claude-refresh-response"
+        http_code=""
+        jq -c '{grant_type: "refresh_token", refresh_token: .claudeAiOauth.refreshToken,
+                client_id: "9d1c250a-e61b-44d9-88ed-5944d1962f5e"}' "$creds" > "$_body" 2>/dev/null &&
+        _headers=$(aiq_headers claude-refresh "Content-Type: application/json") &&
+        aiq_request "$_headers" "${CLAUDE_OAUTH_TOKEN_URL:-https://platform.claude.com/v1/oauth/token}" \
+            -X POST --data-binary "@$_body" -H "User-Agent: neoshell-ai-quotas"
+        case "${http_code:-}" in
+            2??)
+                printf '%s' "$http_body" > "$_resp"
+                _tmp=$(mktemp "$(dirname "$creds")/.credentials.neoshell.XXXXXX") && {
+                    # Write only if the file still holds the token we spent, and the
+                    # response has a new access token.
+                    if jq -e --argjson nowms "$((now * 1000))" -s '
+                        .[0] as $c | .[1] as $r
+                        | if ($r.access_token | type) != "string" or $r.access_token == "" then error("no token")
+                          else $c | .claudeAiOauth += ({accessToken: $r.access_token,
+                                expiresAt: ($nowms + (($r.expires_in // 28800) * 1000))}
+                              + (if ($r.refresh_token | type) == "string" then {refreshToken: $r.refresh_token} else {} end)
+                              + (if ($r.scope | type) == "string" then {scopes: ($r.scope | split(" "))} else {} end))
+                          end' "$creds" "$_resp" > "$_tmp" 2>/dev/null &&
+                       [ "$(jq -r '.claudeAiOauth.refreshToken // empty | @sh' "$creds" 2>/dev/null)" = "$_old_refresh" ] &&
+                       chmod 600 "$_tmp" && mv -f "$_tmp" "$creds"; then
+                        _rc=0
+                    else
+                        rm -f "$_tmp"
+                    fi
+                }
+                ;;
+        esac
+        rm -f "$_body" "$_resp" "${_headers:-}"
+    fi
+    exec 9>&-
+    [ "$_rc" = 0 ] || return 1
+    eval "$(jq -r '.claudeAiOauth // {} | @sh "access_token=\(.accessToken // "")
+        expires_at=\(.expiresAt // 0 | floor)"' "$creds" 2>/dev/null)"
+}
+
 # Ask the usage API. On success, store the snapshot in the poll state. Always
 # store when to ask next, and a login or access error to show until a newer
 # snapshot arrives. Sets claude_error when the request fails.
 claude_poll_api() {
     response_headers="$auth_dir/claude-response"
     headers=$(aiq_headers claude "Authorization: Bearer $access_token")
-    aiq_request "$headers" https://api.anthropic.com/api/oauth/usage \
+    aiq_request "$headers" "${CLAUDE_USAGE_URL:-https://api.anthropic.com/api/oauth/usage}" \
         -D "$response_headers" \
         -H "anthropic-beta: oauth-2025-04-20" \
         -H "User-Agent: dms-ai-quotas"
@@ -151,8 +211,9 @@ fetch_claude() {
     projects_dir="$config_dir/projects"
     creds="$config_dir/.credentials.json"
     # One jq run per file: .claude.json can be large, and the local refresh runs often.
-    access_token="" login_type="" login_tier="" account="" plan_type="" plan_tier=""
+    access_token="" expires_at=0 login_type="" login_tier="" account="" plan_type="" plan_tier=""
     eval "$(jq -r '.claudeAiOauth // {} | @sh "access_token=\(.accessToken // "")
+        expires_at=\(.expiresAt // 0 | floor)
         login_type=\(.subscriptionType // "") login_tier=\(.rateLimitTier // "")"' "$creds" 2>/dev/null)"
     # Claude Code refreshes the profile in .claude.json. The credentials keep the
     # plan from login time, so they are only the fallback.
@@ -177,16 +238,29 @@ fetch_claude() {
     used=0
     [ "$age" -lt 60 ] || ! claude_used_since "$newest" || used=1
 
-    retry_at=0 checked_at=0
-    eval "$(jq -r '@sh "retry_at=\(.retry_at // 0 | floor) checked_at=\(.checked_at // 0 | floor)"' \
+    retry_at=0 checked_at=0 error_at=0
+    eval "$(jq -r '@sh "retry_at=\(.retry_at // 0 | floor) checked_at=\(.checked_at // 0 | floor) error_at=\(.error.at // 0 | floor)"' \
         "$poll_state" 2>/dev/null)"
-    case "$retry_at$checked_at" in *[!0-9]*) retry_at=0 checked_at=0 ;; esac
+    case "$retry_at$checked_at$error_at" in *[!0-9]*) retry_at=0 checked_at=0 error_at=0 ;; esac
+    case "$expires_at" in '' | *[!0-9]*) expires_at=0 ;; esac
+    # neoshell: credentials written after a stored error (Claude Code logged in or
+    # renewed the token) make that error stale, so ask again now.
+    creds_mtime=$(stat -c %Y "$creds" 2>/dev/null || echo 0)
+    if [ "$error_at" -gt 0 ] && [ "$creds_mtime" -gt "$error_at" ]; then
+        retry_at=0 checked_at=0 error_at=$creds_mtime
+    else
+        error_at=0
+    fi
 
     claude_error=""
     if [ -n "$access_token" ] &&
        [ "$now" -ge "$retry_at" ] &&
        [ $((now - checked_at)) -ge 60 ] &&
        { [ "$age" -ge 900 ] || { [ "$used" = 1 ] && [ "$age" -ge 60 ]; }; }; then
+        # neoshell: renew an expired token first, so the quota shows without starting Claude Code.
+        if [ "$expires_at" -gt 0 ] && [ "$now" -ge $((expires_at / 1000 - 60)) ]; then
+            claude_refresh_login || true
+        fi
         claude_poll_api
         [ -n "$claude_error" ] || {
             snapshots=$(claude_snapshots)
@@ -198,8 +272,8 @@ fetch_claude() {
 
     # A stored login or access error newer than every snapshot wins, also while
     # the module waits to ask again.
-    stored_error=$(jq -c --arg account "$account" --argjson newest "$newest" '
-        .error | select(. != null and .account == $account and .at > $newest) | .result' "$poll_state" 2>/dev/null)
+    stored_error=$(jq -c --arg account "$account" --argjson newest "$newest" --argjson since "$error_at" '
+        .error | select(. != null and .account == $account and .at > $newest and .at >= $since) | .result' "$poll_state" 2>/dev/null)
     if [ -n "$stored_error" ]; then
         printf '%s\n' "$stored_error"
         return
