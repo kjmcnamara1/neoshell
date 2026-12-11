@@ -93,16 +93,25 @@ TestCase {
             }
         });
         const apps = N.outputApps(s, "A");
-        compare(apps.map(a => a.app_id), ["web", "term", "float", "web"]);
-        compare(apps.map(a => a.count), [1, 2, 2, 1]);
+        compare(apps.map(a => a.app_id), ["web", "term", "float"]);
+        compare(apps.map(a => a.count), [1, 2, 1]);
         compare(apps[1].ids, [10, 12]);
         compare(apps[1].focused, true);
-        compare(apps[2].ids, [13, 14]);
-        compare(apps[2].urgent, true);
-        compare(apps[2].active, true);
-        compare(apps[3].active, false);
+        compare(apps[2].ids, [13]);
+        compare(apps[2].urgent, false);
         compare(N.outputApps(s, "B").map(a => a.app_id), ["other"]);
         compare(N.outputApps(s, "C"), []);
+        // switching the active workspace on A shows only that workspace's windows
+        const s2 = N.reduce(s, {
+            WorkspaceActivated: {
+                id: 2,
+                focused: true
+            }
+        });
+        const apps2 = N.outputApps(s2, "A");
+        compare(apps2.map(a => a.app_id), ["float", "web"]);
+        compare(apps2[0].ids, [14]);
+        compare(apps2[0].urgent, true);
     }
 
     function test_windowLayoutsChanged() {

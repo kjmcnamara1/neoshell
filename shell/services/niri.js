@@ -228,35 +228,33 @@ function outputWorkspaces(state, output) {
     });
 }
 
-// This output's windows as an app strip: workspaces in idx order, tiled windows
-// by column then row, floating ones after them; neighbouring windows of the
-// same app collapse into one entry. [{app_id, ids, count, focused, urgent,
-// active (on the output's active workspace)}]
+// This output's active workspace windows as an app strip: tiled windows by
+// column then row, floating ones after them; neighbouring windows of the same
+// app collapse into one entry. [{app_id, ids, count, focused, urgent}]
 function outputApps(state, output) {
+    const ws = state.workspaces.find(w => w.output === output && w.is_active);
+    if (!ws)
+        return [];
     const out = [];
-    for (const ws of state.workspaces.filter(w => w.output === output)) {
-        const wins = state.windows.filter(w => w.workspace_id === ws.id).sort((a, b) => {
-            const pa = a.pos || [Infinity, Infinity], pb = b.pos || [Infinity, Infinity];
-            return pa[0] - pb[0] || pa[1] - pb[1] || a.id - b.id;
-        });
-        for (const w of wins) {
-            const last = out[out.length - 1];
-            if (last && last.app_id === w.app_id) {
-                last.ids.push(w.id);
-                last.count++;
-                last.focused = last.focused || w.is_focused;
-                last.urgent = last.urgent || w.is_urgent;
-                last.active = last.active || ws.is_active;
-            } else {
-                out.push({
-                    app_id: w.app_id,
-                    ids: [w.id],
-                    count: 1,
-                    focused: w.is_focused,
-                    urgent: w.is_urgent,
-                    active: ws.is_active
-                });
-            }
+    const wins = state.windows.filter(w => w.workspace_id === ws.id).sort((a, b) => {
+        const pa = a.pos || [Infinity, Infinity], pb = b.pos || [Infinity, Infinity];
+        return pa[0] - pb[0] || pa[1] - pb[1] || a.id - b.id;
+    });
+    for (const w of wins) {
+        const last = out[out.length - 1];
+        if (last && last.app_id === w.app_id) {
+            last.ids.push(w.id);
+            last.count++;
+            last.focused = last.focused || w.is_focused;
+            last.urgent = last.urgent || w.is_urgent;
+        } else {
+            out.push({
+                app_id: w.app_id,
+                ids: [w.id],
+                count: 1,
+                focused: w.is_focused,
+                urgent: w.is_urgent
+            });
         }
     }
     return out;

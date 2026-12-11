@@ -40,6 +40,7 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 - Bar `shortcuts` indicator now follows `capslock`: hidden unless active (no
   longer shown muted in the hover-revealed group), lit in the theme's
   `accent2` colour, with an OSD flash when toggled.
+- Bar `windows` widget now shows only windows on the output's active workspace.
 
 ### Fixed
 

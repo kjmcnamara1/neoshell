@@ -6,11 +6,10 @@ import Quickshell.Widgets
 import qs.services
 import qs.theme
 
-// This output's open windows as app icons, left to right (workspaces in
-// order, then columns); neighbouring windows of one app collapse to one icon
-// with "×N". Windows off the active workspace are dimmed, the focused app is
-// underlined (red when urgent). Click focuses the app's window, clicking
-// again cycles through its windows.
+// This output's active workspace windows as app icons, left to right (by
+// column, then floating); neighbouring windows of one app collapse to one icon
+// with "×N". The focused app is underlined (red when urgent). Click focuses
+// the app's window, clicking again cycles through its windows.
 BarWidget {
     id: root
 
@@ -36,7 +35,6 @@ BarWidget {
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
             implicitWidth: appRow.implicitWidth
             implicitHeight: root.implicitHeight
-            opacity: modelData.active ? 1 : 0.45
 
             Row {
                 id: appRow

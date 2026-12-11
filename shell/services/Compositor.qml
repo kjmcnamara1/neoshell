@@ -57,7 +57,7 @@ Singleton {
         return N.outputWorkspaces(state, output);
     }
 
-    // One output's windows as an app strip (niri.js outputApps).
+    // One output's active workspace windows as an app strip (niri.js outputApps).
     function outputApps(output: string): var {
         return N.outputApps(state, output);
     }
