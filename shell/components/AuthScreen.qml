@@ -94,6 +94,13 @@ Item {
         }
     }
 
+    // SystemClock uses QTimer (CLOCK_MONOTONIC), which pauses during suspend;
+    // callers invoke this on wake so surviving screens don't keep pre-sleep time.
+    function syncClock(): void {
+        clock.enabled = false;
+        clock.enabled = true;
+    }
+
     GlassPanel {
         id: bottomBar
 

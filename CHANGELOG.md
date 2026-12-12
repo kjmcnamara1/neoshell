@@ -6,6 +6,12 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Fixed
+
+- Lock screen and bar clocks now resync immediately on wake from sleep instead
+  of staying on the pre-sleep minute on monitors that stay connected across
+  suspend.
+
 ## [0.4.0] - 2026-12-11
 
 ### Added

@@ -24,6 +24,15 @@ BarWidget {
         precision: /s/.test(root.format) ? SystemClock.Seconds : SystemClock.Minutes
     }
 
+    Connections {
+        target: Logind
+
+        function onWoke(): void {
+            clock.enabled = false;
+            clock.enabled = true;
+        }
+    }
+
     BarText {
         text: Qt.formatDateTime(root.when, root.format)
         font.bold: true

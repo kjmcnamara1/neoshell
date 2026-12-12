@@ -215,7 +215,17 @@ Scope {
                     }
                 }
 
+                Connections {
+                    target: Logind
+
+                    function onWoke(): void {
+                        authScreen.syncClock();
+                    }
+                }
+
                 AuthScreen {
+                    id: authScreen
+
                     anchors.fill: parent
                     wallpaper: surface.screen ? Wallpaper.pathFor(surface.screen.name) : "" // qmllint disable missing-property
                     card: surface.primary ? authCard : null
