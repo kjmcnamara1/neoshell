@@ -7,12 +7,16 @@
 #   native  The snapshot that antigravity-statusline.sh writes on each agy turn
 #           ($ANTIGRAVITY_USAGE_FILE), for setups without a usable token.
 #
-# The access token comes from the agy keyring entry while it is valid; only agy
-# renews it. Otherwise it comes from a T3 Code Antigravity sign-in
-# (~/.t3/userdata/providers/antigravity/*/antigravity-acp/acp_token.json), which
-# carries its own OAuth client, so this module renews a token from it in memory.
+# The access token comes from the agy keyring entry while it is valid; when it
+# expires this module renews it from the entry's refresh token (see
+# antigravity_refresh_login). Otherwise it comes from a T3 Code Antigravity
+# sign-in (~/.t3/userdata/providers/antigravity/*/antigravity-acp/acp_token.json),
+# which carries its own OAuth client, so this module renews a token from it in
+# memory.
 #
-# Env: ANTIGRAVITY_USAGE_FILE, ANTIGRAVITY_STATE_FILE
+# Env: ANTIGRAVITY_USAGE_FILE, ANTIGRAVITY_STATE_FILE,
+# ANTIGRAVITY_OAUTH_TOKEN_URL, ANTIGRAVITY_QUOTA_HOSTS (endpoint overrides),
+# ANTIGRAVITY_CLIENT_ID, ANTIGRAVITY_CLIENT_SECRET (OAuth client override)
 
 # jq: one bucket {bucketId, window?, remainingFraction, resetAt} to an entry. The
 # name comes from the bucket ID, so the API and the status line agree.
@@ -41,6 +45,76 @@ def entries_from_buckets: [.[] | bucket_entry] | sort_by(.rank) | map(del(.rank)
 
 ANTIGRAVITY_UA="antigravity/hub/2.24.0 (aidev_client; os_type=linux; arch=$(uname -m | sed 's/^x86_64$/x64/; s/^aarch64$/arm64/'); cl=963137146)"
 
+# neoshell: renew an expired agy access token with the keyring entry's refresh
+# token, the way agy does, using agy's public installed-app OAuth client (the
+# client_id/secret baked into every agy copy; not a user secret). Google does
+# not rotate the refresh token, but a replacement is kept if one comes back.
+# The new access token is written back to the keyring so agy and later polls
+# reuse it (under a flock, only if the entry still holds the refresh token we
+# spent; a failed write-back still leaves the in-memory token usable here).
+# Secrets stay out of process arguments: jq builds the form, curl sends it
+# with @file. On any failure the keyring is left untouched and the caller
+# falls through as before. Sets access_token and expires_at on success.
+antigravity_refresh_login() {
+    command -v flock >/dev/null 2>&1 || return 1
+    _lock="$(dirname "$state")/antigravity-refresh.lock"
+    # A failed exec redirection ends sh, so check that the lock file opens first.
+    (: >>"$_lock") 2>/dev/null || return 1
+    exec 9>>"$_lock"
+    flock -w 20 9 || { exec 9>&-; return 1; }
+    _rc=1
+    _stored=$(aiq_secret_lookup service gemini username antigravity)
+    _refresh=$(printf '%s' "$_stored" | jq -r '.token.refresh_token // empty' 2>/dev/null)
+    _expiry=$(printf '%s' "$_stored" | jq -r '.token.expiry // empty' 2>/dev/null)
+    expires_at=0
+    [ -z "$_expiry" ] || expires_at=$(date -d "$_expiry" +%s 2>/dev/null || printf '0')
+    case "$expires_at" in ''|*[!0-9]*) expires_at=0 ;; esac
+    if [ -n "$_refresh" ] && [ "$expires_at" -gt $((now + 60)) ]; then
+        # agy (or another run) renewed it while we waited for the lock.
+        access_token=$(printf '%s' "$_stored" | jq -r '.token.access_token // empty' 2>/dev/null)
+        [ -n "$access_token" ] && _rc=0
+    elif [ -n "$_refresh" ]; then
+        _body="$auth_dir/antigravity-refresh-token"
+        _headers=""
+        http_code=""
+        jq -r -cn --arg id "${ANTIGRAVITY_CLIENT_ID:-1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com}" \
+            --arg secret "${ANTIGRAVITY_CLIENT_SECRET:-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}" \
+            --arg rt "$_refresh" \
+            '"client_id=\($id|@uri)&client_secret=\($secret|@uri)&refresh_token=\($rt|@uri)&grant_type=refresh_token"' \
+            > "$_body" 2>/dev/null &&
+        _headers=$(aiq_headers antigravity-refresh "Content-Type: application/x-www-form-urlencoded") &&
+        aiq_request "$_headers" "${ANTIGRAVITY_OAUTH_TOKEN_URL:-https://oauth2.googleapis.com/token}" --data "@$_body"
+        case "${http_code:-}" in
+            2??)
+                _new_access=$(printf '%s' "$http_body" | jq -r '.access_token // empty' 2>/dev/null)
+                _expires_in=$(printf '%s' "$http_body" | jq -r '.expires_in // 3600 | floor' 2>/dev/null)
+                case "$_expires_in" in ''|*[!0-9]*) _expires_in=3600 ;; esac
+                _new_refresh=$(printf '%s' "$http_body" | jq -r '.refresh_token // empty' 2>/dev/null)
+                [ -n "$_new_refresh" ] || _new_refresh="$_refresh"
+                if [ -n "$_new_access" ]; then
+                    access_token="$_new_access"
+                    expires_at=$((now + _expires_in))
+                    # Write back only if the entry still holds the token we spent.
+                    _current=$(aiq_secret_lookup service gemini username antigravity)
+                    if [ "$(printf '%s' "$_current" | jq -r '.token.refresh_token // empty' 2>/dev/null)" = "$_refresh" ]; then
+                        _updated=$(printf '%s' "$_current" | jq -c --arg at "$_new_access" --arg rt "$_new_refresh" \
+                            --argjson exp "$expires_at" --argjson ei "$_expires_in" \
+                            '.token += {access_token: $at, refresh_token: $rt,
+                                        expiry: ($exp | gmtime | strftime("%Y-%m-%dT%H:%M:%SZ")),
+                                        expires_in: $ei}' 2>/dev/null)
+                        [ -z "$_updated" ] || printf '%s' "$_updated" | timeout "${AIQ_VAULT_TIMEOUT:-3}" \
+                            secret-tool store --label=gemini service gemini username antigravity >/dev/null 2>&1 || true
+                    fi
+                    _rc=0
+                fi
+                ;;
+        esac
+        rm -f "$_body" ${_headers:+"$_headers"}
+    fi
+    exec 9>&-
+    [ "$_rc" = 0 ]
+}
+
 # Set access_token and project from the first usable sign-in. Returns 1 when none.
 antigravity_token() {
     project=""
@@ -51,6 +125,9 @@ antigravity_token() {
         expires_at=0
         [ -z "$expiry" ] || expires_at=$(date -d "$expiry" +%s 2>/dev/null || printf '0')
         [ -n "$access_token" ] && [ "$expires_at" -gt $((now + 60)) ] && return 0
+        # neoshell: renew an expired token ourselves, so the quota shows
+        # without starting agy (the keyring refresh token is still valid).
+        antigravity_refresh_login && return 0
     fi
     for token_file in "$HOME"/.t3/userdata/providers/antigravity/*/antigravity-acp/acp_token.json; do
         [ -s "$token_file" ] || continue
@@ -79,8 +156,12 @@ antigravity_poll_api() {
         body=$(jq -cn --arg p "$project" 'if $p == "" then {} else {project: $p} end')
         buckets="[]"
         first_code=""
-        for host in daily-cloudcode-pa cloudcode-pa; do
-            aiq_request "$headers" "https://$host.googleapis.com/v1internal:retrieveUserQuotaSummary" \
+        for host in ${ANTIGRAVITY_QUOTA_HOSTS:-daily-cloudcode-pa cloudcode-pa}; do
+            case "$host" in
+                *://*) quota_url="$host/v1internal:retrieveUserQuotaSummary" ;;
+                *) quota_url="https://$host.googleapis.com/v1internal:retrieveUserQuotaSummary" ;;
+            esac
+            aiq_request "$headers" "$quota_url" \
                 -H "Content-Type: application/json" -H "User-Agent: $ANTIGRAVITY_UA" --data "$body"
             [ -n "$first_code" ] || first_code=$http_code
             case "$http_code" in 2??) ;; *) continue ;; esac

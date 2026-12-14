@@ -28,6 +28,16 @@
    file is newer than it. `CLAUDE_OAUTH_TOKEN_URL` and `CLAUDE_USAGE_URL` override
    the endpoints (tests: `tests/test_aiquotas_claude.py`).
 
+5. `providers/antigravity.sh` (marked `neoshell:`): `antigravity_refresh_login`
+   renews an expired agy access token through `oauth2.googleapis.com/token`
+   (agy's public installed-app OAuth client, `refresh_token` grant) and writes
+   the new access token back to the keyring entry (under a `flock`, only if the
+   entry still holds the spent refresh token), so the quota shows without
+   starting agy. Google does not rotate the refresh token; a replacement is
+   kept if one comes back. `ANTIGRAVITY_OAUTH_TOKEN_URL` and
+   `ANTIGRAVITY_QUOTA_HOSTS` override the endpoints (tests:
+   `tests/test_aiquotas_antigravity.py`, with a fake `secret-tool`).
+
 `providers/lib.sh`, `providers/opencode.sh` and `LICENSE` are byte-identical to upstream.
 Don't reformat these files; they are `#!/bin/sh` / sourced, so the shebang-based
 shellcheck/shfmt in `mise run lint`/`fmt` doesn't pick them up.
@@ -42,7 +52,8 @@ neoshell's API poll state never writes into DMS's `dms-ai-quotas` directory, and
 only reads that file (the Claude Code status-line snapshot), and it is the freshest
 source while that status line is installed.
 
-antigravity.sh reads agy's keyring token (`secret-tool`) or a T3 Code sign-in and
+antigravity.sh reads agy's keyring token (`secret-tool`), renews it from the
+entry's refresh token once it expires (patch 5), or uses a T3 Code sign-in, and
 asks Google's quota endpoint the way agy does. When that is refused, it falls back to
 the snapshot `antigravity-statusline.sh` saves on each agy turn; to use it, set the
 script as agy's status line in `~/.gemini/antigravity-cli/settings.json`:

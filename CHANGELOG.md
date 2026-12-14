@@ -11,6 +11,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 - Lock screen and bar clocks now resync immediately on wake from sleep instead
   of staying on the pre-sleep minute on monitors that stay connected across
   suspend.
+- AI popup no longer shows "Antigravity is not signed in" an hour after agy was
+  last used: the quota helper renews the expired access token itself from the
+  keyring refresh token (agy's public OAuth client, as agy does) and writes the
+  new token back to the keyring.
 
 ## [0.4.0] - 2026-12-11
 
