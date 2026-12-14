@@ -145,12 +145,16 @@ BarPopup {
     }
 
     width: Theme.s(420)
-    headerIds: ["edit"]
+    headerIds: ["refresh", "edit"]
     headerLabels: ({
+            refresh: "refresh",
             edit: "edit AGENTS.md"
         })
     function headerActivate(id: string): void {
-        editAgents();
+        if (id === "refresh")
+            Ai.refresh();
+        else
+            editAgents();
     }
     spacing: 0
     count: items.length
@@ -196,11 +200,19 @@ BarPopup {
         statusColor: root.statusLine.error ? Theme.urgent : Theme.muted
         statusOpacity: root.statusFade
 
-        actions: HeaderButton {
-            glyph: String.fromCodePoint(0xF03EB) // pencil
-            selected: root.hid === "edit"
-            onClicked: root.editAgents()
-        }
+        actions: [
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF0450) // refresh
+                busy: Ai.busy
+                selected: root.hid === "refresh"
+                onClicked: Ai.refresh()
+            },
+            HeaderButton {
+                glyph: String.fromCodePoint(0xF03EB) // pencil
+                selected: root.hid === "edit"
+                onClicked: root.editAgents()
+            }
+        ]
     }
 
     Item {

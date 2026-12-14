@@ -6,6 +6,11 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Added
+
+- AI popup gained a refresh button in its header, next to the edit
+  AGENTS.md button (it calls the same refresh as the `r` key).
+
 ### Fixed
 
 - Lock screen and bar clocks now resync immediately on wake from sleep instead
