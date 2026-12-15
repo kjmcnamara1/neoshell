@@ -13,7 +13,7 @@ Item {
 
     required property var rec
     property bool selected: false
-    property bool showHeader: false // first card of its app group (history)
+    property bool showHeader: false // first card of a same-app run (history)
     property bool showApp: false // app name next to the age (popups)
     property int groupSize: 1
     property real now: Date.now()

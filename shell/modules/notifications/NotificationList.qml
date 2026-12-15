@@ -11,11 +11,11 @@ ListView {
     id: root
 
     property var entries: []
-    property string mode: "history" // "history" (grouped, forget) | "popup"
+    property string mode: "history" // "history" (chronological, grouped runs, forget) | "popup"
     property bool keyboard: false // show the selection
     property int pickerIndex: -1
     property real now: Date.now()
-    readonly property var rows: mode === "history" ? N.ordered(entries) : entries
+    readonly property var rows: N.ordered(entries)
     readonly property var current: rows.length > 0 ? rows[N.clamp(currentIndex, rows.length)] : null
 
     function select(i: int): void {
@@ -129,7 +129,7 @@ ListView {
         pickerIndex: selected ? root.pickerIndex : -1
         showApp: root.mode === "popup"
         showHeader: root.mode === "history" && (index === 0 || (root.rows[index - 1] || {}).app !== modelData.app)
-        groupSize: showHeader ? N.groupCount(root.rows, modelData.app) : 1
+        groupSize: showHeader ? N.runLength(root.rows, index) : 1
         onClicked: root.invoke(modelData, N.defaultAction(modelData))
         onDismissed: root.dismiss(modelData)
         onActionClicked: id => root.invoke(modelData, id)

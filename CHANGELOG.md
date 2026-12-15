@@ -14,6 +14,12 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
   the selected agent's weekly quota reset (Gemini buckets only for
   Antigravity), splitting the chart into weekly periods.
 
+### Changed
+
+- Notification history is now strictly chronological (newest first): the app
+  header now only groups consecutive notifications from the same app, instead
+  of pulling all of an app's notifications together out of time order.
+
 ### Fixed
 
 - Lock screen and bar clocks now resync immediately on wake from sleep instead

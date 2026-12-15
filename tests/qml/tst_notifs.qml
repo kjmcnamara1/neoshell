@@ -66,10 +66,13 @@ TestCase {
         compare(N.add(l, rec(9, "a", 1), 0), []);
     }
 
-    function test_removeAndGroups() {
+    function test_removeAndOrdered() {
         const l = [rec(1, "a", 10), rec(2, "b", 20), rec(3, "a", 30), rec(4, "c", 5)];
-        compare(N.ordered(l).map(r => r.id), [3, 1, 2, 4]);
-        compare(N.groupCount(l, "a"), 2);
+        compare(N.ordered(l).map(r => r.id), [3, 2, 1, 4]);
+        const runs = N.ordered([rec(1, "a", 10), rec(2, "a", 20), rec(3, "b", 15), rec(4, "a", 30)]);
+        compare(runs.map(r => r.id), [4, 2, 3, 1]);
+        compare([0, 1, 2, 3].map(i => N.runLength(runs, i)), [2, 1, 1, 1]);
+        compare(N.runLength(runs, 9), 0);
         compare(N.remove(l, "20-2").map(r => r.id), [1, 3, 4]);
         compare(N.removeApp(l, "a").map(r => r.id), [2, 4]);
     }

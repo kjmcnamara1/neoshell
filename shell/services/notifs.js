@@ -1,7 +1,7 @@
 .pragma library
 
 // Pure notification logic (unit-tested in tests/qml/tst_notifs.qml): history
-// records, grouping, capping, (de)serialization, timeout and DND policy.
+// records, ordering, capping, (de)serialization, timeout and DND policy.
 //
 // A record is plain data, safe to persist (no images, no live objects):
 //   {key, id, app, icon, summary, body, urgency: "low"|"normal"|"critical",
@@ -60,23 +60,20 @@ function removeApp(list, app) {
     return list.filter(r => r.app !== app);
 }
 
-// Display order: groups by app, the group with the newest notification first;
-// newest first inside a group. Returns the flat record list in that order.
+// Display order: chronological, newest first (stable for equal times).
 function ordered(list) {
-    const groups = [];
-    const byApp = {};
-    for (const r of list.slice().sort((a, b) => b.time - a.time)) {
-        if (!byApp[r.app]) {
-            byApp[r.app] = [];
-            groups.push(byApp[r.app]);
-        }
-        byApp[r.app].push(r);
-    }
-    return [].concat.apply([], groups);
+    return list.slice().sort((a, b) => b.time - a.time);
 }
 
-function groupCount(list, app) {
-    return list.filter(r => r.app === app).length;
+// Length of the consecutive run of list[i]'s app starting at i (a header's
+// group). Grouping never reorders: only neighbours from one app share a header.
+function runLength(list, i) {
+    if (!list[i])
+        return 0;
+    let n = 0;
+    while (i + n < list.length && list[i + n].app === list[i].app)
+        n++;
+    return n;
 }
 
 function serialize(list) {
