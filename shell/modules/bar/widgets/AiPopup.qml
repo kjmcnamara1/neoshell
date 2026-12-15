@@ -54,6 +54,11 @@ BarPopup {
     readonly property var stats: Ai.stats && Ai.stats.agents ? Ai.stats.agents[agent] ?? null : null
     // Unpriced agents (no model with a price) chart tokens instead of cost.
     readonly property bool priced: !!stats && (stats.byModel30 || []).some(m => m.cost !== null)
+    // The selected agent's quota windows, for the usage chart's weekly-reset dividers.
+    readonly property var quotaWindows: {
+        const p = (Ai.quotas || []).filter(q => q.id === agent)[0];
+        return p ? p.windows : [];
+    }
 
     // Keep the same agent selected across views where it exists.
     property string picked: ""
@@ -488,7 +493,7 @@ BarPopup {
             height: 110
 
             PopupText {
-                text: (root.priced ? "Cost" : "Tokens") + " per day, 30 days"
+                text: (root.priced ? "Cost" : "Tokens") + " per day, 30 days" + (spark.resetDays.length > 0 ? " · weekly resets" : "")
                 color: Theme.muted
                 size: -1
             }
@@ -497,6 +502,7 @@ BarPopup {
                 id: spark
 
                 readonly property var chart: A.dailyStacks(root.stats ? root.stats.daily30 : [], root.stats ? root.stats.byModel30 : [], root.priced, 6)
+                readonly property var resetDays: A.weeklyResetDays(root.quotaWindows, spark.chart.days.map(d => d.date), root.agent)
 
                 anchors.bottom: parent.bottom
                 width: parent.width
@@ -510,7 +516,9 @@ BarPopup {
                         id: bar
 
                         required property var modelData
+                        required property int index
                         readonly property real barH: modelData.segments.length > 0 ? Math.max(2, height * modelData.total / spark.chart.peak) : 0
+                        readonly property bool resetBefore: spark.resetDays.indexOf(index) >= 0
 
                         width: (spark.width - 58) / 30
                         height: spark.height
@@ -547,6 +555,15 @@ BarPopup {
                                     color: root.modelColor(modelData.slot)
                                 }
                             }
+                        }
+
+                        // Weekly reset before this bar: a divider in the gap before it.
+                        Rectangle {
+                            visible: bar.resetBefore
+                            x: -1.5
+                            width: 1
+                            height: parent.height
+                            color: Qt.alpha(Theme.urgent, 0.5)
                         }
                     }
                 }
