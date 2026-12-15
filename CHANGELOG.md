@@ -10,6 +10,9 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 - AI popup gained a refresh button in its header, next to the edit
   AGENTS.md button (it calls the same refresh as the `r` key).
+- AI popup's 30-day usage chart now draws dim red vertical divider lines where
+  the selected agent's weekly quota reset (Gemini buckets only for
+  Antigravity), splitting the chart into weekly periods.
 
 ### Fixed
 

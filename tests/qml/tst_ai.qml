@@ -320,4 +320,75 @@ TestCase {
         compare(empty.days.length, 0);
         compare(empty.peak, 0.01);
     }
+
+    function test_weeklyResetDays() {
+        const dates = [];
+        for (let i = 0; i < 30; i++) {
+            const d = new Date(2026, 11, 1 + i);
+            dates.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"));
+        }
+        const at = (y, m, d, h) => Math.round(new Date(y, m - 1, d, h || 0).getTime() / 1000);
+        const now = new Date(2026, 11, 30, 12).getTime();
+        // Next reset Jan 5 09:00: past resets Dec 29/22/15/8 (Dec 1 is index 0, skipped);
+        // non-weekly and zero-reset windows are ignored, duplicates dedupe.
+        const got = A.weeklyResetDays([
+            {
+                name: "5h",
+                resetAt: at(2027, 1, 5, 9)
+            },
+            {
+                name: "Weekly",
+                resetAt: at(2027, 1, 5, 9)
+            },
+            {
+                name: "Weekly Sonnet",
+                resetAt: at(2027, 1, 5, 9)
+            },
+            {
+                name: "Gemini - Weekly limit",
+                resetAt: 0
+            }
+        ], dates, "claude", now);
+        compare(got.join(","), "7,14,21,28");
+        // Antigravity: only Gemini buckets count; its Claude & GPT weekly
+        // window (different cadence here) must not add dividers.
+        const agy = A.weeklyResetDays([
+            {
+                name: "Gemini - Weekly limit",
+                resetAt: at(2027, 1, 5, 9)
+            },
+            {
+                name: "Gemini Argon - Weekly limit",
+                resetAt: at(2027, 1, 5, 9)
+            },
+            {
+                name: "Claude & GPT - Weekly limit",
+                resetAt: at(2026, 12, 30, 23)
+            }
+        ], dates, "antigravity", now);
+        compare(agy.join(","), "7,14,21,28");
+        compare(A.weeklyResetDays([
+            {
+                name: "Claude & GPT - Weekly limit",
+                resetAt: at(2027, 1, 5, 9)
+            }
+        ], dates, "antigravity", now).length, 0);
+        // A late-evening reset rounds to the next day's bar, and the future
+        // reset itself (Dec 30 23:00, after `now`) is not drawn.
+        const late = A.weeklyResetDays([
+            {
+                name: "Weekly",
+                resetAt: at(2026, 12, 30, 23)
+            }
+        ], dates, "claude", now);
+        compare(late.join(","), "2,9,16,23");
+        compare(A.weeklyResetDays(null, null).length, 0);
+        compare(A.weeklyResetDays([], dates, "claude", now).length, 0);
+        compare(A.weeklyResetDays([
+            {
+                name: "Weekly",
+                resetAt: 0
+            }
+        ], dates, "claude", now).length, 0);
+    }
 }

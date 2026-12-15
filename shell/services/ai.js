@@ -271,6 +271,55 @@ function insights(stats) {
     return out;
 }
 
+// Day indices in a `dates` (daily30) series where a weekly quota window
+// reset, for AiPopup divider lines. Each weekly window's resetAt is its next
+// reset; earlier resets are that instant stepped back in 7-day steps to ones
+// that already happened. A reset is rounded to the nearest day boundary
+// (bars are whole days) and the divider sits left of that day's bar; index 0
+// has no bar before it, so it is skipped. For antigravity only the Gemini
+// buckets count: its "Claude & GPT" buckets reset on their own schedule and
+// do not mark the Gemini usage weeks. `nowMs` is injectable for tests.
+function weeklyResetDays(windows, dates, providerId, nowMs) {
+    const starts = (dates || []).map(s => {
+        const p = String(s).split("-").map(Number);
+        return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).getTime() : NaN;
+    });
+    if (starts.length === 0 || isNaN(starts[0]))
+        return [];
+    const now = finite(nowMs) > 0 ? finite(nowMs) : Date.now();
+    const out = [];
+    for (const w of windows || []) {
+        if (!w || typeof w.name !== "string" || !/weekly/i.test(w.name))
+            continue;
+        if (providerId === "antigravity" && !/^Gemini\b/.test(w.name))
+            continue;
+        const reset = finite(w.resetAt);
+        if (!(reset > 0))
+            continue;
+        const t = new Date(reset * 1000);
+        if (isNaN(t.getTime()))
+            continue;
+        while (t.getTime() > now)
+            t.setDate(t.getDate() - 7);
+        // Include resets on the day before the chart starts: rounding can
+        // push a late-evening reset forward to the first bar (index 0, skipped).
+        while (t.getTime() >= starts[0] - 86400000) {
+            const boundary = new Date(t);
+            boundary.setHours(0, 0, 0, 0);
+            if (t.getTime() - boundary.getTime() > 43200000)
+                boundary.setDate(boundary.getDate() + 1);
+            const from = boundary.getTime();
+            let i = 0;
+            while (i < starts.length && !(starts[i] >= from))
+                i++;
+            if (i > 0 && i < starts.length && out.indexOf(i) < 0)
+                out.push(i);
+            t.setDate(t.getDate() - 7);
+        }
+    }
+    return out.sort((a, b) => a - b);
+}
+
 // Stacked 30-day usage series for AiPopup: segments are ordered top-to-bottom
 // so slot 0 (#1 model) sits on the bottom baseline in a QML Column, and
 // overflow models beyond maxModels share slot -1 on top.
