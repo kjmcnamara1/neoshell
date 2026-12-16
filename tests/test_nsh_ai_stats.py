@@ -35,6 +35,7 @@ def line(
     cr: int = 0,
     cw: int = 0,
     ts: str = "2026-12-04T12:00:00Z",
+    session: str | None = None,
     **usage: Any,
 ) -> str:
     u = {
@@ -44,17 +45,15 @@ def line(
         "cache_creation_input_tokens": cw,
         **usage,
     }
-    return (
-        json.dumps(
-            {
-                "type": "assistant",
-                "timestamp": ts,
-                "requestId": rid,
-                "message": {"id": mid, "model": model, "usage": u},
-            }
-        )
-        + "\n"
-    )
+    d: dict[str, Any] = {
+        "type": "assistant",
+        "timestamp": ts,
+        "requestId": rid,
+        "message": {"id": mid, "model": model, "usage": u},
+    }
+    if session is not None:
+        d["sessionId"] = session
+    return json.dumps(d) + "\n"
 
 
 def pb_varint(n: int) -> bytes:
@@ -104,6 +103,7 @@ class NshAiStatsTest(unittest.TestCase):
     file: Path
     agy: Path
     oc: Path
+    caveman: Path
 
     @override
     def setUp(self) -> None:
@@ -118,6 +118,7 @@ class NshAiStatsTest(unittest.TestCase):
         self.file = self.proj / "s.jsonl"
         self.agy = root / "agy"
         self.oc = root / "opencode"
+        self.caveman = root / "caveman.db"
 
     @override
     def tearDown(self) -> None:
@@ -130,6 +131,7 @@ class NshAiStatsTest(unittest.TestCase):
             "NSH_AGY_DIR": str(self.agy),
             "OPENCODE_DATA_DIR": str(self.oc),
             "NEOSHELL_CACHE_DIR": str(self.cache),
+            "NSH_CAVEMAN_DB": str(self.caveman),
             "NSH_AI_PRICES": str(self.prices),
             "NSH_AI_TODAY": today,
             "TZ": "UTC",
@@ -295,6 +297,71 @@ class NshAiStatsTest(unittest.TestCase):
                 "m-mystery": {"tokens": 550, "cost": None},
             },
         )
+
+    def make_caveman(self, rows: list[tuple[str, str, str, int, int, int, int]]) -> None:
+        """Caveman request log rows: (ts, session_id, route_to, prompt total, cache read,
+        cache write, output)."""
+        con = sqlite3.connect(self.caveman)
+        con.execute(
+            """CREATE TABLE requests (ts TEXT, session_id TEXT, route_to TEXT,
+               input_tokens INTEGER, cached_input_tokens INTEGER,
+               cache_creation_input_tokens INTEGER, output_tokens INTEGER, endpoint TEXT)"""
+        )
+        con.executemany(
+            "INSERT INTO requests VALUES (?, ?, ?, ?, ?, ?, ?, '/v1/messages')", rows
+        )
+        con.commit()
+        con.close()
+
+    def test_caveman_auto_resolves_same_session(self) -> None:
+        self.append(line("a", model="caveman-auto", inp=2, cr=1_000_000, session="s1"))
+        self.make_caveman([("2026-12-04 12:00:01.000", "claude:s1", "m-priced", 1000002, 1000000, 0, 0)])
+        out = self.run_helper()
+        self.assertEqual(out["today"]["cost"], 0.1)
+        self.assertEqual([m["model"] for m in out["byModel30"]], ["m-priced"])
+        self.assertEqual(out["unpriced"], [])
+
+    def test_caveman_auto_resolves_globally_without_session(self) -> None:
+        self.append(line("a", model="caveman-auto", inp=2, cr=1_000_000))
+        self.make_caveman([("2026-12-04 12:00:01.000", "", "m-priced", 1000002, 1000000, 0, 0)])
+        out = self.run_helper()
+        self.assertEqual(out["today"]["cost"], 0.1)
+        self.assertEqual([m["model"] for m in out["byModel30"]], ["m-priced"])
+
+    def test_caveman_auto_session_beats_nearer_other_session(self) -> None:
+        self.append(line("a", model="caveman-auto", inp=2, cr=1_000_000, session="s1"))
+        self.make_caveman(
+            [
+                ("2026-12-04 12:00:01.000", "claude:other", "m-priced", 1000002, 1000000, 0, 0),
+                ("2026-12-04 12:01:40.000", "claude:s1", "m-mystery", 1000002, 1000000, 0, 0),
+            ]
+        )
+        out = self.run_helper()
+        self.assertEqual(out["today"]["cost"], 0.0)
+        self.assertEqual(out["today"]["tokens"]["cache_read"], 1_000_000)
+        self.assertEqual([m["model"] for m in out["byModel30"]], ["m-mystery"])
+        self.assertEqual(out["unpriced"], ["m-mystery"])
+
+    def test_caveman_auto_unresolved_without_db(self) -> None:
+        self.append(line("a", model="caveman-auto", inp=2, cr=1_000_000, session="s1"))
+        out = self.run_helper()
+        self.assertEqual(out["today"]["cost"], 0.0)
+        self.assertEqual([m["model"] for m in out["byModel30"]], ["caveman-auto"])
+        self.assertIsNone(out["byModel30"][0]["cost"])
+        self.assertEqual(out["unpriced"], ["caveman-auto"])
+
+    def test_caveman_auto_far_future_row_not_used(self) -> None:
+        self.append(line("a", model="caveman-auto", inp=2, cr=1_000_000, session="s1"))
+        self.make_caveman([("2026-12-05 12:00:00.000", "claude:s1", "m-priced", 1000002, 1000000, 0, 0)])
+        out = self.run_helper()
+        self.assertEqual(out["unpriced"], ["caveman-auto"])
+
+    def test_explicit_model_not_rewritten_by_caveman(self) -> None:
+        self.append(line("a", inp=2, cr=1_000_000))
+        self.make_caveman([("2026-12-04 12:00:01.000", "", "m-mystery", 1000002, 1000000, 0, 0)])
+        out = self.run_helper()
+        self.assertEqual(out["today"]["cost"], 0.1)
+        self.assertEqual([m["model"] for m in out["byModel30"]], ["m-priced"])
 
 
 class NshAiStatsAgyTest(NshAiStatsTest):

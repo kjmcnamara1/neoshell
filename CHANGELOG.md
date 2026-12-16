@@ -22,6 +22,10 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Fixed
 
+- AI popup Claude costs are back: replies routed through the Caveman proxy report
+  model `caveman-auto`, which is not in the price table, so they priced at $0.00.
+  `nsh-ai-stats` now resolves `caveman-auto` to the model Caveman actually routed
+  to (from its request log in `~/.caveman/caveman.db`) before pricing.
 - Lock screen and bar clocks now resync immediately on wake from sleep instead
   of staying on the pre-sleep minute on monitors that stay connected across
   suspend.

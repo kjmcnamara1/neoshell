@@ -27,6 +27,12 @@ Rules:
 - Cost uses helpers/ai-prices.json at read time and is stored per day and model. A
   changed price file (hash) or cache version rebuilds the cache from scratch. Unknown
   models count tokens with cost null and are listed in `unpriced`.
+- `caveman-auto` is the Caveman proxy's alias: the response reports it, but the proxy
+  routed the request to a real model. Such lines are resolved to that model from
+  ~/.caveman/caveman.db `requests` (route_to), matched by the exact token tuple
+  (prompt total, cache read, cache write, output), same session first, then nearest
+  in time (Caveman's ts is UTC, 0-15 min after the transcript line). Unresolved
+  lines stay `caveman-auto`, unpriced.
 
 Antigravity: each conversation is a SQLite file in
 ~/.gemini/antigravity-cli/conversations/*.db. Every row of `steps` with usage is one
@@ -45,7 +51,8 @@ database is small and indexed, so it is queried whole on every run.
 
 Env: OPENCODE_DATA_DIR (default $XDG_DATA_HOME/opencode), CLAUDE_CONFIG_DIR (default ~/.claude), NSH_AGY_DIR (default
 ~/.gemini/antigravity-cli), NEOSHELL_CACHE_DIR (default $XDG_CACHE_HOME/neoshell),
-NSH_AI_PRICES (price file), NSH_AI_TODAY (YYYY-MM-DD, tests).
+NSH_CAVEMAN_DB (default ~/.caveman/caveman.db), NSH_AI_PRICES (price file),
+NSH_AI_TODAY (YYYY-MM-DD, tests).
 """
 
 import datetime as dt
@@ -60,8 +67,9 @@ from typing import Any, cast
 
 type DayMap = dict[str, dict[str, dict[str, Any]]]
 type PbFields = dict[int, list[int | bytes]]
+type CavemanIndex = dict[tuple[int, int, int, int], list[tuple[float, str, str]]]
 
-VERSION = 2
+VERSION = 3
 SEEN_MAX = 20000  # keys kept for dedupe; a reply's repeats are adjacent lines
 KEEP_DAYS = 400  # day totals outlive Claude Code's own transcript cleanup
 TOKEN_KEYS = ("input", "output", "cache_read", "cache_write")
@@ -89,6 +97,10 @@ def agy_dir() -> Path:
 def opencode_db() -> Path:
     xdg = env_path("XDG_DATA_HOME", Path.home() / ".local" / "share")
     return env_path("OPENCODE_DATA_DIR", xdg / "opencode") / "opencode.db"
+
+
+def caveman_db() -> Path:
+    return env_path("NSH_CAVEMAN_DB", Path.home() / ".caveman" / "caveman.db")
 
 
 def opencode_scan(path: Path) -> DayMap:
@@ -171,19 +183,62 @@ def line_cost(
     return usd
 
 
-def local_day(ts: Any) -> str | None:
+def parse_ts(ts: Any) -> dt.datetime | None:
     try:
         t = dt.datetime.fromisoformat(ts)
     except TypeError, ValueError:
         return None
-    if t.tzinfo is None:
-        t = t.replace(tzinfo=dt.UTC)
-    return t.astimezone().date().isoformat()
+    return t if t.tzinfo is not None else t.replace(tzinfo=dt.UTC)
+
+
+def local_day(ts: Any) -> str | None:
+    t = parse_ts(ts)
+    return None if t is None else t.astimezone().date().isoformat()
+
+
+def caveman_routes(path: Path) -> CavemanIndex:
+    """{token tuple: [(epoch, session_id, routed model)]} from Caveman's request log; {} when unreadable.
+
+    Caveman's input_tokens is the whole prompt (input + cache read + cache write), cached /
+    creation / output line up with the transcript's usage fields, and ts is UTC.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = con.execute(
+                """SELECT ts, session_id, route_to, input_tokens, cached_input_tokens,
+                          cache_creation_input_tokens, output_tokens
+                   FROM requests
+                   WHERE route_to IS NOT NULL AND route_to <> ''
+                     AND endpoint LIKE '%/messages'
+                     AND (input_tokens > 0 OR output_tokens > 0)
+                   ORDER BY ts"""
+            ).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    out: CavemanIndex = {}
+    for ts, sess, route, inp, cr, cw, outp in rows:
+        t = parse_ts(ts)
+        if t is None or not isinstance(route, str):
+            continue
+        key = (int(num(inp)), int(num(cr)), int(num(cw)), int(num(outp)))
+        out.setdefault(key, []).append(
+            (t.timestamp(), sess if isinstance(sess, str) else "", route)
+        )
+    return out
 
 
 class Stats:
-    def __init__(self, cache: dict[str, Any], prices: dict[str, Any], price_hash: str) -> None:
+    def __init__(
+        self, cache: dict[str, Any], prices: dict[str, Any], price_hash: str, caveman: Path
+    ) -> None:
         self.prices: dict[str, Any] = prices
+        self.caveman_path: Path = caveman
+        self._caveman: CavemanIndex | None = None
         fresh: dict[str, Any] = {
             "version": VERSION,
             "prices": price_hash,
@@ -197,6 +252,26 @@ class Stats:
         self.seen_list: list[str] = list(cache.get("seen", []))[-SEEN_MAX:]
         self.seen: set[str] = set(self.seen_list)
         self.read_bytes: int = 0
+
+    def resolve_model(
+        self, model: str, d: dict[str, Any], tup: tuple[int, int, int, int], epoch: float | None
+    ) -> str:
+        """The model a `caveman-auto` line was actually routed to, or the model unchanged."""
+        if epoch is None or not model.startswith("caveman-auto"):
+            return model
+        if self._caveman is None:
+            self._caveman = caveman_routes(self.caveman_path)
+        cands = self._caveman.get(tup)
+        if not cands:
+            return model
+        sid = d.get("sessionId")
+        keys = (sid, f"claude:{sid}") if isinstance(sid, str) and sid else ()
+        same = [c for c in cands if c[1] in keys]
+        pool = same or cands
+        # shortcut: candidates are not consumed, so identical token tuples in one session
+        # all resolve to the nearest row; upgrade only if colliding routes ever show up here.
+        pick = min(pool, key=lambda c: (0, c[0]) if c[0] >= epoch - 2 else (1, -c[0]))
+        return pick[2] if -2 <= pick[0] - epoch <= 900 else model
 
     def add_line(self, line: bytes) -> None:
         if b'"usage"' not in line:
@@ -229,6 +304,18 @@ class Stats:
             "cache_read": num(u.get("cache_read_input_tokens")),
             "cache_write": num(u.get("cache_creation_input_tokens")),
         }
+        t = parse_ts(d.get("timestamp"))
+        model = self.resolve_model(
+            model,
+            as_map(d),
+            (
+                int(tokens["input"] + tokens["cache_read"] + tokens["cache_write"]),
+                int(tokens["cache_read"]),
+                int(tokens["cache_write"]),
+                int(tokens["output"]),
+            ),
+            None if t is None else t.timestamp(),
+        )
         cost = line_cost(self.prices.get(model), u, tokens)
         rec = (
             self.cache["days"]
@@ -498,7 +585,7 @@ def run() -> dict[str, Any]:
         cache = as_map(json.loads(cpath.read_text()))
     except OSError, ValueError:
         cache = {}
-    stats = Stats(cache, prices, price_hash)
+    stats = Stats(cache, prices, price_hash, caveman_db())
     stats.scan(projects_dir())
     today_env = os.environ.get("NSH_AI_TODAY")
     today = dt.date.fromisoformat(today_env) if today_env else dt.datetime.now().astimezone().date()
