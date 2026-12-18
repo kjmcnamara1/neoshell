@@ -6,6 +6,13 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Fixed
+
+- Greeter now remembers the last session: `ShellState` gained a synchronous
+  `saveNow()` flush, called on launch before the greeter compositor quits.
+  The debounced save never fired (the process died with the compositor), so
+  the greeter always fell back to the first session alphabetically.
+
 ## [0.4.1] - 2026-12-16
 
 ### Added

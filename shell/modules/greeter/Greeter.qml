@@ -216,6 +216,7 @@ Scope {
         onLaunched: {
             ShellState.set("greeterUser", root.user ? root.user.name : null);
             ShellState.set("greeterSession", root.session ? root.session.name : null);
+            ShellState.saveNow(); // the quit in GreetdAuth ends this process; the debounce would lose it
             if (mock) {
                 auth = A.info(auth, "mock: would launch " + JSON.stringify(command));
                 mockRestart.restart();

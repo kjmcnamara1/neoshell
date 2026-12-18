@@ -39,6 +39,16 @@ Singleton {
         saveTimer.restart();
     }
 
+    // Write now instead of at the debounce: the greeter quits its compositor
+    // (and this process) right after launch, so a pending timer never fires.
+    function saveNow(): void {
+        saveTimer.stop();
+        if (root.readOnly)
+            console.warn("neoshell: state not saved (state.json unreadable)");
+        else
+            file.setText(JSON.stringify(root.data, null, 2) + "\n");
+    }
+
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Paths.stateDir])
 
     FileView {
@@ -75,11 +85,6 @@ Singleton {
         id: saveTimer
 
         interval: 300
-        onTriggered: {
-            if (root.readOnly)
-                console.warn("neoshell: state not saved (state.json unreadable)");
-            else
-                file.setText(JSON.stringify(root.data, null, 2) + "\n");
-        }
+        onTriggered: root.saveNow()
     }
 }
