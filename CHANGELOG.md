@@ -6,6 +6,8 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-18
+
 ### Fixed
 
 - `nsh brightness up/down` now works on laptop panels: the Brightness service
@@ -170,7 +172,8 @@ First packaged release.
 - `nsh install user` writes a unit that starts `qs` directly, without `mise exec`.
 - `greeter/install.sh` no longer copies the shell tree when the neoshell package provides it.
 
-[Unreleased]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/kjmcnamara1/neoshell/compare/v0.3.0...v0.4.0
