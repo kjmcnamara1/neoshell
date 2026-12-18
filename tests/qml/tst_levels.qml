@@ -1,6 +1,7 @@
 import QtQuick
 import QtTest
 import "../../shell/services/ddcutil.js" as Ddc
+import "../../shell/services/backlight.js" as Bl
 import "../../shell/services/volume.js" as Volume
 
 TestCase {
@@ -36,6 +37,17 @@ TestCase {
         compare(Ddc.parseGetvcp("VCP 10 ERR\n"), null);
         compare(Ddc.parseGetvcp("VCP 10 C 5 0\n"), null);
         compare(Ddc.parseGetvcp(""), null);
+    }
+
+    function test_parseBacklight() {
+        compare(Bl.parse("amdgpu_bl1 65535 65535 "), {
+            name: "amdgpu_bl1",
+            value: 65535,
+            max: 65535
+        });
+        compare(Bl.parse(""), null);
+        compare(Bl.parse("intel_backlight 5 0 "), null);
+        compare(Bl.parse("junk"), null);
     }
 
     function test_volumeStep() {

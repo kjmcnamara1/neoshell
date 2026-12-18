@@ -113,12 +113,12 @@ The widget has to be in the focused output's bar, or the call returns an error.
 
 ### audio · brightness · osd
 
-| Call                                            |                                          |
-| ----------------------------------------------- | ---------------------------------------- |
-| `nsh audio up <step>` / `down <step>`           | Output volume ± step %.                  |
-| `nsh audio mute` / `micMute`                    | Toggle output / input mute.              |
-| `nsh brightness up <step>` / `down <step>`      | Focused output's brightness over DDC/CI. |
-| `nsh osd show <volume\|mic\|brightness> <0..1>` | Show the OSD.                            |
+| Call                                            |                                                                                                          |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `nsh audio up <step>` / `down <step>`           | Output volume ± step %.                                                                                  |
+| `nsh audio mute` / `micMute`                    | Toggle output / input mute.                                                                              |
+| `nsh brightness up <step>` / `down <step>`      | Focused output's brightness: DDC/CI for external monitors, the backlight (via logind) for laptop panels. |
+| `nsh osd show <volume\|mic\|brightness> <0..1>` | Show the OSD.                                                                                            |
 
 ### idle · lock · polkit
 

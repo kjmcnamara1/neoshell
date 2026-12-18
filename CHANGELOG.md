@@ -6,6 +6,13 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Fixed
+
+- `nsh brightness up/down` now works on laptop panels: the Brightness service
+  only spoke DDC/CI, so internal displays (no DDC entry) silently did nothing
+  and showed no OSD. It falls back to the sysfs backlight, written through
+  logind's `SetBrightness` (the sysfs file is root-only without a udev rule).
+
 ## [0.4.2] - 2026-12-18
 
 ### Fixed
