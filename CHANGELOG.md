@@ -6,6 +6,8 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-21
+
 ### Fixed
 
 - A long password no longer spills out of the lock screen and greeter password
@@ -183,7 +185,8 @@ First packaged release.
 - `nsh install user` writes a unit that starts `qs` directly, without `mise exec`.
 - `greeter/install.sh` no longer copies the shell tree when the neoshell package provides it.
 
-[Unreleased]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/kjmcnamara1/neoshell/compare/v0.4.0...v0.4.1
