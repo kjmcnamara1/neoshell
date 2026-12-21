@@ -38,6 +38,16 @@
    `ANTIGRAVITY_QUOTA_HOSTS` override the endpoints (tests:
    `tests/test_aiquotas_antigravity.py`, with a fake `secret-tool`).
 
+6. `providers/antigravity.sh` (marked `neoshell:`): `antigravity_poll_cli`
+   runs `agy usage --json` first (unless `ANTIGRAVITY_QUOTA_HOSTS` overrides
+   the API endpoints or `ANTIGRAVITY_CLI=""`), because agy 1.6+ moved to the
+   `antigravity-unified` keyring entry and `retrieveUserQuotaSummary` returns
+   unwindowed `remainingFraction: 1` per-model stubs for those accounts. The
+   API path now tries `username antigravity-unified` before `antigravity`
+   (writing back to the entry it read) and skips unwindowed
+   `remainingFraction: 1` stubs with no `resetTime`. `ANTIGRAVITY_CLI` and
+   `ANTIGRAVITY_CLI_TIMEOUT` override the binary and timeout.
+
 `providers/lib.sh`, `providers/opencode.sh` and `LICENSE` are byte-identical to upstream.
 Don't reformat these files; they are `#!/bin/sh` / sourced, so the shebang-based
 shellcheck/shfmt in `mise run lint`/`fmt` doesn't pick them up.
