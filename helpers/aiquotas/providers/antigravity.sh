@@ -1,5 +1,7 @@
 # Antigravity agent and model quotas. The newer of two snapshots wins:
 #
+#   cli     `agy usage --json`, which owns agy's keyring login, token refresh
+#           and backend routing (returns the 5h and weekly pool buckets).
 #   api     POST retrieveUserQuotaSummary on daily-cloudcode-pa.googleapis.com, then
 #           cloudcode-pa.googleapis.com. The daily host meters personal accounts, so
 #           its value for a bucket wins. Google answers only agy, so the request sends
@@ -7,14 +9,16 @@
 #   native  The snapshot that antigravity-statusline.sh writes on each agy turn
 #           ($ANTIGRAVITY_USAGE_FILE), for setups without a usable token.
 #
-# The access token comes from the agy keyring entry while it is valid; when it
-# expires this module renews it from the entry's refresh token (see
+# The access token comes from the agy keyring entry (antigravity-unified on
+# agy 1.6+, or legacy antigravity) while it is valid; when it expires this
+# module renews it from the entry's refresh token (see
 # antigravity_refresh_login). Otherwise it comes from a T3 Code Antigravity
 # sign-in (~/.t3/userdata/providers/antigravity/*/antigravity-acp/acp_token.json),
 # which carries its own OAuth client, so this module renews a token from it in
 # memory.
 #
 # Env: ANTIGRAVITY_USAGE_FILE, ANTIGRAVITY_STATE_FILE,
+# ANTIGRAVITY_CLI, ANTIGRAVITY_CLI_TIMEOUT (agy usage override; "" disables),
 # ANTIGRAVITY_OAUTH_TOKEN_URL, ANTIGRAVITY_QUOTA_HOSTS (endpoint overrides),
 # ANTIGRAVITY_CLIENT_ID, ANTIGRAVITY_CLIENT_SECRET (OAuth client override)
 
@@ -45,6 +49,48 @@ def entries_from_buckets: [.[] | bucket_entry] | sort_by(.rank) | map(del(.rank)
 
 ANTIGRAVITY_UA="antigravity/hub/2.24.0 (aidev_client; os_type=linux; arch=$(uname -m | sed 's/^x86_64$/x64/; s/^aarch64$/arm64/'); cl=963137146)"
 
+# neoshell: read agy's keyring entry, trying the unified entry first (agy 1.6+)
+# and falling back to the legacy entry. Sets _kr_json and _kr_user.
+antigravity_keyring_lookup() {
+    _kr_json=""
+    _kr_user=""
+    for _u in antigravity-unified antigravity; do
+        _val=$(aiq_secret_lookup service gemini username "$_u")
+        if [ -n "$_val" ]; then
+            _kr_json="$_val"
+            _kr_user="$_u"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# neoshell: ask `agy usage --json` for the authoritative pool buckets. Skipped
+# when ANTIGRAVITY_QUOTA_HOSTS overrides the API endpoints (unless ANTIGRAVITY_CLI
+# is explicitly set) or when ANTIGRAVITY_CLI="". Sets `result` on success.
+antigravity_poll_cli() {
+    if [ "${ANTIGRAVITY_CLI+set}" = set ]; then
+        _cli="$ANTIGRAVITY_CLI"
+    elif [ -n "${ANTIGRAVITY_QUOTA_HOSTS:-}" ]; then
+        return 1
+    else
+        _cli="agy"
+    fi
+    [ -n "$_cli" ] && command -v "$_cli" >/dev/null 2>&1 || return 1
+    _out=$(timeout "${ANTIGRAVITY_CLI_TIMEOUT:-15}" "$_cli" usage --json 2>/dev/null) || return 1
+    _buckets=$(printf '%s' "$_out" | jq -c "$AIQ_JQ_DEFS"'
+        select(.status == "SUCCESS" and .command.name == "usage")
+        | [(.command.data.groups // [])[] | (.buckets // [])[]
+           | select((.id | type) == "string" and (.remaining_fraction | type) == "number")
+           | {bucketId: .id, window, remainingFraction: .remaining_fraction,
+              resetAt: (.reset_time | timestamp)}]
+        | select(length > 0)
+    ' 2>/dev/null) || return 1
+    [ -n "$_buckets" ] || return 1
+    result=$(printf '%s' "$_buckets" | jq -c "$AIQ_JQ_DEFS $ANTIGRAVITY_JQ_ENTRY"'{status: "ok", source: "cli", entries: entries_from_buckets}')
+    [ -n "$result" ]
+}
+
 # neoshell: renew an expired agy access token with the keyring entry's refresh
 # token, the way agy does, using agy's public installed-app OAuth client (the
 # client_id/secret baked into every agy copy; not a user secret). Google does
@@ -63,7 +109,9 @@ antigravity_refresh_login() {
     exec 9>>"$_lock"
     flock -w 20 9 || { exec 9>&-; return 1; }
     _rc=1
-    _stored=$(aiq_secret_lookup service gemini username antigravity)
+    antigravity_keyring_lookup
+    _stored="$_kr_json"
+    _target_user="$_kr_user"
     _refresh=$(printf '%s' "$_stored" | jq -r '.token.refresh_token // empty' 2>/dev/null)
     _expiry=$(printf '%s' "$_stored" | jq -r '.token.expiry // empty' 2>/dev/null)
     expires_at=0
@@ -95,7 +143,7 @@ antigravity_refresh_login() {
                     access_token="$_new_access"
                     expires_at=$((now + _expires_in))
                     # Write back only if the entry still holds the token we spent.
-                    _current=$(aiq_secret_lookup service gemini username antigravity)
+                    _current=$(aiq_secret_lookup service gemini username "$_target_user")
                     if [ "$(printf '%s' "$_current" | jq -r '.token.refresh_token // empty' 2>/dev/null)" = "$_refresh" ]; then
                         _updated=$(printf '%s' "$_current" | jq -c --arg at "$_new_access" --arg rt "$_new_refresh" \
                             --argjson exp "$expires_at" --argjson ei "$_expires_in" \
@@ -103,7 +151,7 @@ antigravity_refresh_login() {
                                         expiry: ($exp | gmtime | strftime("%Y-%m-%dT%H:%M:%SZ")),
                                         expires_in: $ei}' 2>/dev/null)
                         [ -z "$_updated" ] || printf '%s' "$_updated" | timeout "${AIQ_VAULT_TIMEOUT:-3}" \
-                            secret-tool store --label=gemini service gemini username antigravity >/dev/null 2>&1 || true
+                            secret-tool store --label="Password for '$_target_user' on 'gemini'" service gemini username "$_target_user" >/dev/null 2>&1 || true
                     fi
                     _rc=0
                 fi
@@ -118,8 +166,8 @@ antigravity_refresh_login() {
 # Set access_token and project from the first usable sign-in. Returns 1 when none.
 antigravity_token() {
     project=""
-    keyring=$(aiq_secret_lookup service gemini username antigravity)
-    if [ -n "$keyring" ]; then
+    if antigravity_keyring_lookup; then
+        keyring="$_kr_json"
         access_token=$(printf '%s' "$keyring" | jq -r '.token.access_token // empty' 2>/dev/null)
         expiry=$(printf '%s' "$keyring" | jq -r '.token.expiry // empty' 2>/dev/null)
         expires_at=0
@@ -149,7 +197,9 @@ antigravity_token() {
 # Ask both hosts and store the result in the state file. A failure is stored as
 # the error to show, and the last good answer stays.
 antigravity_poll_api() {
-    if ! antigravity_token; then
+    if antigravity_poll_cli; then
+        :
+    elif ! antigravity_token; then
         result=$(aiq_status unavailable not_authenticated "Antigravity is not signed in, or its sign-in expired. Use agy or T3 Code once.")
     else
         headers=$(aiq_headers antigravity "Authorization: Bearer $access_token")
@@ -167,9 +217,11 @@ antigravity_poll_api() {
             case "$http_code" in 2??) ;; *) continue ;; esac
             # An untouched bucket reports a rolling reset one full window ahead, which is not a real reset.
             # A host that answers with unreadable JSON adds nothing and keeps the buckets so far.
+            # neoshell: unified accounts get unwindowed per-model remainingFraction=1 stubs with no resetTime; skip those.
             next=$(printf '%s' "$http_body" | jq -c --argjson have "$buckets" --argjson now "$now" "$AIQ_JQ_DEFS"'
                 [(.groups // [{buckets: .buckets}])[] | (.buckets // [])[]
                  | select(.disabled != true and (.bucketId | type) == "string" and (.remainingFraction | type) == "number")
+                 | select(.window != null or (.bucketId | test("-(5h|weekly)$")) or .remainingFraction < 1 or .resetTime != null)
                  | (.resetTime | timestamp) as $reset
                  | ({"5h": 18000, "weekly": 604800}[.window // ""] // null) as $length
                  | {bucketId, window, remainingFraction,
@@ -224,7 +276,7 @@ fetch_antigravity() {
                capturedAt: $native.captured_at, stale: ($now - $native.captured_at >= 3600),
                entries: $native.entries}
           elif $s.result != null and $s.error == null then
-              $s.result + {source: "api", capturedAt: $s.captured_at}
+              ({source: "api"} + $s.result + {capturedAt: $s.captured_at})
           else $s.error // empty
           end
     ' 2>/dev/null || aiq_status error "" "Could not read Antigravity usage."

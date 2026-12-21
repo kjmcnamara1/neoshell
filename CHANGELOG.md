@@ -6,6 +6,15 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Fixed
+
+- Antigravity quota no longer falls back to the stale status-line snapshot
+  after `agy` 1.6+ moved its keyring entry to `antigravity-unified` and the
+  direct quota endpoint began returning unwindowed per-model stubs. The
+  provider now reads `agy usage --json` directly (falling back to the
+  `antigravity-unified` / `antigravity` keyring entries and T3 Code sign-ins,
+  while skipping empty per-model stubs).
+
 ## [0.4.3] - 2026-12-18
 
 ### Fixed
