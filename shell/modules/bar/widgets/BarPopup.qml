@@ -17,6 +17,12 @@ Column {
         return false;
     }
 
+    // Esc / q in NORMAL: return true to take it (e.g. end a selection)
+    // instead of closing the popup.
+    function cancel(): bool {
+        return false;
+    }
+
     // Run the header control `id` (see headerIds).
     function headerActivate(id: string): void {
     }

@@ -545,6 +545,7 @@ Bar popup extras on top of [keys.normal] (x / dd = dismiss: process popups send 
 | `make_default` | `["D"]`      | Ai: make the selected agent the default (again: unset)                      |
 | `kill`         | `["X"]`      | Kill                                                                        |
 | `group`        | `["a"]`      | Cpu/memory: group processes by app (l expands, h collapses)                 |
+| `visual`       | `["v"]`      | Cpu/memory: select lines (j/k extend) for x / X / y; v or Esc ends it       |
 | `toggle`       | `["T"]`      | Network: all networking; audio: mute in+out; bluetooth/tailscale/vpn: power |
 | `speedtest`    | `["s"]`      | Speedtest                                                                   |
 | `qr`           | `["Q"]`      | Qr                                                                          |

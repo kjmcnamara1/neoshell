@@ -365,7 +365,10 @@ GlassWindow {
                 });
             }
             onAction: (name, count) => win.popupKey(name, Math.max(1, count))
-            onCloseRequested: win.owner.close()
+            onCloseRequested: {
+                if (!win.popupContent?.cancel())
+                    win.owner.close();
+            }
         }
 
         GlassPanel {

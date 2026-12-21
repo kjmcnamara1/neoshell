@@ -6,6 +6,13 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ## [Unreleased]
 
+### Added
+
+- CPU and memory popups: `v` starts a line selection (`j`/`k` extend it, `v`
+  or `Esc` ends it); `x` / `dd` terminates, `X` kills and `y` copies the pids
+  of every selected process at once (`[keys.popup] visual`). The list stops
+  re-sorting while the selection is up.
+
 ## [0.4.4] - 2026-12-21
 
 ### Fixed

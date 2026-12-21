@@ -14,6 +14,8 @@ import qs.theme
 // app (a toggles, kept in ShellState `procsGrouped`): l / Enter expands an app,
 // h collapses it (from a child too). x / dd sends SIGTERM to the selected
 // process or every process of the selected app, X SIGKILL; y copies the pid;
+// v starts a line selection (j/k extend it, Esc or v ends it) that x / X / y
+// act on as a whole (the sort order holds still meanwhile);
 // / filters by name, command line or pid (Enter or Esc back to the list; the
 // filter stays). Processes come from helpers/nsh-procs while the popup is open.
 BarPopup {
@@ -32,8 +34,13 @@ BarPopup {
             m[a.pid] = a;
         return m;
     }
-    // Rows: {key, depth, proc} or {key, depth: 0, app, members}.
-    readonly property var rows: {
+    // Rows: {key, depth, proc} or {key, depth: 0, app, members}. While a
+    // visual selection is up the order is frozen (`frozen`: key -> position
+    // when it began): live values, rows that exit drop out, new rows (an
+    // expanded app's children, new processes) follow the row they came after.
+    property var frozen: null
+    readonly property var rows: frozen ? freeze(sortedRows, frozen) : sortedRows
+    readonly property var sortedRows: {
         const byKind = (a, b) => b[kind] - a[kind];
         const procs = sample ? sample.procs.slice().sort(byKind) : [];
         if (!grouped)
@@ -84,12 +91,63 @@ BarPopup {
     }
     property string status: ""
     property string selKey: "" // the selection follows its row across re-sorts
+    // Visual line selection: the anchor row's key ("" = off); the range runs
+    // from the anchor to `current` and follows its rows across re-sorts.
+    property string anchorKey: ""
+    readonly property bool visual: anchorKey !== ""
+    readonly property int anchorIndex: anchorKey !== "" ? rows.findIndex(r => r.key === anchorKey) : -1
+    readonly property int selFirst: anchorIndex < 0 ? current : Math.min(anchorIndex, current)
+    readonly property int selLast: anchorIndex < 0 ? current : Math.max(anchorIndex, current)
 
     onCurrentChanged: selKey = rows[current] ? rows[current].key : ""
     onRowsChanged: {
         const i = rows.findIndex(r => r.key === selKey);
         if (i >= 0)
             current = i;
+        if (anchorKey !== "" && !rows.some(r => r.key === anchorKey)) // the anchor row is gone (exited or filtered out)
+            setAnchor("");
+    }
+
+    function freeze(live: var, order: var): var {
+        const out = live.filter(r => r.key in order).sort((a, b) => order[a.key] - order[b.key]);
+        let prev = null;
+        for (const r of live) {
+            if (!(r.key in order))
+                out.splice(prev === null ? 0 : out.indexOf(prev) + 1, 0, r);
+            prev = r;
+        }
+        return out;
+    }
+
+    // Start ("" ends) the visual selection at row `key`; freezes the order
+    // first so `rows` is already stable when the anchor lands.
+    function setAnchor(key: string): void {
+        if (key === "") {
+            anchorKey = "";
+            frozen = null;
+            return;
+        }
+        const order = {};
+        rows.forEach((r, i) => order[r.key] = i);
+        frozen = order;
+        anchorKey = key;
+    }
+
+    function cancel(): bool {
+        if (!visual)
+            return false;
+        setAnchor("");
+        return true;
+    }
+
+    // Pids of the selected rows (an app row: every member), without duplicates.
+    function selectedPids(): var {
+        const pids = [];
+        for (const r of rows.slice(selFirst, selLast + 1))
+            for (const p of r.app ? r.members : [r.proc])
+                if (!pids.includes(p.pid))
+                    pids.push(p.pid);
+        return pids;
     }
 
     function matches(p: var): bool {
@@ -109,9 +167,13 @@ BarPopup {
         const r = rows[current];
         if (!r)
             return;
-        const pids = r.app ? r.members.map(p => String(p.pid)) : [String(r.proc.pid)];
+        const pids = selectedPids().map(String);
         Quickshell.execDetached(["kill", "-" + sig].concat(pids));
-        status = sig + " → " + (r.app ? appLabel(r.app) + " (" + pids.length + " processes)" : r.proc.name + " (" + r.proc.pid + ")");
+        if (selFirst !== selLast)
+            status = sig + " → " + (selLast - selFirst + 1) + " rows (" + pids.length + " processes)";
+        else
+            status = sig + " → " + (r.app ? appLabel(r.app) + " (" + pids.length + " processes)" : r.proc.name + " (" + r.proc.pid + ")");
+        setAnchor("");
     }
 
     function activate(i: int): void {
@@ -131,7 +193,10 @@ BarPopup {
     }
 
     function key(name: string, count: int): bool {
-        if (name === "insert") {
+        if (name === "visual") {
+            setAnchor(visual || !rows[current] ? "" : rows[current].key);
+        } else if (name === "insert") {
+            setAnchor("");
             filtering = true;
             nav.mode = "insert";
             filterField.forceActiveFocus();
@@ -141,10 +206,16 @@ BarPopup {
             signal("TERM");
         else if (name === "kill")
             signal("KILL");
-        else if (name === "group")
+        else if (name === "group") {
+            setAnchor("");
             ShellState.set("procsGrouped", !grouped);
-        else if (name === "yank" && rows[current])
-            Quickshell.clipboardText = String(rows[current].app ? rows[current].app.pid : rows[current].proc.pid);
+        } else if (name === "yank" && rows[current]) {
+            // One row: its pid (an app row: the app's); a selection: every pid.
+            Quickshell.clipboardText = visual ? selectedPids().join(" ") : String(rows[current].app ? rows[current].app.pid : rows[current].proc.pid);
+            if (visual)
+                status = "copied " + selectedPids().length + " pids";
+            setAnchor("");
+        }
         else if (name === "half_down" || name === "half_up")
             current = Math.max(0, Math.min(root.count - 1, current + (name === "half_down" ? 10 : -10)));
         else
@@ -219,6 +290,10 @@ BarPopup {
             label: root.grouped ? "ungroup" : "group"
         },
         {
+            action: "visual",
+            label: root.visual ? "end select" : "select"
+        },
+        {
             action: "dismiss",
             label: "terminate"
         },
@@ -228,7 +303,7 @@ BarPopup {
         },
         {
             action: "yank",
-            label: "copy pid"
+            label: root.visual ? "copy pids" : "copy pid"
         },
         {
             action: "insert",
@@ -360,7 +435,7 @@ BarPopup {
 
             width: list.width
             height: Theme.s(28)
-            color: Qt.alpha(Theme.primary, index === root.current || rowMouse.containsMouse ? 0.2 : 0)
+            color: Qt.alpha(Theme.primary, index === root.current || rowMouse.containsMouse ? 0.2 : index >= root.selFirst && index <= root.selLast ? 0.12 : 0)
 
             Row {
                 anchors.fill: parent
@@ -439,6 +514,7 @@ BarPopup {
                 anchors.fill: parent
                 hoverEnabled: true
                 onClicked: {
+                    root.setAnchor("");
                     if (row.index === root.current)
                         root.activate(row.index);
                     root.current = row.index;

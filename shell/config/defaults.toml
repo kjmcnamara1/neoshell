@@ -513,6 +513,7 @@ edit = ["e"] # ai: edit ~/.agents/AGENTS.md
 make_default = ["D"] # ai: make the selected agent the default (again: unset)
 kill = ["X"]
 group = ["a"] # cpu/memory: group processes by app (l expands, h collapses)
+visual = ["v"] # cpu/memory: select lines (j/k extend) for x / X / y; v or Esc ends it
 toggle = ["T"] # network: all networking; audio: mute in+out; bluetooth/tailscale/vpn: power
 speedtest = ["s"]
 qr = ["Q"]
