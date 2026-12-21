@@ -8,6 +8,8 @@ the change; `mise run release x.y.z` stamps the section and uses it as the GitHu
 
 ### Fixed
 
+- A long password no longer spills out of the lock screen and greeter password
+  field: the dots shrink to fit (down to half size), then the field scrolls.
 - Antigravity quota no longer falls back to the stale status-line snapshot
   after `agy` 1.6+ moved its keyring entry to `antigravity-unified` and the
   direct quota endpoint began returning unwindowed per-model stubs. The

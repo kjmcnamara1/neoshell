@@ -304,10 +304,28 @@ GlassPanel {
                 passwordCharacter: "●"
                 color: Theme.fg
                 selectionColor: Theme.primary
+                // A long password never spills out of the pill: the dots shrink
+                // to fit, down to half size, then the field scrolls (autoScroll).
+                clip: true
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSize + 1
+                font.pixelSize: Math.max(1, Math.floor((Theme.fontSize + 1) * dotScale))
                 // Room between the password dots.
-                font.letterSpacing: root.auth.echo ? 0 : 5
+                font.letterSpacing: root.auth.echo ? 0 : 5 * dotScale
+
+                // Dot size factor (1 → 0.5) that fits the whole password in the field.
+                readonly property real dotScale: {
+                    if (root.auth.echo || text.length === 0)
+                        return 1;
+                    const full = text.length * (dotMetrics.advanceWidth("●") + 5);
+                    return Math.max(0.5, Math.min(1, (width - 4) / full));
+                }
+
+                FontMetrics {
+                    id: dotMetrics
+
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize + 1
+                }
                 onKeyEvent: event => {
                     const caps = A.capsFromKey(event.text, (event.modifiers & Qt.ShiftModifier) !== 0);
                     if (caps !== null)
@@ -324,7 +342,7 @@ GlassPanel {
                 text: root.auth.phase === "submitting" ? "checking…" : root.auth.phase === "idle" ? "" : root.auth.prompt + "…"
                 color: Theme.muted
                 font.family: field.font.family
-                font.pixelSize: field.font.pixelSize
+                font.pixelSize: Theme.fontSize + 1
             }
         }
 
